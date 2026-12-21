@@ -718,7 +718,7 @@
         '<div class="mk-label">' + t('roomCode') + '</div><div class="mk-code">' + code + '</div></div>' +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
-        '<div class="mk-spacer"></div><button class="mk-btn" id="btn-start" ' +
+        '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
         '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
       bindLang();
