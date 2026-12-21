@@ -73,10 +73,37 @@
     if (bgm.dataset.file !== file) { bgm.src = file; bgm.dataset.file = file; }
     bgm.volume = 0.35; bgm.play().catch(function () {});
   }
+  var VOICE_PREFS = {
+    en: ['Google US English', 'Samantha', 'Microsoft Aria', 'Microsoft Jenny',
+         'Microsoft Ava', 'Karen', 'Moira', 'Daniel', 'Google UK English Female',
+         'Microsoft Zira', 'Alex'],
+    ko: ['Google \ud55c\uad6d\uc5b4', 'Yuna', 'Microsoft SunHi', 'Microsoft Heami']
+  };
+  function pickVoice(speakLang) {
+    var voices = speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    var prefs = VOICE_PREFS[speakLang === 'ko' ? 'ko' : 'en'];
+    for (var i = 0; i < prefs.length; i++) {
+      var hit = voices.find(function (v) { return v.name.indexOf(prefs[i]) >= 0; });
+      if (hit) return hit;
+    }
+    var prefix = speakLang === 'ko' ? 'ko' : 'en';
+    var local = voices.filter(function (v) { return v.lang && v.lang.indexOf(prefix) === 0; });
+    return local.find(function (v) { return /natural|neural|premium|enhanced/i.test(v.name); }) ||
+           local.find(function (v) { return v.lang === (prefix === 'ko' ? 'ko-KR' : 'en-US'); }) ||
+           local[0] || null;
+  }
+  if ('speechSynthesis' in window) {
+    speechSynthesis.getVoices();
+    speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); };
+  }
   function speak(text, speakLang) {
     if (!('speechSynthesis' in window)) return;
     var u = new SpeechSynthesisUtterance(text);
     u.lang = speakLang === 'ko' ? 'ko-KR' : 'en-US';
+    var voice = pickVoice(speakLang);
+    if (voice) u.voice = voice;
+    u.rate = 0.95; u.pitch = 1.0;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
   function hostAnnounce() {
@@ -725,7 +752,9 @@
     } else if (m.phase === 'discuss') {
       body = timerHtml() + '<p class="mk-sub" style="text-align:center;margin-top:14px">' + t('discussDesc') + '</p>' +
         '<div style="height:22px"></div>' + plist(alivePlayers()) +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('voteAutoStart') + '</p>';
+        '<div class="mk-spacer"></div><button class="mk-btn" id="btn-start-vote">' +
+        t('startVoteNow') + '</button><p class="mk-note" style="margin-top:11px">' +
+        t('voteAutoStart') + '</p>';
     } else if (m.phase === 'vote') {
       body = '<div class="mk-h">' + t('voteResults') + '</div>' + voteRowsHtml() +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
@@ -752,6 +781,12 @@
     }
     app.innerHTML = head + body;
     bindOverride();
+    var bv = document.getElementById('btn-start-vote');
+    if (bv) bv.onclick = function () {
+      if (state.meta.phase !== 'discuss') return;
+      roomRef.update({ 'pub/votes': {}, 'pub/waiting': aliveIds() });
+      setMeta({ phase: 'vote', phaseEndsAt: null });
+    };
   }
 
   function myPlayer() { return state.players[uid] || {}; }
