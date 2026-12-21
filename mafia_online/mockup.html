@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mafia - 디자인 목업</title>
+<style>
+  body{margin:0;padding:28px 16px 40px;background:#0b0e1f;color:#eef0ff;
+       font-family:'Noto Sans KR',-apple-system,sans-serif}
+  .mockup-head{max-width:460px;margin:0 auto 18px;text-align:center}
+  .mockup-head h1{font-size:20px;margin:0 0 6px}
+  .mockup-head p{color:#9aa3c7;font-size:13.5px;line-height:1.6;margin:0}
+  :root{--hatch-widget-text:#eef0ff;--hatch-widget-muted:#9aa3c7;--hatch-widget-border:#2a3358;
+        --hatch-widget-surface:#151b36;--hatch-widget-surface-muted:#11162e;
+        --hatch-widget-accent:#e8b34b;--hatch-widget-on-accent:#241703}
+</style>
+</head>
+<body>
+<div class="mockup-head">
+  <h1>Mafia 디자인 목업 · Design Mockup</h1>
+  <p>사회자 화면과 플레이어 화면을 눌러보며 확인하세요.<br>역할 카드는 누르고 있는 동안만 보여요.</p>
+</div>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  .mk-wrap{box-sizing:border-box;font-family:'Noto Sans KR',-apple-system,sans-serif;color:var(--hatch-widget-text);max-width:460px;margin:0 auto;padding:4px 2px 8px}
+  .mk-wrap *{box-sizing:border-box}
+  .mk-seg{display:flex;background:var(--hatch-widget-surface-muted);border:1px solid var(--hatch-widget-border);border-radius:999px;padding:4px;gap:4px}
+  .mk-seg button{flex:1;border:0;background:transparent;color:var(--hatch-widget-muted);font:inherit;font-weight:700;font-size:14px;padding:9px 0;border-radius:999px;cursor:pointer}
+  .mk-seg button.on{background:var(--hatch-widget-accent);color:var(--hatch-widget-on-accent)}
+  .mk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+  .mk-chips button{border:1px solid var(--hatch-widget-border);background:var(--hatch-widget-surface);color:var(--hatch-widget-muted);font:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:999px;cursor:pointer}
+  .mk-chips button.on{border-color:#e8b34b;color:#b97e14;background:rgba(232,179,75,.14)}
+  .mk-phone{position:relative;border-radius:38px;padding:11px;background:#05070f;box-shadow:0 18px 44px rgba(0,0,0,.38),inset 0 0 0 2px #232a44}
+  .mk-screen{position:relative;overflow:hidden;border-radius:29px;min-height:618px;color:#eef0ff;background:linear-gradient(180deg,rgba(4,5,10,.62) 0%,rgba(4,5,10,.48) 42%,rgba(4,5,10,.82) 100%),url('assets/bg-alley.webp') center 28%/cover no-repeat #0b0e1f}
+        .mk-body{position:relative;padding:30px 24px 26px;display:flex;flex-direction:column;min-height:618px}
+  .mk-brand{font-family:'Noto Serif KR',serif;font-weight:900;letter-spacing:.14em;font-size:13px;color:#e8b34b}
+  .mk-brand small{display:block;letter-spacing:.34em;font-size:9.5px;color:#9aa3c7;margin-top:3px;font-family:'Noto Sans KR',sans-serif;font-weight:700}
+  .mk-h{font-family:'Noto Serif KR',serif;font-weight:900;font-size:31px;line-height:1.22;margin:16px 0 8px}
+  .mk-sub{color:#aab2d6;font-size:14px;line-height:1.55;margin:0}
+  .mk-card{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.11);border-radius:20px;padding:18px;backdrop-filter:blur(6px)}
+  .mk-btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:inherit;font-weight:900;font-size:16px;cursor:pointer;background:linear-gradient(180deg,#f0c268,#dd9f35);color:#241703;box-shadow:0 10px 24px rgba(221,159,53,.28)}
+  .mk-btn.ghost{background:rgba(255,255,255,.07);color:#eef0ff;border:1px solid rgba(255,255,255,.16);box-shadow:none}
+  .mk-btn.danger{background:linear-gradient(180deg,#e35d5d,#c53a3a);color:#fff;box-shadow:0 10px 24px rgba(197,58,58,.3)}
+  .mk-spacer{flex:1}
+  .mk-qr{width:176px;height:176px;margin:6px auto;border-radius:18px;background:#fff;padding:14px;display:grid;grid-template-columns:repeat(9,1fr);gap:3px}
+  .mk-qr i{background:#fff;border-radius:2px}.mk-qr i.b{background:#10142a}
+  .mk-code{text-align:center;font-size:34px;font-weight:900;letter-spacing:.32em;text-indent:.32em;color:#fff}
+  .mk-label{text-align:center;color:#9aa3c7;font-size:12px;font-weight:700;letter-spacing:.18em}
+  .mk-players{display:flex;flex-wrap:wrap;gap:8px}
+  .mk-p{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);padding:8px 12px 8px 8px;border-radius:999px;font-size:13.5px;font-weight:700}
+  .mk-av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;color:#141a33;background:linear-gradient(140deg,#f3d489,#c98f2e)}
+  .mk-p.dead{opacity:.42;text-decoration:line-through}
+  .mk-p.wait{border-color:rgba(232,179,75,.65)}
+  .mk-dot{width:8px;height:8px;border-radius:50%;background:#53d98a;box-shadow:0 0 8px #53d98a}
+  .mk-dot.off{background:#e35d5d;box-shadow:0 0 8px #e35d5d}
+  .mk-timer{font-family:'Noto Serif KR',serif;font-size:76px;font-weight:900;text-align:center;line-height:1;margin:18px 0 4px}
+  .mk-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+  .mk-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#e8b34b,#e35d5d)}
+  .mk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mk-sel{border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#eef0ff;border-radius:16px;padding:15px 12px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;text-align:left}
+  .mk-sel small{display:block;color:#9aa3c7;font-weight:600;font-size:11.5px;margin-top:3px}
+  .mk-sel:disabled{opacity:.55;cursor:default}
+  .mk-sel.on{border-color:#e8b34b;background:rgba(232,179,75,.16);box-shadow:0 0 0 3px rgba(232,179,75,.14)}
+  .mk-rolecard{margin:22px auto 8px;width:228px;height:316px;border-radius:24px;position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;
+    background:linear-gradient(160deg,#232c52,#11162e 60%,#0b0e1f);border:1.5px solid rgba(232,179,75,.55);box-shadow:0 24px 50px rgba(0,0,0,.5),inset 0 0 0 6px rgba(232,179,75,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+  .mk-rolecard .q{font-family:'Noto Serif KR',serif;font-size:74px;font-weight:900;color:#e8b34b;line-height:1}
+  .mk-rolecard .rn{font-family:'Noto Serif KR',serif;font-size:42px;font-weight:900;margin:6px 0}
+  .mk-rolecard .rt{color:#e35d5d;font-weight:900;letter-spacing:.24em;font-size:12px}
+  .mk-rolecard .rd{color:#aab2d6;font-size:13px;line-height:1.6}
+  .mk-input{width:100%;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;outline:none}
+  .mk-input::placeholder{color:#7d86ad}
+  .mk-vote{display:flex;flex-direction:column;gap:9px}
+  .mk-vrow{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);border-radius:15px;padding:12px 14px}
+  .mk-vtop{display:flex;justify-content:space-between;font-weight:800;font-size:14.5px}
+  .mk-vwho{color:#9aa3c7;font-size:12px;margin-top:5px;line-height:1.5}
+  .mk-phase{display:inline-flex;align-items:center;gap:7px;background:rgba(232,179,75,.15);border:1px solid rgba(232,179,75,.45);color:#f3d489;font-weight:800;font-size:12px;padding:6px 12px;border-radius:999px}
+  .mk-en{display:block;font-size:.62em;font-weight:700;color:#9aa3c7;letter-spacing:.04em;margin-top:3px;line-height:1.35}
+  .mk-btn .mk-en{color:rgba(36,23,3,.62)}
+  .mk-btn.ghost .mk-en,.mk-btn.danger .mk-en{color:rgba(255,255,255,.66)}
+  .mk-sel .mk-en{font-size:11px}
+  .mk-lang{position:absolute;top:28px;right:24px;display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:3px;z-index:2}
+  .mk-lang button{border:0;background:transparent;color:#9aa3c7;font:inherit;font-size:12px;font-weight:800;padding:6px 12px;border-radius:999px;cursor:pointer}
+  .mk-lang button.on{background:#e8b34b;color:#241703}
+  .mk-override{position:absolute;top:28px;right:24px;z-index:3;border:1px solid rgba(227,93,93,.55);background:rgba(227,93,93,.13);color:#ff9a9a;font:inherit;font-size:12px;font-weight:800;padding:7px 13px;border-radius:999px;cursor:pointer}
+  .mk-menu{position:absolute;inset:0;z-index:5;background:rgba(5,7,15,.78);backdrop-filter:blur(4px);display:flex;flex-direction:column;justify-content:flex-end;padding:24px}
+  .mk-menu .sheet{background:#151b36;border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:20px}
+  .mk-caps{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;min-height:24px}
+  .mk-cap{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;color:#14100a}
+  .mk-cap i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.55)}
+  .mk-cap.c1{background:#f0c268}.mk-cap.c2{background:#ff9a9a}.mk-cap.c3{background:#9fd8ff}
+  .mk-result{border-radius:16px;padding:16px;text-align:center;font-weight:900;font-size:16px;line-height:1.5}
+  .mk-result.bad{background:rgba(227,93,93,.16);border:1.5px solid rgba(227,93,93,.6);color:#ffb3b3}
+  .mk-result.good{background:rgba(83,217,138,.13);border:1.5px solid rgba(83,217,138,.55);color:#a9efc6}
+  .mk-result.info{background:rgba(120,140,255,.13);border:1.5px solid rgba(120,140,255,.5);color:#c3cfff}
+  .mk-note{color:#8b93b8;font-size:12.5px;line-height:1.6;text-align:center}
+  .mk-big-ico{font-family:'Noto Serif KR',serif;font-size:64px;text-align:center;line-height:1.1}
+  .mk-recap{display:flex;flex-direction:column;gap:8px}
+  .mk-rrow{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:11px 14px;font-size:14px;font-weight:700}
+  .mk-tag{font-size:11.5px;font-weight:900;padding:4px 10px;border-radius:999px;background:rgba(83,217,138,.16);color:#53d98a}
+  .mk-tag.m{background:rgba(227,93,93,.18);color:#ff8a8a}.mk-tag.s{background:rgba(120,140,255,.18);color:#a9baff}
+</style>
+<div class="mk-wrap">
+  <div class="mk-seg" id="mk-seg">
+    <button data-mode="host" class="on">사회자 화면 · Host</button>
+    <button data-mode="player">플레이어 화면 · Player</button>
+  </div>
+  <div class="mk-chips" id="mk-chips"></div>
+  <div class="mk-phone"><div class="mk-screen"><div class="mk-body" id="mk-body"></div></div></div>
+</div>
+<script>
+(function(){
+  var players=['김철수','이영희','박민수','최지원','정우성','한지민','김민지','이준호'];
+  function av(n){return '<span class="mk-av">'+n[0]+'</span>'}
+  function plist(list){return '<div class="mk-players">'+list.map(function(p){
+    return '<span class="mk-p'+(p.dead?' dead':'')+(p.wait?' wait':'')+'">'+av(p.n)+p.n+(p.wait?'<span class="mk-dot off"></span>':'')+'</span>'}).join('')+'</div>'}
+  function brand(){return '<div class="mk-brand" style="font-size:19px">MAFIA</div>'}
+  var qr='';for(var i=0;i<81;i++){var x=i%9,y=(i/9)|0;var corner=(x<3&&y<3)||(x>5&&y<3)||(x<3&&y>5);
+    qr+='<i class="'+((corner||((x*7+y*13)%3===0))?'b':'')+'"></i>'}
+  var alive=players.slice(0,7).map(function(n){return{n:n}});
+  function t(ko,en){return '<span class="i18n" data-ko="'+ko.replace(/"/g,'&quot;')+'" data-en="'+en.replace(/"/g,'&quot;')+'">'+ko+'</span>'}
+  function langToggle(){return '<div class="mk-lang"><button data-lang="ko" class="on">한글</button><button data-lang="en">English</button></div>'}
+  var screens={
+    host:[
+      {t:'로비 Lobby',h:brand()+langToggle()+'<div class="mk-h">'+t('방이 열렸어요','The room is open')+'</div><p class="mk-sub">'+t('각자 폰으로 QR을 스캔하거나 방 코드를 입력하세요.','Scan the QR code or enter the room code on your phone.')+'</p>'
+        +'<div style="height:16px"></div><div class="mk-card"><div class="mk-qr">'+qr+'</div><div class="mk-label">'+t('방 코드','ROOM CODE')+'</div><div class="mk-code">4821</div></div>'
+        +'<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">'+t('입장한 플레이어 · 8명','PLAYERS JOINED · 8')+'</div>'
+        +plist(players.map(function(n){return{n:n}}))
+        +'<div class="mk-spacer"></div><button class="mk-btn">'+t('게임 시작하기','Start game')+'</button><p class="mk-note" style="margin-top:11px">'+t('3명 이상 모이면 시작할 수 있어요','Start with 3 or more players')+'</p>'},
+      {t:'밤 Night',h:brand()+'<button class="mk-override" data-override="1">'+t('게임 중단','Stop game')+'</button><div style="height:14px"></div><span class="mk-phase">'+t('밤 2일차','Night 2')+'</span><div class="mk-h">'+t('밤이 되었습니다','Night has fallen')+'</div><p class="mk-sub">'+t('각자 폰에서 몰래 선택 중이에요. 전원이 마치면 자동으로 아침이 됩니다.','Everyone is choosing secretly on their phone. Morning starts when all are done.')+'</p>'
+        +'<div style="height:22px"></div><div class="mk-card"><div class="mk-label" style="text-align:left;margin-bottom:11px">'+t('선택 완료','DONE')+' 5 / 7</div><div class="mk-bar"><i style="width:71%"></i></div>'
+        +'<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">'+t('기다리는 중','WAITING FOR')+'</div>'
+        +plist([{n:'최지원',wait:1},{n:'한지민',wait:1}])+'</div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('사회자 화면에는 누가 어떤 역할인지 표시되지 않아요','Roles are never shown on the host screen')+'</p>'},
+      {t:'아침 Morning',h:brand()+'<button class="mk-override" data-override="1">'+t('게임 중단','Stop game')+'</button><div style="height:26px"></div><div class="mk-big-ico"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#f3d489" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#f3d489" stroke="none"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg></div><div class="mk-h" style="text-align:center">'+t('아침이 되었습니다','Morning has come')+'</div>'
+        +'<div style="height:14px"></div><div class="mk-card" style="text-align:center"><div class="mk-label">'+t('지난 밤의 사건','LAST NIGHT')+'</div>'
+        +'<p style="font-size:17px;line-height:1.65;margin:12px 0 4px">'+t('<b style=color:#ff8a8a>박민수</b> 님이 마피아의 습격으로 사망하셨습니다.','<b style=color:#ff8a8a>Park Minsu</b> was killed by the mafia.')+'</p></div>'
+        +'<div style="height:18px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">'+t('생존자 · 7명','ALIVE · 7')+'</div>'
+        +plist(alive.concat([{n:'박민수',dead:1}]))
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('잠시 후 토론이 자동으로 시작돼요','Discussion starts soon')+'</p>'},
+      {t:'토론 Discussion',h:brand()+'<button class="mk-override" data-override="1">'+t('게임 중단','Stop game')+'</button><div style="height:14px"></div><span class="mk-phase">'+t('낮 2일차 · 자유 토론','Day 2 · Discussion')+'</span>'
+        +'<div class="mk-timer">01:37</div><div class="mk-bar"><i style="width:81%"></i></div>'
+        +'<p class="mk-sub" style="text-align:center;margin-top:14px">'+t('마피아로 의심되는 사람에 대해 이야기해 보세요.','Talk about who you think the mafia is.')+'</p>'
+        +'<div style="height:22px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">'+t('생존자 · 7명','ALIVE · 7')+'</div>'+plist(alive)
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('시간이 끝나면 자동으로 투표가 시작돼요','Voting starts automatically when time is up')+'</p>'},
+      {t:'투표 결과 Votes',h:brand()+'<button class="mk-override" data-override="1">'+t('게임 중단','Stop game')+'</button><div style="height:14px"></div><span class="mk-phase">'+t('낮 2일차 · 투표','Day 2 · Vote')+'</span><div class="mk-h">'+t('투표 결과','Vote results')+'</div>'
+        +'<div class="mk-vote">'
+        +'<div class="mk-vrow"><div class="mk-vtop"><span>정우성</span><span style="color:#f3d489">'+t('3표','3 votes')+'</span></div><div class="mk-vwho">김철수 · 이영희 · 한지민</div></div>'
+        +'<div class="mk-vrow"><div class="mk-vtop"><span>김민지</span><span>'+t('2표','2 votes')+'</span></div><div class="mk-vwho">최지원 · 이준호</div></div>'
+        +'<div class="mk-vrow"><div class="mk-vtop"><span>김철수</span><span>'+t('1표','1 vote')+'</span></div><div class="mk-vwho">정우성</div></div>'
+        +'<div class="mk-vrow"><div class="mk-vtop"><span>'+t('기권','Skip')+'</span><span>'+t('1표','1 vote')+'</span></div><div class="mk-vwho">김민지</div></div></div>'
+        +'<div class="mk-spacer"></div><div class="mk-card" style="text-align:center">'+t('<b>정우성</b> 님, 최후변론을 해주세요.','<b>Jung Woosung</b>, please give your final defense.')+'<div class="mk-note" style="margin-top:6px">'+t('변론이 끝나면 전원 찬반 투표가 시작돼요','Then everyone votes yes or no')+'</div></div>'},
+      {t:'게임 종료 Game Over',h:brand()+'<div style="height:22px"></div><div class="mk-big-ico"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#f3d489" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="rgba(243,212,137,.18)"/><path d="M7 5H4a3 3 0 0 0 3.2 4M17 5h3a3 3 0 0 1-3.2 4M12 14v3M8.5 20h7M10 17h4l.6 3H9.4L10 17z"/></svg></div>'
+        +'<div class="mk-h" style="text-align:center">'+t('시민 세력 승리!','Citizens win!')+'</div><p class="mk-sub" style="text-align:center">'+t('모든 마피아가 제거되었습니다.','All mafia members were eliminated.')+'</p>'
+        +'<div style="height:18px"></div><div class="mk-recap">'
+        +'<div class="mk-rrow"><span>김철수</span><span class="mk-tag s">'+t('경찰','Police')+'</span></div>'
+        +'<div class="mk-rrow"><span>이영희</span><span class="mk-tag">'+t('시민','Citizen')+'</span></div>'
+        +'<div class="mk-rrow"><span>박민수</span><span class="mk-tag">'+t('시민 · 사망','Citizen · Dead')+'</span></div>'
+        +'<div class="mk-rrow"><span>정우성</span><span class="mk-tag m">'+t('마피아 · 처형','Mafia · Executed')+'</span></div>'
+        +'<div class="mk-rrow"><span>한지민</span><span class="mk-tag s">'+t('의사','Doctor')+'</span></div></div>'
+        +'<div class="mk-spacer"></div><button class="mk-btn">'+t('같은 멤버로 다시 하기','Play again with same players')+'</button><div style="height:10px"></div><button class="mk-btn ghost">'+t('로비로 돌아가기','Back to lobby')+'</button>'}
+    ],
+    player:[
+      {t:'입장 Join',h:brand()+langToggle()+'<div class="mk-h">'+t('게임에 입장하기','Join the game')+'</div><p class="mk-sub">'+t('사회자 화면의 QR을 스캔하거나 방 코드를 입력하세요.','Scan the host QR code or type the room code.')+'</p>'
+        +'<div style="height:24px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">'+t('방 코드 (QR 스캔 시 자동 입력)','ROOM CODE (auto-filled by QR scan)')+'</div>'
+        +'<input class="mk-input" value="4821" maxlength="4" inputmode="numeric" style="letter-spacing:.4em;font-size:22px;text-align:center">'
+        +'<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">'+t('닉네임','NICKNAME')+'</div>'
+        +'<input class="mk-input" value="철수" maxlength="10">'
+        +'<div style="height:14px"></div><button class="mk-btn">'+t('입장하기','Join')+'</button>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('로그인은 필요 없어요. 연결이 끊겨도 같은 닉네임으로 돌아오면 이어서 플레이해요.','No login needed. Rejoin with the same nickname to continue.')+'</p>'},
+      {t:'역할 카드 Role',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('역할 확인','Your role')+'</span>'
+        +'<div class="mk-rolecard" id="mk-rolecard"><div id="mk-role-inner"><div class="q">?</div><p class="rd" style="margin-top:14px">'+t('카드를 누르고 있는 동안 내 역할이 보여요','Hold the card to see your role')+'</p></div></div>'
+        +'<p class="mk-note">'+t('옆 사람이 보지 않게 조심하세요. 게임 중에도 언제든 눌러서 다시 확인할 수 있어요.','Keep it secret. You can check again anytime during the game.')+'</p>'
+        +'<div class="mk-spacer"></div><button class="mk-btn">'+t('확인 완료','Got it')+'</button><p class="mk-note" style="margin-top:11px">'+t('전원이 확인하면 자동으로 첫날 밤이 시작돼요','Night 1 starts when everyone is ready')+'</p>'},
+      {t:'밤 · 마피아',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('밤 2일차 · 마피아','Night 2 · Mafia')+'</span><div class="mk-h" style="font-size:26px">'+t('누구를 제거할까요?','Who will you eliminate?')+'</div>'
+        +'<p class="mk-sub">'+t('동료 마피아의 선택이 이름표로 보여요. 전원이 같은 사람을 고르면 확정돼요.','Teammate picks show as name tags. Agree on one person to confirm.')+'</p><div style="height:16px"></div>'
+        +'<div class="mk-grid" id="mk-night">'+'<button class="mk-sel">김철수<div class="mk-caps"></div></button>'+'<button class="mk-sel on">이영희<div class="mk-caps"><span class="mk-cap c1"><i></i>철수</span><span class="mk-cap c2"><i></i>정우성</span></div></button>'+'<button class="mk-sel">최지원<div class="mk-caps"><span class="mk-cap c3"><i></i>김민지</span></div></button>'+'<button class="mk-sel">정우성<div class="mk-caps"></div></button>'+'<button class="mk-sel">한지민<div class="mk-caps"></div></button>'+'<button class="mk-sel">김민지<div class="mk-caps"></div></button></div>'
+        +'<div style="height:14px"></div><div class="mk-result info" style="font-size:13.5px;padding:12px">'+t('아직 합의 전이에요 · 김민지 님이 다른 사람을 골랐어요','Not agreed yet · 김민지 picked someone else')+'</div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('전원이 같은 이름표를 한 사람에게 모으면 확정돼요','Confirmed when all name tags land on one person')+'</p>'},
+      {t:'밤 · 경찰',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('밤 2일차 · 경찰','Night 2 · Police')+'</span><div class="mk-h" style="font-size:26px">'+t('누구를 조사할까요?','Who will you investigate?')+'</div>'
+        +'<p class="mk-sub">'+t('선택하면 바로 마피아인지 알려줘요. 전에 확인한 사람은 결과가 이름표로 남아요. 시민 세력(영매·연인 등)은 전부 시민으로 표시돼요.','You see the result right after picking. Past results stay as tags. All citizen-side roles show as Citizen.')+'</p><div style="height:16px"></div>'
+        +'<div class="mk-grid" id="mk-cop">'
+        +'<button class="mk-sel" disabled>김철수<div class="mk-caps"><span class="mk-cap" style="background:#a9efc6"><i></i>'+t('시민 · 밤 2 확인','Citizen · Night 2')+'</span></div></button>'
+        +'<button class="mk-sel">이영희<div class="mk-caps"></div></button>'
+        +'<button class="mk-sel">최지원<div class="mk-caps"></div></button>'
+        +'<button class="mk-sel on">정우성<div class="mk-caps"><span class="mk-cap" style="background:#ff9a9a"><i></i>'+t('마피아 · 방금 확인','Mafia · just now')+'</span></div></button>'
+        +'<button class="mk-sel" disabled>한지민<div class="mk-caps"><span class="mk-cap" style="background:#a9efc6"><i></i>'+t('시민 · 밤 1 확인','Citizen · Night 1')+'</span></div></button>'
+        +'<button class="mk-sel">김민지<div class="mk-caps"></div></button></div>'
+        +'<div style="height:14px"></div><div class="mk-result bad">'+t('정우성 님은 마피아입니다','정우성 is Mafia')+'</div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('결과는 내 폰에만 보여요','Only you can see this result')+'</p>'},
+      {t:'밤 · 의사',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('밤 2일차 · 의사','Night 2 · Doctor')+'</span><div class="mk-h" style="font-size:26px">'+t('누구를 살릴까요?','Who will you save?')+'</div>'
+        +'<p class="mk-sub">'+t('마피아가 고른 사람과 같으면 그 사람이 살아요. 나 자신도 고를 수 있어요.','If the mafia picked the same person, they survive. You can pick yourself.')+'</p><div style="height:16px"></div>'
+        +'<div class="mk-grid" id="mk-doc">'
+        +'<button class="mk-sel">김철수<small>'+t('나','Me')+'</small></button><button class="mk-sel">이영희</button>'
+        +'<button class="mk-sel">최지원</button><button class="mk-sel on">정우성</button>'
+        +'<button class="mk-sel">한지민</button><button class="mk-sel">김민지</button></div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('선택 완료 · 전원이 마치면 아침이 돼요','Done · Morning starts when everyone finishes')+'</p>'},
+      {t:'밤 · 영매',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('밤 4일차 · 영매','Night 4 · Medium')+'</span><div class="mk-h" style="font-size:26px">'+t('죽은 사람들의 기록','Record of the dead')+'</div>'
+        +'<p class="mk-sub">'+t('처형된 사람이 마피아였는지, 밤마다 기록이 쌓여요.','Each night adds a record of whether the executed player was mafia.')+'</p><div style="height:18px"></div>'
+        +'<div class="mk-recap">'
+        +'<div class="mk-rrow"><span>'+t('밤 1','Night 1')+'</span><span class="mk-tag" style="background:rgba(255,255,255,.1);color:#9aa3c7">'+t('죽은 사람 없음','Nobody died')+'</span></div>'
+        +'<div class="mk-rrow"><span>'+t('낮 2 처형 · 정우성','Day 2 executed · 정우성')+'</span><span class="mk-tag">'+t('시민','Citizen')+'</span></div>'
+        +'<div class="mk-rrow"><span>'+t('낮 3 처형 · 김민지','Day 3 executed · 김민지')+'</span><span class="mk-tag m">'+t('마피아','Mafia')+'</span></div>'
+        +'<div class="mk-rrow"><span>'+t('오늘 밤 확인 중','Checking tonight')+'</span><span class="mk-tag s">'+t('낮 4 처형 없음','No execution today')+'</span></div></div>'
+        +'<div style="height:14px"></div><div class="mk-result info" style="font-size:13.5px;padding:12px">'+t('오늘은 처형된 사람이 없어 확인할 기록이 없어요','Nobody was executed today, so there is nothing to check')+'</div>'
+        +'<div class="mk-spacer"></div><button class="mk-btn">'+t('확인 완료','Got it')+'</button>'},
+      {t:'밤 · 군인',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('밤 3일차 · 군인','Night 3 · Soldier')+'</span><div class="mk-h" style="font-size:26px">'+t('오늘 밤의 정보','Tonight\'s intel')+'</div>'
+        +'<div style="height:18px"></div><div class="mk-result info">'+t('경찰 김철수 님이 당신을 조사했습니다','Police officer 김철수 investigated you')+'</div>'
+        +'<div style="height:12px"></div><div class="mk-card" style="text-align:center"><div class="mk-label">'+t('방패 상태','SHIELD')+'</div><p style="margin:8px 0 2px;font-weight:800">'+t('첫 습격 방어 가능 (아직 안 씀)','First-attack shield ready (unused)')+'</p></div>'
+        +'<div class="mk-spacer"></div><button class="mk-btn">'+t('확인 완료','Got it')+'</button>'},
+      {t:'밤 · 시민 가짜',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('밤 2일차','Night 2')+'</span><div class="mk-h" style="font-size:26px">'+t('한 명을 선택하세요','Pick one person')+'</div>'
+        +'<p class="mk-sub">'+t('밤이 끝나면 아침이 와요.','Morning comes when the night ends.')+'</p><div style="height:16px"></div>'
+        +'<div class="mk-grid" id="mk-cit">'
+        +'<button class="mk-sel">김철수</button><button class="mk-sel on">이영희</button>'
+        +'<button class="mk-sel">최지원</button><button class="mk-sel">정우성</button>'
+        +'<button class="mk-sel">한지민</button><button class="mk-sel">김민지</button></div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('선택 완료 · 전원이 마치면 아침이 돼요','Done · Morning starts when everyone finishes')+'</p>'},
+      {t:'첫날 밤 · 확인',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('첫날 밤 · 마피아','Night 1 · Mafia')+'</span><div class="mk-h" style="font-size:26px">'+t('동료 마피아 확인','Meet your teammates')+'</div>'
+        +'<p class="mk-sub">'+t('첫날 밤에는 살해가 없어요. 동료만 확인하세요.','No killing on night 1. Just meet your teammates.')+'</p><div style="height:20px"></div>'
+        +'<div class="mk-card" style="text-align:center"><div class="mk-label">'+t('동료 마피아','TEAMMATES')+'</div>'
+        +'<div class="mk-caps" style="justify-content:center;margin-top:12px"><span class="mk-cap c2"><i></i>정우성</span><span class="mk-cap c3"><i></i>김민지</span></div></div>'
+        +'<div style="height:12px"></div><div class="mk-card" style="text-align:center"><div class="mk-label">'+t('연인인 경우','IF YOU ARE A LOVER')+'</div><p style="margin:8px 0 2px;font-weight:800">'+t('당신의 연인: 한지민','Your lover: 한지민')+'</p></div>'
+        +'<div class="mk-spacer"></div><button class="mk-btn">'+t('확인 완료','Got it')+'</button>'},
+      {t:'낮 토론 Discussion',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('낮 2일차 · 자유 토론','Day 2 · Discussion')+'</span>'
+        +'<div class="mk-timer" style="font-size:60px">01:37</div><div class="mk-bar"><i style="width:81%"></i></div>'
+        +'<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">'+t('생존자 · 7명','ALIVE · 7')+'</div>'+plist(alive)
+        +'<div class="mk-spacer"></div><button class="mk-btn ghost" id="mk-peek">'+t('누르고 있는 동안 내 역할 보기','Hold to see my role')+'</button>'
+        +'<p class="mk-note" style="margin-top:11px" id="mk-peek-out">'+t('화면은 게임이 끝날 때까지 꺼지지 않아요','Your screen stays on until the game ends')+'</p>'},
+      {t:'투표 Vote',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('낮 2일차 · 투표','Day 2 · Vote')+'</span><div class="mk-h" style="font-size:26px">'+t('누구를 처형할까요?','Who should be executed?')+'</div>'
+        +'<p class="mk-sub">'+t('공개 투표예요. 누가 누구를 찍었는지 전원에게 보여요.','This is a public vote. Everyone sees who voted for whom.')+'</p><div style="height:18px"></div>'
+        +'<div class="mk-grid" id="mk-vote-grid">'
+        +'<button class="mk-sel">김철수<small>'+t('1표','1 vote')+'</small></button><button class="mk-sel">이영희</button>'
+        +'<button class="mk-sel">최지원</button><button class="mk-sel on">정우성<small>'+t('내 표 · 3표','My vote · 3 votes')+'</small></button>'
+        +'<button class="mk-sel">한지민</button><button class="mk-sel">'+t('기권','Skip')+'</button></div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('전원 투표가 끝나기 전까지는 바꿀 수 있어요. 전원이 마치면 최후변론으로 넘어가요','You can change your vote until everyone has voted. Then final defense starts.')+'</p>'},
+      {t:'찬반 투표 Yes/No',h:brand()+'<div style="height:12px"></div><span class="mk-phase">'+t('최후변론 종료','Final defense over')+'</span>'
+        +'<div class="mk-h" style="text-align:center;margin-top:34px">'+t('정우성 님을 처형할까요?','Execute Jung Woosung?')+'</div>'
+        +'<p class="mk-sub" style="text-align:center">'+t('찬성이 반대보다 많으면 처형돼요. 동률이면 부결이에요.','More yes than no means execution. A tie means they live.')+'</p>'
+        +'<div style="height:30px"></div><button class="mk-btn danger">'+t('찬성 · 처형','Yes, execute')+'</button><div style="height:12px"></div><button class="mk-btn ghost">'+t('반대 · 살리기','No, spare them')+'</button>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('투표 완료','Voted')+' 4 / 7</p>'},
+      {t:'사망 · 관전 Spectate',h:brand()+'<div style="height:30px"></div><div class="mk-big-ico"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#8b93b8" stroke-width="1.7" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="rgba(139,147,184,.16)"/></svg></div>'
+        +'<div class="mk-h" style="text-align:center">'+t('사망하셨습니다','You have died')+'</div><p class="mk-sub" style="text-align:center">'+t('이제부터는 관전만 할 수 있어요. 남의 역할은 공개되지 않으니 옆 사람과 이야기해도 괜찮아요.','You can only watch now. Other roles stay hidden, so it is safe to talk.')+'</p>'
+        +'<div style="height:24px"></div><div class="mk-card"><div class="mk-label" style="text-align:left;margin-bottom:10px">'+t('지금은 낮 3일차 · 토론 중','Now: Day 3 discussion')+'</div>'
+        +'<div class="mk-bar"><i style="width:54%"></i></div><p class="mk-note" style="margin-top:12px">'+t('생존자 6명 · 마피아 1명 남음','6 alive · 1 mafia left')+'</p></div>'
+        +'<div class="mk-spacer"></div><p class="mk-note">'+t('게임이 끝나면 전원 역할이 공개돼요','All roles are revealed at the end')+'</p>'}
+    ]
+  };
+  var mode='host',idx=0,lang='en';
+  var chips=document.getElementById('mk-chips'),body=document.getElementById('mk-body');
+  function render(){
+    chips.innerHTML=screens[mode].map(function(s,i){return '<button data-i="'+i+'" class="'+(i===idx?'on':'')+'">'+s.t+'</button>'}).join('');
+    body.innerHTML=screens[mode][idx].h;
+    body.querySelectorAll('.i18n').forEach(function(el){el.innerHTML=el.dataset[lang]});
+    body.querySelectorAll('.mk-lang button').forEach(function(b){
+      b.classList.toggle('on',b.dataset.lang===lang);
+      b.onclick=function(){lang=b.dataset.lang;render()}});
+    chips.querySelectorAll('button').forEach(function(b){b.onclick=function(){idx=+b.dataset.i;render()}});
+    body.querySelectorAll('[data-override]').forEach(function(b){b.onclick=function(){
+      var m=document.createElement('div');m.className='mk-menu';
+      m.innerHTML='<div class="sheet"><div style="font-weight:900;font-size:18px;margin-bottom:4px">'
+        +(lang==='ko'?'게임을 중단할까요?':'Stop the game?')+'</div><p class="mk-sub" style="margin-bottom:16px">'
+        +(lang==='ko'?'지금 단계와 상관없이 바로 멈춰요.':'This stops the game immediately, at any stage.')+'</p>'
+        +'<button class="mk-btn" data-act="restart">'+(lang==='ko'?'같은 멤버로 다시 시작':'Restart with same players')+'</button>'
+        +'<div style="height:10px"></div><button class="mk-btn ghost" data-act="lobby">'+(lang==='ko'?'로비로 돌아가기':'Back to lobby')+'</button>'
+        +'<div style="height:10px"></div><button class="mk-btn danger" data-act="stop">'+(lang==='ko'?'게임 강제 중단':'Force stop game')+'</button>'
+        +'<div style="height:10px"></div><button class="mk-btn ghost" data-act="cancel">'+(lang==='ko'?'취소':'Cancel')+'</button></div>';
+      body.appendChild(m);
+      m.querySelectorAll('button').forEach(function(x){x.onclick=function(){m.remove()}});
+      m.onclick=function(e){if(e.target===m)m.remove()}}});
+    var rc=document.getElementById('mk-rolecard');
+    if(rc){var inner=document.getElementById('mk-role-inner'),orig=inner.innerHTML;
+      var show=function(){inner.innerHTML=lang==='ko'
+        ?'<div class="rt">악당 세력</div><div class="rn">마피아</div><p class="rd">밤마다 동료와 합의해<br>한 명을 제거하세요.<br><br>동료: 정우성</p>'
+        :'<div class="rt">EVIL SIDE</div><div class="rn">Mafia</div><p class="rd">Agree with your teammate each night<br>to eliminate one player.<br><br>Teammate: 정우성</p>'};
+      var hide=function(){inner.innerHTML=orig};
+      rc.addEventListener('pointerdown',show);rc.addEventListener('pointerup',hide);
+      rc.addEventListener('pointerleave',hide);rc.addEventListener('pointercancel',hide);}
+    ['mk-night','mk-vote-grid','mk-cop','mk-doc','mk-cit'].forEach(function(id){var g=document.getElementById(id);
+      if(g)g.querySelectorAll('.mk-sel').forEach(function(b){b.onclick=function(){
+        var confirmIds={'mk-cop':1,'mk-night':1,'mk-doc':1};
+        if(confirmIds[id]&&!b.classList.contains('on')){
+          var name=b.childNodes[0].textContent.trim();
+          var q=lang==='ko'?name+' 님으로 확정할까요?':'Confirm '+name+'?';
+          var sub=lang==='ko'?'잘못 눌렀으면 취소하세요. 확정 후에는 바꿀 수 없어요.':'Tap cancel if this was a mistake. This cannot be changed after confirming.';
+          var m=document.createElement('div');m.className='mk-menu';
+          m.innerHTML='<div class="sheet"><div style="font-weight:900;font-size:18px;margin-bottom:4px">'+q+'</div>'
+            +'<p class="mk-sub" style="margin-bottom:16px">'+sub+'</p>'
+            +'<button class="mk-btn" data-act="ok">'+(lang==='ko'?'확정':'Confirm')+'</button>'
+            +'<div style="height:10px"></div><button class="mk-btn ghost" data-act="cancel">'+(lang==='ko'?'취소':'Cancel')+'</button></div>';
+          body.appendChild(m);
+          m.querySelector('[data-act="ok"]').onclick=function(){
+            g.querySelectorAll('.mk-sel').forEach(function(x){x.classList.remove('on')});b.classList.add('on');m.remove()};
+          m.querySelector('[data-act="cancel"]').onclick=function(){m.remove()};
+          m.onclick=function(e){if(e.target===m)m.remove()};
+          return}
+        g.querySelectorAll('.mk-sel').forEach(function(x){x.classList.remove('on')});b.classList.add('on')}})});
+    var peek=document.getElementById('mk-peek');
+    if(peek){
+      var showCard=function(){
+        if(document.getElementById('mk-peek-card'))return;
+        var m=document.createElement('div');m.className='mk-menu';m.id='mk-peek-card';
+        m.style.justifyContent='center';m.style.alignItems='center';
+        m.innerHTML='<div class="mk-rolecard" style="margin:0">'
+          +(lang==='ko'
+            ?'<div class="rt">악당 세력</div><div class="rn">마피아</div><p class="rd">밤마다 동료와 합의해<br>한 명을 제거하세요.<br><br>동료: 정우성</p>'
+            :'<div class="rt">EVIL SIDE</div><div class="rn">Mafia</div><p class="rd">Agree with your teammate each night<br>to eliminate one player.<br><br>Teammate: 정우성</p>')
+          +'</div><p class="mk-note" style="margin-top:16px">'+(lang==='ko'?'손을 떼면 사라져요':'Release to hide')+'</p>';
+        body.appendChild(m)};
+      var hideCard=function(){var m=document.getElementById('mk-peek-card');if(m)m.remove()};
+      peek.addEventListener('pointerdown',showCard);
+      ['pointerup','pointerleave','pointercancel'].forEach(function(e){
+        peek.addEventListener(e,hideCard);
+        document.addEventListener(e,hideCard)});}
+  }
+  document.getElementById('mk-seg').querySelectorAll('button').forEach(function(b){
+    b.onclick=function(){mode=b.dataset.mode;idx=0;
+      document.querySelectorAll('#mk-seg button').forEach(function(x){x.classList.toggle('on',x===b)});render()}});
+  render();
+})();
+</script>
+
+</body>
+</html>
