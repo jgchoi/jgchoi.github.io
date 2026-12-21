@@ -166,6 +166,7 @@
       });
     }).then(function () {
       localStorage.setItem('mafia-host-room', code);
+      localStorage.setItem('mafia-session', JSON.stringify({ mode: 'host', code: code }));
       requestWakeLock(); listenRoom(); render();
     }).catch(function (e) { alert(e.message); });
   }
@@ -187,6 +188,7 @@
         mode = 'player'; code = c; roomRef = ref; myNick = nick;
         localStorage.setItem('mafia-nick', nick);
         localStorage.setItem('mafia-room', c);
+        localStorage.setItem('mafia-session', JSON.stringify({ mode: 'player', code: c }));
         if (existingId && existingId !== uid) {
           // nickname re-entry on a new device: ask host to rebind identity
           return ref.child('claims/' + uid).set({ nick: nick, at: Date.now() }).then(function () {
@@ -643,6 +645,24 @@
     return renderPlayerPhase();
   }
 
+  function leaveRoom() {
+    localStorage.removeItem('mafia-session');
+    localStorage.removeItem('mafia-host-room');
+    localStorage.removeItem('mafia-room');
+    if (roomRef) roomRef.off();
+    mode = null; code = null; roomRef = null;
+    state = { meta: null, players: {}, pub: {}, secret: null, allSecret: {}, allActions: {}, mafiaPicks: {} };
+    renderHome();
+  }
+  function leaveBtn() {
+    return '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-leave">' +
+      t('leaveRoom') + '</button>';
+  }
+  function bindLeave() {
+    var b = document.getElementById('btn-leave');
+    if (b) b.onclick = leaveRoom;
+  }
+
   function renderLobby() {
     var list = playersList();
     if (mode === 'host') {
@@ -655,18 +675,19 @@
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
         '<div class="mk-spacer"></div><button class="mk-btn" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
-        '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>';
+        '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
       bindLang();
       try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
       document.getElementById('btn-start').onclick = startGame;
+      bindLeave();
     } else {
       app.innerHTML = brand() + langToggle() +
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
         '<p class="mk-sub">' + t('roomCode') + ' ' + code + ' · ' + esc(myNick) + '</p>' +
         '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>';
-      bindLang();
+        '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn();
+      bindLang(); bindLeave();
     }
   }
 
@@ -687,8 +708,8 @@
       (mode === 'host'
         ? '<button class="mk-btn" id="btn-again">' + t('playAgain') + '</button>' +
           '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-lobby">' + t('backLobby') + '</button>'
-        : '<p class="mk-note">' + t('waitingStart') + '</p>');
-    bindLang();
+        : '<p class="mk-note">' + t('waitingStart') + '</p>') + leaveBtn();
+    bindLang(); bindLeave();
     var ba = document.getElementById('btn-again'); if (ba) ba.onclick = startGame;
     var bl = document.getElementById('btn-lobby'); if (bl) bl.onclick = toLobby;
   }
@@ -1084,8 +1105,40 @@
   }
 
   // ---------- boot ----------
+  function restoreSession() {
+    var sess = null;
+    try { sess = JSON.parse(localStorage.getItem('mafia-session') || 'null'); } catch (e) {}
+    if (!sess) {
+      var hc = localStorage.getItem('mafia-host-room');
+      var pc = localStorage.getItem('mafia-room');
+      if (hc) sess = { mode: 'host', code: hc };
+      else if (pc) sess = { mode: 'player', code: pc };
+    }
+    if (!sess || !sess.code) { renderHome(); return; }
+    var ref = db.ref('rooms/' + sess.code);
+    ref.child('meta').once('value').then(function (snap) {
+      if (!snap.exists()) { leaveRoom(); return null; }
+      var meta = snap.val();
+      if (sess.mode === 'host') {
+        if (meta.hostUid !== uid) { leaveRoom(); return null; }
+        mode = 'host'; code = sess.code; roomRef = ref;
+        if (meta.hostLang) { lang = meta.hostLang; }
+        requestWakeLock(); listenRoom(); render();
+        return null;
+      }
+      return ref.child('players/' + uid).once('value').then(function (ps) {
+        if (!ps.exists()) { leaveRoom(); return; }
+        mode = 'player'; code = sess.code; roomRef = ref;
+        myNick = ps.val().nick || myNick;
+        ref.child('players/' + uid + '/connected').set(true);
+        ref.child('players/' + uid + '/connected').onDisconnect().set(false);
+        requestWakeLock(); listenRoom(); render();
+      });
+    }).catch(function () { renderHome(); });
+  }
+
   auth.onAuthStateChanged(function (user) {
-    if (user) { uid = user.uid; if (!mode) renderHome(); return; }
+    if (user) { uid = user.uid; if (!mode) restoreSession(); return; }
     auth.signInAnonymously().catch(function (e) {
       app.innerHTML = brand() + '<p class="mk-sub">' + esc(e.message) + '</p>';
     });
