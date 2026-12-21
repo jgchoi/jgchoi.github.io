@@ -97,14 +97,42 @@
     speechSynthesis.getVoices();
     speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); };
   }
+  // iOS Safari only allows speech that was unlocked by a user tap, and a
+  // cancel() right before speak() can silently kill the new utterance.
+  var audioUnlocked = false;
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    if ('speechSynthesis' in window) {
+      var u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      speechSynthesis.speak(u);
+      speechSynthesis.resume();
+    }
+    var bgm = document.getElementById('bgm');
+    if (bgm && !bgm.src) {
+      bgm.src = 'night.mp3'; bgm.dataset.file = 'night.mp3';
+      bgm.volume = 0;
+      bgm.play().then(function () { bgm.pause(); bgm.volume = 0.35; }).catch(function () {});
+    }
+  }
+  document.addEventListener('pointerdown', unlockAudio);
+  document.addEventListener('touchend', unlockAudio);
+
   function speak(text, speakLang) {
     if (!('speechSynthesis' in window)) return;
     var u = new SpeechSynthesisUtterance(text);
     u.lang = speakLang === 'ko' ? 'ko-KR' : 'en-US';
     var voice = pickVoice(speakLang);
     if (voice) u.voice = voice;
-    u.rate = 0.95; u.pitch = 1.0;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    u.rate = 0.95; u.pitch = 1.0; u.volume = 1;
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      speechSynthesis.cancel();
+      setTimeout(function () { speechSynthesis.resume(); speechSynthesis.speak(u); }, 120);
+    } else {
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+    }
   }
   function hostAnnounce() {
     if (mode !== 'host' || !state.meta) return;
