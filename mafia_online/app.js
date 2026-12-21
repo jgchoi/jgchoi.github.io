@@ -157,17 +157,18 @@
     var params = new URLSearchParams(location.search);
     var preCode = params.get('room') || '';
     app.innerHTML = brand() + langToggle() +
-      '<div class="mk-h">' + t('hostRoom') + '</div><p class="mk-sub">' + t('hostDesc') + '</p>' +
-      '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
-      '<input class="mk-input" id="in-host-nick" maxlength="10" value="' + esc(myNick) + '">' +
-      '<div style="height:14px"></div><button class="mk-btn" id="btn-host">' + t('createRoom') + '</button>' +
-      '<div style="height:34px"></div><div class="mk-h" style="font-size:26px">' + t('joinGame') + '</div>' +
+      '<div class="mk-h">' + t('joinGame') + '</div>' +
       '<p class="mk-sub">' + t('joinDesc') + '</p><div style="height:18px"></div>' +
       '<div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('roomCodeAuto') + '</div>' +
       '<input class="mk-input" id="in-code" maxlength="4" inputmode="numeric" value="' + esc(preCode) + '" style="letter-spacing:.4em;font-size:22px;text-align:center">' +
       '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
       '<input class="mk-input" id="in-nick" maxlength="10" value="' + esc(myNick) + '">' +
       '<div style="height:14px"></div><button class="mk-btn" id="btn-join">' + t('join') + '</button>' +
+      '<div style="height:38px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
+      '<p class="mk-sub">' + t('hostDesc') + '</p>' +
+      '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
+      '<input class="mk-input" id="in-host-nick" maxlength="10" value="' + esc(myNick) + '">' +
+      '<div style="height:14px"></div><button class="mk-btn teal" id="btn-host">' + t('createRoom') + '</button>' +
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px"></p>' +
       '<div class="mk-spacer"></div><p class="mk-note">' + t('noLogin') + '</p>';
     bindLang();
@@ -282,6 +283,9 @@
   // ---------- host adjudication ----------
   function setMeta(patch) { return roomRef.child('meta').update(patch); }
   function aliveIds() { return alivePlayers().map(function (p) { return p.id; }); }
+  function yesnoVoters() {
+    return aliveIds().filter(function (id) { return id !== state.meta.defenseTarget; });
+  }
   function rolesMap() {
     var r = {};
     Object.keys(state.allSecret || {}).forEach(function (id) { r[id] = state.allSecret[id].role; });
@@ -419,14 +423,14 @@
     if (phase === 'defense') {
       scheduleHost((m.phaseEndsAt || 0) - Date.now(), function () {
         if (state.meta.phase !== 'defense') return;
-        roomRef.update({ 'pub/yesno': {}, 'pub/waiting': aliveIds() });
+        roomRef.update({ 'pub/yesno': {}, 'pub/waiting': yesnoVoters() });
         setMeta({ phase: 'yesno', phaseEndsAt: null });
       });
       return;
     }
     if (phase === 'yesno') {
       var yn = (state.pub || {}).yesno || {};
-      var waitingY = aliveIds().filter(function (id) { return !yn[id]; });
+      var waitingY = yesnoVoters().filter(function (id) { return !yn[id]; });
       syncWaiting(waitingY);
       if (!waitingY.length) resolveYesNo(yn);
       return;
@@ -535,7 +539,8 @@
 
   function resolveYesNo(yn) {
     var m = state.meta, target = m.defenseTarget, roles = rolesMap();
-    var tally = G.tallyYesNo(yn, roles);
+    var votes = Object.assign({}, yn); delete votes[target];
+    var tally = G.tallyYesNo(votes, roles);
     var updates = { 'pub/waiting': [], 'meta/phase': 'result',
                     'meta/phaseEndsAt': Date.now() + RESULT_SEC * 1000 };
     if (!tally.execute) {
@@ -836,6 +841,12 @@
       roomRef.update({ 'pub/votes': {}, 'pub/waiting': aliveIds() });
       setMeta({ phase: 'vote', phaseEndsAt: null });
     };
+    var by = document.getElementById('btn-start-yesno');
+    if (by) by.onclick = function () {
+      if (state.meta.phase !== 'defense') return;
+      roomRef.update({ 'pub/yesno': {}, 'pub/waiting': yesnoVoters() });
+      setMeta({ phase: 'yesno', phaseEndsAt: null });
+    };
   }
 
   function renderPlayerPhase() {
@@ -913,12 +924,24 @@
       app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' + voteRowsHtml() +
         '<div class="mk-spacer"></div><div class="mk-card" style="text-align:center"><b>' +
         esc(t('defenseAsk', { name: nickOf(m.defenseTarget) })) + '</b>' +
-        '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' + holdRoleBtn();
+        '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' +
+        (mode === 'host'
+          ? '<div style="height:14px"></div><button class="mk-btn" id="btn-start-yesno">' +
+            t('startYesNoNow') + '</button>'
+          : '') + holdRoleBtn();
       bindHoldRole(); return;
     }
     if (m.phase === 'yesno') {
       var yn = (state.pub || {}).yesno || {};
       var mine = yn[uid];
+      if (uid === m.defenseTarget) {
+        app.innerHTML = head +
+          '<div class="mk-h" style="text-align:center;margin-top:30px">' + t('finalDefense') + '</div>' +
+          '<p class="mk-sub" style="text-align:center">' + t('youAreOnTrial') + '</p>' +
+          '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
+          Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
+        bindHoldRole(); return;
+      }
       app.innerHTML = head +
         '<div class="mk-h" style="text-align:center;margin-top:30px">' +
         esc(t('executeAsk', { name: nickOf(m.defenseTarget) })) + '</div>' +
@@ -928,7 +951,7 @@
         '<div style="height:12px"></div>' +
         '<button class="mk-btn ghost" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>' + t('noSpare') + '</button>' +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
-        Object.keys(yn).length + ' / ' + alivePlayers().length + '</p>' + holdRoleBtn();
+        Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
       document.getElementById('btn-yes').onclick = function () { roomRef.child('pub/yesno/' + uid).set('yes'); };
       document.getElementById('btn-no').onclick = function () { roomRef.child('pub/yesno/' + uid).set('no'); };
       bindHoldRole(); return;
