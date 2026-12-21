@@ -74,3 +74,5 @@ button{font-family:inherit}
   .mk-timer-sm{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;color:#f2c14e}
   .mk-waiting{margin-top:9px;font-size:12.5px;color:#c8cdea;line-height:1.5}
   .mk-btn.teal{background:linear-gradient(180deg,#2dd4bf,#0d9488);color:#04211d;box-shadow:0 10px 24px rgba(20,184,166,.28)}
+  .mk-body>*{flex-shrink:0}
+  .mk-spacer{flex:1 1 auto;min-height:12px}
