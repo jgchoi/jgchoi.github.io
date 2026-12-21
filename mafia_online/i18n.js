@@ -4,7 +4,7 @@
   var STR = {
     ko: {
       hostRoom: '사회자 방 만들기', joinGame: '게임 입장하기',
-      hostDesc: '이 폰이 사회자 화면이 돼요. 가운데에 놓고 진행하세요.',
+      hostDesc: '방장도 함께 플레이해요. 음성과 음악은 이 폰에서 나와요.',
       joinDesc: '사회자 화면의 QR을 스캔하거나 방 코드를 입력하세요.',
       createRoom: '방 만들기', roomCode: '방 코드', roomCodeAuto: '방 코드 (QR 스캔 시 자동 입력)',
       nickname: '닉네임', join: '입장하기',
@@ -105,7 +105,7 @@
     },
     en: {
       hostRoom: 'Host a game', joinGame: 'Join the game',
-      hostDesc: 'This phone becomes the host screen. Put it in the middle.',
+      hostDesc: 'You play too. Voice and music play from this phone.',
       joinDesc: 'Scan the host QR code or type the room code.',
       createRoom: 'Create room', roomCode: 'ROOM CODE', roomCodeAuto: 'ROOM CODE (auto-filled by QR scan)',
       nickname: 'NICKNAME', join: 'Join',

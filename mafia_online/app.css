@@ -69,3 +69,7 @@ button{font-family:inherit}
   .mk-rrow{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:11px 14px;font-size:14px;font-weight:700}
   .mk-tag{font-size:11.5px;font-weight:900;padding:4px 10px;border-radius:999px;background:rgba(83,217,138,.16);color:#53d98a}
   .mk-tag.m{background:rgba(227,93,93,.18);color:#ff8a8a}.mk-tag.s{background:rgba(120,140,255,.18);color:#a9baff}
+  .mk-common{margin-top:14px;background:rgba(10,13,28,.55);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:13px 14px}
+  .mk-common-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .mk-timer-sm{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;color:#f2c14e}
+  .mk-waiting{margin-top:9px;font-size:12.5px;color:#c8cdea;line-height:1.5}
