@@ -602,9 +602,9 @@
       }).join('') + '</div>';
     document.body.appendChild(m);
     m.querySelectorAll('button').forEach(function (el) {
-      el.onclick = function () { var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); };
+      el.onclick = function () { var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); render(); };
     });
-    m.onclick = function (e) { if (e.target === m) m.remove(); };
+    m.onclick = function (e) { if (e.target === m) { m.remove(); render(); } };
   }
   function confirmPick(name, fn) {
     showSheet(t('confirmAsk', { name: name }), t('confirmSub'), [
@@ -637,11 +637,13 @@
         '</div><p class="mk-note" style="margin-top:16px">' + t('releaseHide') + '</p>';
       document.body.appendChild(m);
     };
-    var hide = function () { var m = document.getElementById('peek-card'); if (m) m.remove(); };
-    btn.addEventListener('pointerdown', show);
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) {
-      btn.addEventListener(e, hide); document.addEventListener(e, hide);
-    });
+    var hide = function () {
+      var m = document.getElementById('peek-card');
+      if (m) { m.remove(); render(); }
+    };
+    btn.addEventListener('pointerdown', function (e) { e.preventDefault(); show(); });
+    document.addEventListener('pointerup', hide);
+    document.addEventListener('touchend', hide);
   }
   function holdRoleBtn() {
     if (!state.secret) return '';
@@ -665,6 +667,7 @@
   }, 1000);
 
   function render() {
+    if (document.querySelector('.mk-menu')) return;
     if (!mode) { renderHome(); return; }
     if (!state.meta) { app.innerHTML = brand() + '<p class="mk-sub">…</p>'; return; }
     var m = state.meta;
