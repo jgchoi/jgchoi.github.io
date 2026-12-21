@@ -1,0 +1,127 @@
+// Mafia - pure game logic (no Firebase, no DOM). Tested with node.
+(function (global) {
+  'use strict';
+
+  var ROLE_INFO = {
+    mafia:      { team: 'mafia',    ko: '마피아',  en: 'Mafia' },
+    police:     { team: 'citizens', ko: '경찰',    en: 'Police' },
+    doctor:     { team: 'citizens', ko: '의사',    en: 'Doctor' },
+    citizen:    { team: 'citizens', ko: '시민',    en: 'Citizen' },
+    medium:     { team: 'citizens', ko: '영매',    en: 'Medium' },
+    politician: { team: 'citizens', ko: '정치인',  en: 'Politician' },
+    loverA:     { team: 'citizens', ko: '연인 A',  en: 'Lover A' },
+    loverB:     { team: 'citizens', ko: '연인 B',  en: 'Lover B' },
+    soldier:    { team: 'citizens', ko: '군인',    en: 'Soldier' }
+  };
+
+  // Role composition by player count (3-13), per PRD 2.1
+  function rolesForCount(n) {
+    if (n < 3 || n > 13) return null;
+    var base = {
+      3:  ['mafia', 'citizen', 'citizen'],
+      4:  ['mafia', 'citizen', 'citizen', 'citizen'],
+      5:  ['mafia', 'police', 'doctor', 'citizen', 'citizen'],
+      6:  ['mafia', 'police', 'doctor', 'citizen', 'citizen', 'citizen'],
+      7:  ['mafia', 'mafia', 'police', 'doctor', 'citizen', 'citizen', 'citizen'],
+      8:  ['mafia', 'mafia', 'police', 'doctor', 'medium', 'citizen', 'citizen', 'citizen'],
+      9:  ['mafia', 'mafia', 'police', 'doctor', 'medium', 'politician', 'citizen', 'citizen', 'citizen'],
+      10: ['mafia', 'mafia', 'mafia', 'police', 'doctor', 'medium', 'politician', 'citizen', 'citizen', 'citizen'],
+      11: ['mafia', 'mafia', 'mafia', 'police', 'doctor', 'medium', 'politician', 'citizen', 'citizen', 'citizen', 'citizen'],
+      12: ['mafia', 'mafia', 'mafia', 'police', 'doctor', 'medium', 'politician', 'citizen', 'citizen', 'citizen', 'loverA', 'loverB'],
+      13: ['mafia', 'mafia', 'mafia', 'police', 'doctor', 'medium', 'politician', 'citizen', 'citizen', 'citizen', 'loverA', 'loverB', 'soldier']
+    };
+    return base[n].slice();
+  }
+
+  function shuffle(arr, rand) {
+    rand = rand || Math.random;
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // players: [{id, alive, role}] -> 'citizens' | 'mafia' | null
+  function checkWin(players) {
+    var alive = players.filter(function (p) { return p.alive; });
+    var mafia = alive.filter(function (p) { return p.role === 'mafia'; }).length;
+    var citizens = alive.length - mafia;
+    if (mafia === 0) return 'citizens';
+    if (mafia >= citizens) return 'mafia';
+    return null;
+  }
+
+  // Night resolution. input: {mafiaTarget, doctorTarget, soldierShieldUsed,
+  //   playersById: {id: {role, alive}}}
+  // returns {killedId|null, shieldUsedNow:bool, savedByDoctor:bool}
+  function resolveNight(input) {
+    var target = input.mafiaTarget || null;
+    if (!target) return { killedId: null, shieldUsedNow: false, savedByDoctor: false };
+    if (input.doctorTarget && input.doctorTarget === target) {
+      return { killedId: null, shieldUsedNow: false, savedByDoctor: true };
+    }
+    var victim = input.playersById[target];
+    if (victim && victim.role === 'soldier' && !input.soldierShieldUsed) {
+      return { killedId: null, shieldUsedNow: true, savedByDoctor: false };
+    }
+    return { killedId: target, shieldUsedNow: false, savedByDoctor: false };
+  }
+
+  // Vote tally. votes: {voterId: targetId|'skip'}, roles: {id: role}
+  // Politician vote counts 2. Returns {counts:{targetId:n}, topId|null, tie:bool}
+  function tallyVotes(votes, roles) {
+    var counts = {};
+    Object.keys(votes || {}).forEach(function (voter) {
+      var target = votes[voter];
+      if (!target || target === 'skip') return;
+      var w = roles[voter] === 'politician' ? 2 : 1;
+      counts[target] = (counts[target] || 0) + w;
+    });
+    var topId = null, topN = 0, tie = false;
+    Object.keys(counts).forEach(function (id) {
+      if (counts[id] > topN) { topN = counts[id]; topId = id; tie = false; }
+      else if (counts[id] === topN) { tie = true; }
+    });
+    if (tie) topId = null;
+    return { counts: counts, topId: topId, tie: tie, topCount: topN };
+  }
+
+  // Yes/no execution vote. votes: {voterId:'yes'|'no'}, roles for politician x2.
+  function tallyYesNo(votes, roles) {
+    var yes = 0, no = 0;
+    Object.keys(votes || {}).forEach(function (voter) {
+      var w = roles[voter] === 'politician' ? 2 : 1;
+      if (votes[voter] === 'yes') yes += w;
+      else if (votes[voter] === 'no') no += w;
+    });
+    return { yes: yes, no: no, execute: yes > no };
+  }
+
+  // Are all alive mafia agreed on one target? picks: {mafiaId: targetId}
+  function mafiaAgreement(picks, aliveMafiaIds) {
+    if (!aliveMafiaIds.length) return null;
+    var target = null;
+    for (var i = 0; i < aliveMafiaIds.length; i++) {
+      var pick = (picks || {})[aliveMafiaIds[i]];
+      if (!pick) return null;
+      if (target === null) target = pick;
+      else if (pick !== target) return null;
+    }
+    return target;
+  }
+
+  var api = {
+    ROLE_INFO: ROLE_INFO,
+    rolesForCount: rolesForCount,
+    shuffle: shuffle,
+    checkWin: checkWin,
+    resolveNight: resolveNight,
+    tallyVotes: tallyVotes,
+    tallyYesNo: tallyYesNo,
+    mafiaAgreement: mafiaAgreement
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  global.MafiaGame = api;
+})(typeof window !== 'undefined' ? window : globalThis);
