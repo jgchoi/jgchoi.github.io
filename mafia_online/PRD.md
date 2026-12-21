@@ -118,7 +118,10 @@
   - 무료 Spark 플랜 (동시 연결 100, 저장 1GB, 월 다운로드 10GB, 카드 불필요)으로 충분하다.
   - Supabase는 무료 프로젝트가 7일 저활동 시 자동 일시정지되어 가끔 모이는 게임에 부적합해 제외했다.
   - 익명 인증 + 보안 규칙으로 본인 역할은 본인만 읽을 수 있게 한다. 사회자 폰이 게임 판정(밤 결과, 처형, 승리)을 담당한다.
-  - 전제: 주인님 Google 계정으로 Firebase 프로젝트 1개 생성 필요.
+  - Firebase 프로젝트 생성 완료 (2026-12-21): 표시 이름 `mafia-online` (밑줄 불가로 변경), 프로젝트 ID `mafia-online-53a3f`, Spark 무료, 카드 미등록, Analytics 끔.
+  - Realtime Database 생성 완료 (us-central1, 잠금 모드): https://mafia-online-53a3f-default-rtdb.firebaseio.com
+  - 익명 인증 활성화 완료. 웹 앱 등록 완료, 설정값은 `firebase-config.js`에 저장.
+  - 남은 것: 잠금 모드 규칙을 게임용 보안 규칙으로 교체해야 코드에서 읽고 쓸 수 있다.
 - [x] 디자인·자산 (2026-12-21 결정)
   - 배경음악(day/night/vote/final.mp3)과 TTS 음성 사회자는 기존 `mafia/` 것을 재사용한다.
   - 화면 디자인은 새로 만든다. 사회자 공용 화면과 플레이어 개인 화면을 구분해 설계한다.
@@ -158,4 +161,4 @@
 ## 5. 미결정 사항
 
 - 제품 요구사항은 인터뷰로 모두 확정됐다.
-- 구현 전 준비: 주인님 Google 계정으로 Firebase 프로젝트 생성, Realtime Database와 익명 인증 활성화, 보안 규칙 적용.
+- 구현 전 준비: Firebase 프로젝트·Realtime Database·익명 인증은 완료. 보안 규칙 적용이 남았다.
