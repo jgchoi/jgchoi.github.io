@@ -590,7 +590,7 @@
         return (i ? '<div style="height:10px"></div>' : '') +
           '<button class="' + b.cls + '" data-i="' + i + '">' + esc(b.label) + '</button>';
       }).join('') + '</div>';
-    app.appendChild(m);
+    document.body.appendChild(m);
     m.querySelectorAll('button').forEach(function (el) {
       el.onclick = function () { var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); };
     });
@@ -625,7 +625,7 @@
       m.style.justifyContent = 'center'; m.style.alignItems = 'center';
       m.innerHTML = '<div class="mk-rolecard" style="margin:0">' + roleCardHtml(state.secret.role) +
         '</div><p class="mk-note" style="margin-top:16px">' + t('releaseHide') + '</p>';
-      app.appendChild(m);
+      document.body.appendChild(m);
     };
     var hide = function () { var m = document.getElementById('peek-card'); if (m) m.remove(); };
     btn.addEventListener('pointerdown', show);
