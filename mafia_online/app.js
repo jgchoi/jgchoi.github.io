@@ -302,8 +302,9 @@
     list.forEach(function (p, i) {
       secret[p.id] = { role: roles[i], policeHistory: {}, mediumHistory: [], soldierShieldUsed: false };
       if (roles[i] === 'mafia') {
-        secret[p.id].teammates = list.filter(function (q, j) { return roles[j] === 'mafia' && q.id !== p.id; })
-          .map(function (q) { return q.nick; });
+        var mates = list.filter(function (q, j) { return roles[j] === 'mafia' && q.id !== p.id; });
+        secret[p.id].teammates = mates.map(function (q) { return q.nick; });
+        secret[p.id].teammateIds = mates.map(function (q) { return q.id; });
       }
       if (roles[i] === 'loverA' || roles[i] === 'loverB') {
         var other = list.find(function (q, j) {
@@ -380,6 +381,7 @@
       var aliveMafia = alive.filter(function (id) { return roles[id] === 'mafia'; });
       var picks = ((state.mafiaPicks || {})[nightKey()]) || {};
       var agreed = day > 1 ? G.mafiaAgreement(picks, aliveMafia) : 'night1';
+      if (agreed && agreed !== 'night1' && roles[agreed] === 'mafia') agreed = null;
       var waitingN = alive.filter(function (id) {
         if (roles[id] === 'mafia' && day > 1) return !agreed;
         return !(acts[id] && acts[id].done);
@@ -1023,17 +1025,26 @@
           }).join('');
         tags[p.id] = '<div class="mk-caps">' + caps + '</div>';
       });
-      var aliveMafiaCount = (state.secret.teammates || []).length + 1;
+      var mateNames = state.secret.teammates || [];
+      var mateIds = state.secret.teammateIds || [];
+      var disabled = {};
+      alive.forEach(function (p) {
+        if (p.id === uid || mateIds.indexOf(p.id) >= 0 || mateNames.indexOf(p.nick) >= 0) {
+          disabled[p.id] = true;
+        }
+      });
+      var aliveMafiaCount = mateNames.length + 1;
       var agreed = mafiaIds.length >= aliveMafiaCount &&
         mafiaIds.every(function (mid) { return picks[mid] === picks[mafiaIds[0]]; });
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoEliminate') + '</div>' +
         '<p class="mk-sub">' + t(aliveMafiaCount === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc') +
         '</p><div style="height:16px"></div>' +
-        targetGrid(alive, { selected: picks[uid], tags: tags }) +
+        targetGrid(alive, { selected: picks[uid], tags: tags, disabled: disabled }) +
         '<div style="height:14px"></div><div class="mk-result ' + (agreed ? 'good' : 'info') +
         '" style="font-size:13.5px;padding:12px">' + t(agreed ? 'agreed' : 'notAgreed') + '</div>' +
         '<div class="mk-spacer"></div>' + holdRoleBtn();
       bindTargets(function (id) {
+        if (disabled[id]) return;
         if (aliveMafiaCount === 1) {
           confirmPick(nickOf(id), function () {
             roomRef.child('mafiaPicks/n' + m.day + '/' + uid).set(id);
