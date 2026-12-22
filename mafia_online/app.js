@@ -655,6 +655,11 @@
     return '<button class="mk-btn ghost" id="btn-hold-role">' + t('holdRole') + '</button>' +
       '<p class="mk-note" style="margin-top:11px">' + t('screenStaysOn') + '</p>';
   }
+  function gotItBtn(id, disabled) {
+    return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
+      '<button class="mk-btn" id="' + id + '" ' +
+      (disabled ? 'disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button></div>';
+  }
   function timerHtml() {
     var m = state.meta || {};
     if (!m.phaseEndsAt) return '';
@@ -823,14 +828,21 @@
       var ss = String(remain % 60).padStart(2, '0');
       timer = '<span class="mk-timer-sm">' + mm + ':' + ss + '</span>';
     }
+    var isNight = m.phase === 'night';
+    var waitingLine = '';
+    if (showWaiting && isNight) {
+      // Night: never reveal WHO is still choosing (it would hint at roles).
+      waitingLine = '<div class="mk-waiting">' +
+        esc(t('nightChoosingCount', { n: waiting.length })) + '</div>';
+    } else if (showWaiting) {
+      waitingLine = '<div class="mk-waiting">' + t('waitingFor') + ' · ' + waiting.length + ' — ' +
+        waiting.map(function (id) { return esc(nickOf(id)); }).join(', ') + '</div>';
+    }
     return brand() + overrideBtn() +
       '<div class="mk-common"><div class="mk-common-top">' +
       '<span class="mk-phase">' + esc(phaseLabel()) + '</span>' + timer + '</div>' +
-      plist(playersList(), waiting) +
-      (showWaiting
-        ? '<div class="mk-waiting">' + t('waitingFor') + ' · ' + waiting.length + ' — ' +
-          waiting.map(function (id) { return esc(nickOf(id)); }).join(', ') + '</div>'
-        : '') +
+      plist(playersList(), isNight ? null : waiting) +
+      waitingLine +
       '</div><div style="height:14px"></div>';
   }
   function bindCommon() {
@@ -865,9 +877,9 @@
       app.innerHTML = head +
         '<div class="mk-rolecard" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
         '<p class="rd" style="margin-top:14px">' + t('holdCard') + '</p></div></div>' +
-        '<p class="mk-note">' + t('keepSecret') + '</p><div class="mk-spacer"></div>' +
-        '<button class="mk-btn" id="btn-ready" ' + (ready ? 'disabled style="opacity:.45"' : '') + '>' +
-        t('gotIt') + '</button><p class="mk-note" style="margin-top:11px">' + t('night1Starts') + '</p>';
+        '<p class="mk-note">' + t('keepSecret') + '</p>' +
+        '<p class="mk-note" style="margin-top:11px">' + t('night1Starts') + '</p>' +
+        '<div class="mk-spacer"></div>' + gotItBtn('btn-ready', ready);
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
       var show = function () { if (state.secret) inner.innerHTML = roleCardHtml(state.secret.role); };
@@ -988,12 +1000,11 @@
           names.map(function (n, i) {
             return '<span class="mk-cap ' + CAP_COLORS[i % 3] + '"><i></i>' + esc(n) + '</span>';
           }).join('') + '</div></div><div class="mk-spacer"></div>' +
-          '<button class="mk-btn" id="btn-done" ' + (mine.done ? 'disabled style="opacity:.45"' : '') + '>' +
-          t('gotIt') + '</button>';
+          gotItBtn('btn-done', mine.done);
         document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
         return;
       }
-      return renderDummy(head, mine, alive);
+      return renderDummy(head, mine, alive, role);
     }
 
     // --- regular nights ---
@@ -1016,7 +1027,8 @@
       var agreed = mafiaIds.length >= aliveMafiaCount &&
         mafiaIds.every(function (mid) { return picks[mid] === picks[mafiaIds[0]]; });
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoEliminate') + '</div>' +
-        '<p class="mk-sub">' + t('mafiaPickDesc') + '</p><div style="height:16px"></div>' +
+        '<p class="mk-sub">' + t(aliveMafiaCount === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc') +
+        '</p><div style="height:16px"></div>' +
         targetGrid(alive, { selected: picks[uid], tags: tags }) +
         '<div style="height:14px"></div><div class="mk-result ' + (agreed ? 'good' : 'info') +
         '" style="font-size:13.5px;padding:12px">' + t(agreed ? 'agreed' : 'notAgreed') + '</div>' +
@@ -1065,8 +1077,7 @@
         (today && today.kind === 'none'
           ? '<div style="height:14px"></div><div class="mk-result info" style="font-size:13.5px;padding:12px">' +
             t('noCheckToday') + '</div>' : '') +
-        '<div class="mk-spacer"></div><button class="mk-btn" id="btn-done" ' +
-        (mine.done ? 'disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button>';
+        '<div class="mk-spacer"></div>' + gotItBtn('btn-done', mine.done);
       document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
       return;
     }
@@ -1079,17 +1090,17 @@
         '<div style="height:12px"></div><div class="mk-card" style="text-align:center">' +
         '<div class="mk-label">' + t('shield') + '</div><p style="margin:8px 0 2px;font-weight:800">' +
         t(state.secret.soldierShieldUsed ? 'shieldUsed' : 'shieldReady') + '</p></div>' +
-        '<div class="mk-spacer"></div><button class="mk-btn" id="btn-done" ' +
-        (mine.done ? 'disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button>';
+        '<div class="mk-spacer"></div>' + gotItBtn('btn-done', mine.done);
       document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
       return;
     }
-    return renderDummy(head, mine, alive);
+    return renderDummy(head, mine, alive, role);
   }
 
-  function renderDummy(head, mine, alive) {
+  function renderDummy(head, mine, alive, role) {
+    var desc = role === 'citizen' ? t('citizenPickDesc') : t('dummyPickDesc');
     app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('pickOne') + '</div>' +
-      '<p class="mk-sub">' + t('nightEndsMorning') + '</p><div style="height:16px"></div>' +
+      '<p class="mk-sub">' + desc + '</p><div style="height:16px"></div>' +
       targetGrid(alive, { selected: mine.pick }) +
       '<div class="mk-spacer"></div><p class="mk-note">' + t('doneWaitMorning') + '</p>' + holdRoleBtn();
     bindTargets(function (id) { setNightAction({ pick: id, done: true }); });
@@ -1123,8 +1134,8 @@
       resultHtml2 +
       '<div class="mk-spacer"></div>' +
       (mine.pick && hist[mine.pick] && !mine.done
-        ? '<button class="mk-btn" id="btn-done">' + t('gotIt') + '</button>'
-        : '<p class="mk-note">' + t('onlyYouSee') + '</p>') + holdRoleBtn();
+        ? holdRoleBtn() + gotItBtn('btn-done', false)
+        : '<p class="mk-note">' + t('onlyYouSee') + '</p>' + holdRoleBtn());
     bindTargets(function (id) {
       if (mine.locked) return;
       confirmPick(nickOf(id), function () { setNightAction({ pick: id, locked: true }); });

@@ -76,3 +76,5 @@ button{font-family:inherit}
   .mk-btn.teal{background:linear-gradient(180deg,#2dd4bf,#0d9488);color:#04211d;box-shadow:0 10px 24px rgba(20,184,166,.28)}
   .mk-body>*{flex-shrink:0}
   .mk-spacer{flex:1 1 auto;min-height:12px}
+  .mk-fixed-bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;padding:12px 24px calc(14px + env(safe-area-inset-bottom));z-index:40;background:linear-gradient(180deg,rgba(7,9,18,0),rgba(7,9,18,.88) 38%)}
+  .mk-fixed-pad{height:96px;flex-shrink:0}
