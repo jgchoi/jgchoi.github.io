@@ -648,8 +648,8 @@
   }
   function holdRoleBtn() {
     if (!state.secret) return '';
-    return '<button class="mk-btn ghost" id="btn-hold-role">' + t('holdRole') + '</button>' +
-      '<p class="mk-note" style="margin-top:11px">' + t('screenStaysOn') + '</p>';
+    return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
+      '<button class="mk-btn ghost" id="btn-hold-role">' + t('holdRole') + '</button></div>';
   }
   function gotItBtn(id, disabled) {
     return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
@@ -868,18 +868,20 @@
       return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
     }).join('');
     var mine = myStatus();
+    var selecting = ['night', 'vote', 'yesno'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
-      '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' + timer + '</div>' +
+      '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' + timer +
+      '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
+      GEAR_SVG + '</button></div>' +
       '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
       (showWaiting ? esc(t('waitingCount', { n: waiting.length })) : '') + '</span>' +
       (mine ? '<span class="mk-mine ' + mine[0] + '">' + esc(mine[1]) + '</span>' : '') + '</div>' +
       '<div class="mk-sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
       '<span class="mk-sb-chev">' + (histOpen ? '\u25b4' : '\u25be') + '</span></div>' +
       (histOpen && hist ? '<div class="mk-sb-hist">' + hist + '</div>' : '') +
-      '</div>' + gearRow() + '</div>' +
-      '<div style="height:6px"></div>' + plist(playersList(), null) +
-      '<div style="height:14px"></div>';
+      '</div></div><div class="mk-status-pad' + (histOpen && hist ? ' tall' : '') + '"></div>' +
+      (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   function bindCommon() {
     bindGear();
@@ -1181,7 +1183,7 @@
       resultHtml2 +
       '<div class="mk-spacer"></div>' +
       (mine.pick && hist[mine.pick] && !mine.done
-        ? holdRoleBtn() + gotItBtn('btn-done', false)
+        ? gotItBtn('btn-done', false)
         : '<p class="mk-note">' + t('onlyYouSee') + '</p>' + holdRoleBtn());
     bindTargets(function (id) {
       if (mine.locked) return;

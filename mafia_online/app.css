@@ -115,3 +115,17 @@ button{font-family:inherit}
   .mk-banner-sub{color:#e8b34b;font-weight:800;letter-spacing:.32em;font-size:11.5px;margin-bottom:10px}
   .mk-banner-title{font-size:34px;font-weight:900;text-shadow:0 4px 24px rgba(0,0,0,.8)}
   .mk-banner-rule{width:44px;height:1px;background:linear-gradient(90deg,transparent,#e8b34b,transparent);margin:14px auto 0}
+  /* v3.1: truly fixed top banner, compact layout, fixed bottom buttons */
+  .mk-statuswrap{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;z-index:45;padding:calc(8px + env(safe-area-inset-top)) 12px 0;margin-top:0}
+  .mk-statusbar{padding:10px 12px 9px;border-radius:16px}
+  .mk-sb-row1{gap:7px;min-height:34px}
+  .mk-sb-row2{margin-top:2px;min-height:26px}
+  .mk-sb-notice{margin-top:6px;padding:6px 9px}
+  .mk-status-pad{height:138px;flex-shrink:0}
+  .mk-status-pad.tall{height:320px}
+  .mk-gear.inbar{width:34px;height:34px;margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.07)}
+  .mk-statusbar .mk-timer-sm{margin-left:auto}
+  .mk-statusbar .mk-timer-sm + .mk-gear.inbar{margin-left:8px}
+  .mk-rolecard{color:#eef0ff}
+  .mk-menu .mk-rolecard{color:#eef0ff}
+  .mk-fixed-bottom .mk-btn.ghost{background:rgba(16,20,40,.92);backdrop-filter:blur(8px)}
