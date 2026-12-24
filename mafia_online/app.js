@@ -218,6 +218,8 @@
     var list = playersList();
     if (list.length < 3) return;
     var roles = G.shuffle(G.rolesForCount(list.length));
+    var setup = {};
+    roles.forEach(function (r) { setup[r] = (setup[r] || 0) + 1; });
     var secret = {}, players = {};
     list.forEach(function (p, i) {
       secret[p.id] = { role: roles[i], policeHistory: {}, mediumHistory: [], soldierShieldUsed: false };
@@ -237,10 +239,10 @@
     confirmLock = {}; roleViewed = false;
     roomRef.update({
       secret: secret, players: players, actions: null, mafiaPicks: null,
-      pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: [] },
+      pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: {} },
       'meta/status': 'playing', 'meta/phase': 'roleCheck', 'meta/day': 1,
       'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
-      'meta/lastExecuted': null
+      'meta/lastExecuted': null, 'meta/setup': setup
     });
   }
   function toLobby() {
@@ -250,7 +252,7 @@
     });
     roomRef.update({
       players: players, secret: null, actions: null, mafiaPicks: null,
-      pub: { waiting: [], notices: [] },
+      pub: { waiting: [], notices: {} },
       'meta/status': 'lobby', 'meta/phase': 'lobby', 'meta/day': 1,
       'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
     });
@@ -372,15 +374,22 @@
     roomRef.child('pub/waiting').set(ids);
   }
 
-  var pushedNoticeKeys = {};
+  function noticeList() {
+    var raw = (state.pub || {}).notices || {};
+    var list = Array.isArray(raw) ? raw.slice() : Object.keys(raw).map(function (k) { return raw[k]; });
+    var seen = {};
+    return list.filter(function (n) {
+      if (!n || seen[n.key]) return false;
+      seen[n.key] = true; return true;
+    }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+  }
   function pushNotice(kind, name) {
-    var list = ((state.pub || {}).notices || []).slice();
-    var key = state.meta.day + ':' + state.meta.phase + ':' + kind + ':' + (name || '');
-    if (pushedNoticeKeys[key]) return;
-    if (list.some(function (n) { return n.key === key; })) { pushedNoticeKeys[key] = true; return; }
-    pushedNoticeKeys[key] = true;
-    list.push({ key: key, day: state.meta.day, phase: state.meta.phase, kind: kind, name: name || null });
-    roomRef.child('pub/notices').set(list);
+    var key = state.meta.day + ':' + kind + ':' + (name || '');
+    var node = key.replace(/[.#$[\]/]/g, '_');
+    roomRef.child('pub/notices/' + node).set({
+      key: key, day: state.meta.day, phase: state.meta.phase,
+      kind: kind, name: name || null, ts: Date.now()
+    });
   }
   function beginNight(day) {
     // medium history entry for tonight
@@ -496,7 +505,16 @@
       var oldId = Object.keys(state.players).find(function (id) {
         return state.players[id].nick === nick && id !== newUid;
       });
-      if (!oldId) { roomRef.child('claims/' + newUid).remove(); return; }
+      if (!oldId) {
+        if (state.players[newUid] && nick && nick.length <= 20 &&
+            !Object.keys(state.players).some(function (id) { return state.players[id].nick === nick; })) {
+          var up = {}; up['players/' + newUid + '/nick'] = nick; up['claims/' + newUid] = null;
+          roomRef.update(up);
+        } else {
+          roomRef.child('claims/' + newUid).remove();
+        }
+        return;
+      }
       var updates = {};
       updates['players/' + newUid] = Object.assign({}, state.players[oldId], { connected: true });
       updates['players/' + oldId] = null;
@@ -545,6 +563,10 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('settings') + '</div>' +
       '<p class="mk-sub" style="margin-bottom:6px">' + who + '</p>' +
+      '<div class="mk-seclabel">' + t('nickname') + '</div>' +
+      '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1" maxlength="20" value="' +
+      esc((myPlayer() || {}).nick || myNick || '') + '">' +
+      '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button></div>' +
       '<div class="mk-seclabel">LANGUAGE</div>' +
       '<div class="mk-langrow"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
       '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
@@ -562,6 +584,18 @@
         el.remove(); showSettings();
       };
     });
+    var rn = el.querySelector('#btn-rename');
+    if (rn) rn.onclick = function () {
+      var v = el.querySelector('#in-rename').value.trim();
+      if (!v) return;
+      myNick = v; localStorage.setItem('mafia-nick', v);
+      if (mode === 'host') {
+        roomRef.child('players/' + uid + '/nick').set(v);
+      } else {
+        roomRef.child('claims/' + uid).set({ nick: v, at: Date.now() });
+      }
+      close();
+    };
     el.querySelectorAll('[data-act]').forEach(function (b) {
       b.onclick = function () {
         var act = b.dataset.act;
@@ -880,7 +914,7 @@
     var waiting = (state.pub || {}).waiting || [];
     var showWaiting = waiting.length &&
       ['roleCheck', 'night', 'vote', 'yesno'].indexOf(m.phase) >= 0;
-    var notices = (state.pub || {}).notices || [];
+    var notices = noticeList();
     var latest = notices.length ? notices[notices.length - 1] : null;
     var noticeLine = latest ? noticeText(latest) : t('gameStartedNotice');
     var hist = notices.slice().reverse().map(function (n) {
@@ -891,6 +925,8 @@
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
+      '<button class="mk-gear inbar" id="btn-rulebook" aria-label="' + esc(t('rulebook')) + '">' +
+      BOOK_SVG + '</button>' +
       (state.secret ? '<button class="mk-gear inbar" id="btn-hold-role" aria-label="' +
         esc(t('holdRole')) + '">' + CARD_SVG + '</button>' : '') +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
@@ -904,8 +940,37 @@
       '</div></div><div class="mk-status-pad' + (histOpen && hist ? ' tall' : '') + '"></div>' +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
+  var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+  function showRulebook() {
+    var setup = (state.meta && state.meta.setup) || null;
+    var counts = {};
+    if (setup) { counts = setup; }
+    else {
+      G.rolesForCount(playersList().length).forEach(function (r) { counts[r] = (counts[r] || 0) + 1; });
+    }
+    var order = ['mafia', 'police', 'doctor', 'medium', 'politician', 'loverA', 'soldier', 'citizen'];
+    var rows = order.filter(function (r) { return counts[r]; }).map(function (r) {
+      var info = G.ROLE_INFO[r];
+      var label = r === 'loverA' ? t('lovers') : (info[lang] || info.en);
+      var n = r === 'loverA' ? (counts.loverA || 0) + (counts.loverB || 0) : counts[r];
+      return '<div class="mk-rrow"><span>' + esc(label) + '</span><span class="mk-tag">' + n + '</span></div>';
+    }).join('');
+    var el = document.createElement('div'); el.className = 'mk-menu';
+    el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('rulebook') + '</div>' +
+      '<p class="mk-sub" style="margin-bottom:12px">' + t('setupDesc', { n: playersList().length }) + '</p>' +
+      '<div class="mk-recap">' + rows + '</div>' +
+      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); render(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
+  }
   function bindCommon() {
     bindGear(); bindHoldRole();
+    var rb = document.getElementById('btn-rulebook');
+    if (rb) rb.onclick = function (e) { e.stopPropagation(); showRulebook(); };
     var noticeEl = document.getElementById('sb-notice');
     if (noticeEl) noticeEl.onclick = function () { histOpen = !histOpen; render(); };
     maybeBanner();
@@ -1034,8 +1099,8 @@
         '<button class="mk-btn ghost' + (mine ? '' : ' glow-btn') + '" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>' + t('noSpare') + '</button>' +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
         Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
-      document.getElementById('btn-yes').onclick = function () { roomRef.child('pub/yesno/' + uid).set('yes'); };
-      document.getElementById('btn-no').onclick = function () { roomRef.child('pub/yesno/' + uid).set('no'); };
+      document.getElementById('btn-yes').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
+      document.getElementById('btn-no').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
       bindHoldRole(); return;
     }
     if (m.phase === 'result') {
