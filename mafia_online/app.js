@@ -14,7 +14,7 @@
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
-  var histOpen = false, lastBannerKey = '', homeNotice = '';
+  var histOpen = false, lastBannerKey = '', homeNotice = '', roleViewed = false;
   var confirmLock = {}; // local: night picks already confirmed this phase
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -228,7 +228,7 @@
       }
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
     });
-    confirmLock = {};
+    confirmLock = {}; roleViewed = false;
     roomRef.update({
       secret: secret, players: players, actions: null, mafiaPicks: null,
       pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: [] },
@@ -650,7 +650,7 @@
   function holdRoleBtn() { return ''; } // role peek lives in the top banner card icon
   function gotItBtn(id, disabled) {
     return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
-      '<button class="mk-btn" id="' + id + '" ' +
+      '<button class="mk-btn' + (disabled ? '' : ' glow-btn') + '" id="' + id + '" ' +
       (disabled ? 'disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button></div>';
   }
   function timerHtml() {
@@ -733,7 +733,8 @@
         '<div class="mk-label">' + t('roomCode') + '</div><div class="mk-code">' + code + '</div></div>' +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
-        '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn" id="btn-start" ' +
+        '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
+        (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
         '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
       bindGear();
@@ -928,14 +929,24 @@
     if (m.phase === 'roleCheck') {
       var ready = ((state.allActions || {}).ready || {})[uid];
       app.innerHTML = head +
-        '<div class="mk-rolecard" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
+        '<div class="mk-rolecard' + (roleViewed || ready ? '' : ' glow-card') +
+        '" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
         '<p class="rd" style="margin-top:14px">' + t('holdCard') + '</p></div></div>' +
         '<p class="mk-note">' + t('keepSecret') + '</p>' +
         '<p class="mk-note" style="margin-top:11px">' + t('night1Starts') + '</p>' +
-        '<div class="mk-spacer"></div>' + gotItBtn('btn-ready', ready);
+        '<div class="mk-spacer"></div>' + gotItBtn('btn-ready', ready || !roleViewed);
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
-      var show = function () { if (state.secret) inner.innerHTML = roleCardHtml(state.secret.role); };
+      var show = function () {
+        if (!state.secret) return;
+        inner.innerHTML = roleCardHtml(state.secret.role);
+        if (!roleViewed) {
+          roleViewed = true;
+          card.classList.remove('glow-card');
+          var b = document.getElementById('btn-ready');
+          if (b && !ready) { b.disabled = false; b.style.opacity = ''; b.classList.add('glow-btn'); }
+        }
+      };
       var hide = function () { inner.innerHTML = orig; };
       card.addEventListener('pointerdown', show);
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) { card.addEventListener(e, hide); });
@@ -1043,10 +1054,13 @@
           '<p class="mk-sub">' + t('night1NoKill') + '</p><div style="height:20px"></div>' +
           '<div class="mk-card" style="text-align:center"><div class="mk-label">' +
           t(role === 'mafia' ? 'teammates' : 'yourLover') + '</div>' +
-          '<div class="mk-caps" style="justify-content:center;margin-top:12px">' +
-          names.map(function (n, i) {
-            return '<span class="mk-cap ' + CAP_COLORS[i % 3] + '"><i></i>' + esc(n) + '</span>';
-          }).join('') + '</div></div><div class="mk-spacer"></div>' +
+          (names.length
+            ? '<div class="mk-caps" style="justify-content:center;margin-top:12px">' +
+              names.map(function (n, i) {
+                return '<span class="mk-cap ' + CAP_COLORS[i % 3] + '"><i></i>' + esc(n) + '</span>';
+              }).join('') + '</div>'
+            : '<p style="font-size:17px;font-weight:800;margin:14px 0 4px">' + t('soloMafia') + '</p>') +
+          '</div><div class="mk-spacer"></div>' +
           gotItBtn('btn-done', mine.done);
         document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
         return;
