@@ -366,10 +366,13 @@
     roomRef.child('pub/waiting').set(ids);
   }
 
+  var pushedNoticeKeys = {};
   function pushNotice(kind, name) {
     var list = ((state.pub || {}).notices || []).slice();
     var key = state.meta.day + ':' + state.meta.phase + ':' + kind + ':' + (name || '');
-    if (list.some(function (n) { return n.key === key; })) return;
+    if (pushedNoticeKeys[key]) return;
+    if (list.some(function (n) { return n.key === key; })) { pushedNoticeKeys[key] = true; return; }
+    pushedNoticeKeys[key] = true;
     list.push({ key: key, day: state.meta.day, phase: state.meta.phase, kind: kind, name: name || null });
     roomRef.child('pub/notices').set(list);
   }
