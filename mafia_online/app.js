@@ -108,7 +108,13 @@
     localStorage.setItem('mafia-nick', nick);
     roomRef = db.ref('rooms/' + code);
     roomRef.child('meta').once('value').then(function (snap) {
-      if (snap.exists()) { createRoom(nick); return; }
+      if (snap.exists()) {
+        var old = snap.val() || {};
+        var stale = ['ended', 'stopped', 'deleted'].indexOf(old.status) >= 0 ||
+          (old.createdAt && Date.now() - old.createdAt > 24 * 3600 * 1000);
+        if (!stale) { createRoom(nick); return; }
+        // stale/abandoned room: overwrite it below (rules allow this)
+      }
       var players = {};
       players[uid] = { nick: nick, alive: true, joinedAt: Date.now(), connected: true };
       return roomRef.set({
@@ -775,6 +781,10 @@
           '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-lobby">' + t('backLobby') + '</button>'
         : '<p class="mk-note">' + t('waitingStart') + '</p>') + leaveBtn();
     bindGear(); bindLeave();
+    if (mode === 'host') {
+      var blv = document.getElementById('btn-leave');
+      if (blv) blv.onclick = deleteRoom;
+    }
     var ba = document.getElementById('btn-again'); if (ba) ba.onclick = startGame;
     var bl = document.getElementById('btn-lobby'); if (bl) bl.onclick = toLobby;
   }
