@@ -1095,7 +1095,7 @@
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoSave') + '</div>' +
         '<p class="mk-sub">' + t('doctorDesc') + '</p><div style="height:16px"></div>' +
         targetGrid(alive, { selected: mine.pick }) +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('doneWaitMorning') + '</p>' + holdRoleBtn();
+        '<div class="mk-spacer"></div><p class="mk-note">' + t(mine.done ? 'doneWaitMorning' : 'pickToContinue') + '</p>' + holdRoleBtn();
       bindTargets(function (id) {
         if (mine.locked) return;
         confirmPick(nickOf(id), function () { setNightAction({ pick: id, locked: true, done: true }); });
@@ -1146,7 +1146,7 @@
     app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('pickOne') + '</div>' +
       '<p class="mk-sub">' + desc + '</p><div style="height:16px"></div>' +
       targetGrid(alive, { selected: mine.pick }) +
-      '<div class="mk-spacer"></div><p class="mk-note">' + t('doneWaitMorning') + '</p>' + holdRoleBtn();
+      '<div class="mk-spacer"></div><p class="mk-note">' + t(mine.done ? 'doneWaitMorning' : 'pickToContinue') + '</p>' + holdRoleBtn();
     bindTargets(function (id) { setNightAction({ pick: id, done: true }); });
     bindHoldRole();
   }
