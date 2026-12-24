@@ -699,11 +699,13 @@
     var remainMs = Math.max(0, m.phaseEndsAt - Date.now());
     var remain = remainMs / 1000;
     var mm = String(Math.floor(remain / 60)).padStart(2, '0');
-    var ss = String(Math.floor(remain % 60)).padStart(2, '0') + '.' +
-      String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0');
+    var ss = String(Math.floor(remain % 60)).padStart(2, '0') +
+      (m.phase === 'defense'
+        ? '.' + String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0') : '');
     var total = m.phase === 'discuss' ? DISCUSS_SEC : DEFENSE_SEC;
     var pct = Math.min(100, Math.round(remain / total * 100));
-    return '<div class="mk-timer">' + mm + ':' + ss + '</div>' +
+    return '<div class="mk-timer' + (m.phase === 'defense' ? ' urgent' : ' calm') + '">' +
+      mm + ':' + ss + '</div>' +
       '<div class="mk-bar"><i style="width:' + pct + '%"></i></div>';
   }
   // Timer ticks update only the timer DOM nodes, never a full render,
@@ -716,8 +718,9 @@
     var remainMs = Math.max(0, m.phaseEndsAt - Date.now());
     var remain = remainMs / 1000;
     el.textContent = String(Math.floor(remain / 60)).padStart(2, '0') + ':' +
-      String(Math.floor(remain % 60)).padStart(2, '0') + '.' +
-      String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0');
+      String(Math.floor(remain % 60)).padStart(2, '0') +
+      (m.phase === 'defense'
+        ? '.' + String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0') : '');
     var bar = document.querySelector('.mk-bar i');
     if (bar) {
       var total = m.phase === 'discuss' ? DISCUSS_SEC : DEFENSE_SEC;

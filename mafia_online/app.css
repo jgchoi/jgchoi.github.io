@@ -149,3 +149,5 @@ button{font-family:inherit}
   .mk-timer{color:#ff4d4d;text-shadow:0 0 24px rgba(255,60,60,.45);font-variant-numeric:tabular-nums}
   .mk-bar i{background:linear-gradient(90deg,#ff4d4d,#ff8a5c)}
   .mk-menu{color:#eef0ff}
+  .mk-timer.calm{color:#ffffff;text-shadow:0 0 24px rgba(255,255,255,.25)}
+  .mk-timer.urgent{color:#ff4d4d;text-shadow:0 0 24px rgba(255,60,60,.45)}
