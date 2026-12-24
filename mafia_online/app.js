@@ -646,11 +646,8 @@
     document.addEventListener('pointerup', hide);
     document.addEventListener('touchend', hide);
   }
-  function holdRoleBtn() {
-    if (!state.secret) return '';
-    return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
-      '<button class="mk-btn ghost" id="btn-hold-role">' + t('holdRole') + '</button></div>';
-  }
+  var CARD_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M12 7.5l1.1 2.3 2.5.35-1.8 1.75.45 2.5L12 13.2l-2.25 1.2.45-2.5-1.8-1.75 2.5-.35z" fill="currentColor" stroke="none"/></svg>';
+  function holdRoleBtn() { return ''; } // role peek lives in the top banner card icon
   function gotItBtn(id, disabled) {
     return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
       '<button class="mk-btn" id="' + id + '" ' +
@@ -798,7 +795,8 @@
   function myPlayer() { return state.players[uid] || {}; }
   function targetGrid(list, opts) {
     opts = opts || {};
-    return '<div class="mk-grid" id="target-grid">' + list.map(function (p) {
+    return '<div class="mk-grid' + (opts.selected ? '' : ' glow') + '" id="target-grid">' +
+      list.map(function (p) {
       var tags = (opts.tags && opts.tags[p.id]) || '';
       var dis = opts.disabled && opts.disabled[p.id];
       return '<button class="mk-sel' + (opts.selected === p.id ? ' on' : '') + '" data-id="' + p.id + '"' +
@@ -855,12 +853,6 @@
     var waiting = (state.pub || {}).waiting || [];
     var showWaiting = waiting.length &&
       ['roleCheck', 'night', 'vote', 'yesno'].indexOf(m.phase) >= 0;
-    var timer = '';
-    if ((m.phase === 'discuss' || m.phase === 'defense') && m.phaseEndsAt) {
-      var remain = Math.max(0, Math.ceil((m.phaseEndsAt - Date.now()) / 1000));
-      timer = '<span class="mk-timer-sm">' + String(Math.floor(remain / 60)).padStart(2, '0') +
-        ':' + String(remain % 60).padStart(2, '0') + '</span>';
-    }
     var notices = (state.pub || {}).notices || [];
     var latest = notices.length ? notices[notices.length - 1] : null;
     var noticeLine = latest ? noticeText(latest) : t('gameStartedNotice');
@@ -871,7 +863,9 @@
     var selecting = ['night', 'vote', 'yesno'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
-      '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' + timer +
+      '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
+      (state.secret ? '<button class="mk-gear inbar" id="btn-hold-role" aria-label="' +
+        esc(t('holdRole')) + '">' + CARD_SVG + '</button>' : '') +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
@@ -884,7 +878,7 @@
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   function bindCommon() {
-    bindGear();
+    bindGear(); bindHoldRole();
     var bar = document.getElementById('statusbar');
     if (bar) bar.onclick = function () { histOpen = !histOpen; render(); };
     maybeBanner();
@@ -948,8 +942,8 @@
       bindHoldRole(); return;
     }
     if (m.phase === 'discuss') {
-      app.innerHTML = head +
-        '<p class="mk-sub" style="text-align:center">' + t('discussDesc') + '</p>' +
+      app.innerHTML = head + timerHtml() +
+        '<p class="mk-sub" style="text-align:center;margin-top:14px">' + t('discussDesc') + '</p>' +
         '<div class="mk-spacer"></div>' +
         '<p class="mk-note">' + t('voteAutoStart') + '</p>' + holdRoleBtn();
       bindHoldRole(); return;
@@ -976,7 +970,8 @@
       bindHoldRole(); return;
     }
     if (m.phase === 'defense') {
-      app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' + voteRowsHtml() +
+      app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' + timerHtml() +
+        '<div style="height:14px"></div>' + voteRowsHtml() +
         '<div class="mk-spacer"></div><div class="mk-card" style="text-align:center"><b>' +
         esc(t('defenseAsk', { name: nickOf(m.defenseTarget) })) + '</b>' +
         '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' +
@@ -999,9 +994,9 @@
         esc(t('executeAsk', { name: nickOf(m.defenseTarget) })) + '</div>' +
         '<p class="mk-sub" style="text-align:center">' + t('executeRule') + '</p>' +
         '<div style="height:28px"></div>' +
-        '<button class="mk-btn danger" id="btn-yes" ' + (mine === 'yes' ? 'style="outline:3px solid #fff"' : '') + '>' + t('yesExecute') + '</button>' +
+        '<button class="mk-btn danger' + (mine ? '' : ' glow-btn') + '" id="btn-yes" ' + (mine === 'yes' ? 'style="outline:3px solid #fff"' : '') + '>' + t('yesExecute') + '</button>' +
         '<div style="height:12px"></div>' +
-        '<button class="mk-btn ghost" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>' + t('noSpare') + '</button>' +
+        '<button class="mk-btn ghost' + (mine ? '' : ' glow-btn') + '" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>' + t('noSpare') + '</button>' +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
         Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
       document.getElementById('btn-yes').onclick = function () { roomRef.child('pub/yesno/' + uid).set('yes'); };

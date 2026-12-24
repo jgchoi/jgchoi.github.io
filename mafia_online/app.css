@@ -129,3 +129,17 @@ button{font-family:inherit}
   .mk-rolecard{color:#eef0ff}
   .mk-menu .mk-rolecard{color:#eef0ff}
   .mk-fixed-bottom .mk-btn.ghost{background:rgba(16,20,40,.92);backdrop-filter:blur(8px)}
+  /* v3.2: breathing glow, phase vs status, big timer */
+  @keyframes mk-breathe{0%,100%{box-shadow:0 0 0 0 rgba(232,179,75,.0);border-color:rgba(232,179,75,.35)}50%{box-shadow:0 0 18px 3px rgba(232,179,75,.45);border-color:rgba(232,179,75,.95)}}
+  .mk-grid.glow .mk-sel:not(:disabled):not(.on){animation:mk-breathe 1.8s ease-in-out infinite}
+  .mk-btn.glow-btn{animation:mk-breathe 1.8s ease-in-out infinite}
+  .mk-phase{font-size:19px;color:#f2c14e;letter-spacing:.01em}
+  .mk-sb-day{font-size:13px;color:#c8cdea}
+  @keyframes mk-status-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(227,93,93,.55)}50%{transform:scale(1.06);box-shadow:0 0 14px 2px rgba(227,93,93,.45)}}
+  .mk-mine.need{animation:mk-status-pulse 1.4s ease-in-out infinite}
+  @keyframes mk-status-soft{0%,100%{opacity:.85}50%{opacity:1}}
+  .mk-mine.done{animation:mk-status-soft 2.6s ease-in-out infinite}
+  .mk-timer{font-size:clamp(72px,22vw,110px);margin:10px 0 6px}
+  .mk-gear.inbar{margin-left:0}
+  .mk-sb-row1 .mk-gear.inbar:first-of-type{margin-left:auto}
+  .mk-sb-row1 .mk-gear.inbar + .mk-gear.inbar{margin-left:8px}
