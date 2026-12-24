@@ -146,3 +146,5 @@ button{font-family:inherit}
   .mk-rolecard.glow-card{animation:mk-breathe 1.8s ease-in-out infinite}
   .mk-statusbar{cursor:default}
   .mk-sb-notice{cursor:pointer}
+  .mk-timer{color:#ff4d4d;text-shadow:0 0 24px rgba(255,60,60,.45);font-variant-numeric:tabular-nums}
+  .mk-bar i{background:linear-gradient(90deg,#ff4d4d,#ff8a5c)}

@@ -656,9 +656,11 @@
   function timerHtml() {
     var m = state.meta || {};
     if (!m.phaseEndsAt) return '';
-    var remain = Math.max(0, Math.round((m.phaseEndsAt - Date.now()) / 1000));
+    var remainMs = Math.max(0, m.phaseEndsAt - Date.now());
+    var remain = remainMs / 1000;
     var mm = String(Math.floor(remain / 60)).padStart(2, '0');
-    var ss = String(remain % 60).padStart(2, '0');
+    var ss = String(Math.floor(remain % 60)).padStart(2, '0') + '.' +
+      String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0');
     var total = m.phase === 'discuss' ? DISCUSS_SEC : DEFENSE_SEC;
     var pct = Math.min(100, Math.round(remain / total * 100));
     return '<div class="mk-timer">' + mm + ':' + ss + '</div>' +
@@ -671,15 +673,17 @@
     if (!mode || !m || !m.phaseEndsAt || (m.phase !== 'discuss' && m.phase !== 'defense')) return;
     var el = document.querySelector('.mk-timer');
     if (!el) return;
-    var remain = Math.max(0, Math.round((m.phaseEndsAt - Date.now()) / 1000));
+    var remainMs = Math.max(0, m.phaseEndsAt - Date.now());
+    var remain = remainMs / 1000;
     el.textContent = String(Math.floor(remain / 60)).padStart(2, '0') + ':' +
-      String(remain % 60).padStart(2, '0');
+      String(Math.floor(remain % 60)).padStart(2, '0') + '.' +
+      String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0');
     var bar = document.querySelector('.mk-bar i');
     if (bar) {
       var total = m.phase === 'discuss' ? DISCUSS_SEC : DEFENSE_SEC;
       bar.style.width = Math.min(100, Math.round(remain / total * 100)) + '%';
     }
-  }, 250);
+  }, 30);
 
   function render() {
     if (document.querySelector('.mk-menu')) return;
@@ -993,7 +997,6 @@
     }
     if (m.phase === 'defense') {
       app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' + timerHtml() +
-        '<div style="height:14px"></div>' + voteRowsHtml() +
         '<div class="mk-spacer"></div><div class="mk-card" style="text-align:center"><b>' +
         esc(t('defenseAsk', { name: nickOf(m.defenseTarget) })) + '</b>' +
         '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' +

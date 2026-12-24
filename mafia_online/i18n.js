@@ -110,7 +110,7 @@
       morningShort: '아침', yesNoVote: '찬반 투표', gameOver: '게임 종료',
       gameStartedNotice: '게임이 시작됐어요.',
       defenseNotice: '{name} 님이 최후변론 대상이 됐어요.',
-      bannerPhase: '{phase} 단계예요',
+      bannerPhase: '{phase}',
       startVoteNowSub: '토론을 끝내고 바로 투표 시작',
       startYesNoNowSub: '변론을 끝내고 바로 찬반 투표',
       stopGameSub: '전원이 로비로 돌아가요',
