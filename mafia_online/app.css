@@ -78,3 +78,40 @@ button{font-family:inherit}
   .mk-spacer{flex:1 1 auto;min-height:12px}
   .mk-fixed-bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;padding:12px 24px calc(14px + env(safe-area-inset-bottom));z-index:40;background:linear-gradient(180deg,rgba(7,9,18,0),rgba(7,9,18,.88) 38%)}
   .mk-fixed-pad{height:96px;flex-shrink:0}
+  /* v3: fixed status bar, settings gear/dialog, phase banner */
+  .mk-statuswrap{position:sticky;top:10px;z-index:30;margin-top:12px}
+  .mk-statusbar{background:rgba(10,13,28,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(232,179,75,.35);border-radius:18px;padding:12px 14px 10px;cursor:pointer;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  .mk-sb-row1{display:flex;align-items:center;gap:8px}
+  .mk-phase{font-weight:900;font-size:16px}
+  .mk-sb-day{color:#9aa3c7;font-size:12.5px;font-weight:700}
+  .mk-statusbar .mk-timer-sm{margin-left:auto;font-size:16px}
+  .mk-sb-row2{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12.5px;min-height:24px}
+  .mk-sb-wait{color:#aab2d6;font-weight:700}
+  .mk-mine{margin-left:auto;font-weight:900;padding:4px 10px;border-radius:999px;font-size:12px;white-space:nowrap}
+  .mk-mine.need{background:#e35d5d;color:#fff}
+  .mk-mine.done{background:rgba(83,217,138,.18);color:#53d98a;border:1px solid rgba(83,217,138,.5)}
+  .mk-sb-notice{margin-top:8px;font-size:12.5px;color:#d8dcf5;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:7px 10px;display:flex;gap:6px;align-items:center}
+  .mk-sb-notice b{color:#e8b34b;white-space:nowrap}
+  .mk-sb-chev{margin-left:auto;color:#9aa3c7}
+  .mk-sb-hist{margin-top:8px;border-top:1px dashed rgba(255,255,255,.15);padding-top:8px;max-height:180px;overflow-y:auto}
+  .mk-sb-hist div{font-size:12.5px;color:#c6cbf0;padding:4px 2px;line-height:1.5}
+  .mk-sb-hist b{color:#9aa3c7;margin-right:6px}
+  .mk-gearow{display:flex;justify-content:flex-end;padding:10px 2px 0}
+  .mk-gear{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(10,13,28,.75);backdrop-filter:blur(8px);color:#eef0ff;display:grid;place-items:center;cursor:pointer}
+  .mk-menu .sheet{position:relative}
+  .mk-close{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#eef0ff;font-size:18px;line-height:1;cursor:pointer}
+  .mk-seclabel{font-size:11px;font-weight:900;letter-spacing:.18em;color:#e8b34b;margin:16px 0 2px}
+  .mk-langrow{display:flex;gap:8px;margin-top:8px}
+  .mk-langrow button{flex:1;border-radius:14px;padding:13px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef0ff}
+  .mk-langrow button.on{background:#e8b34b;color:#241703;border-color:#e8b34b}
+  .mk-opt{display:block;width:100%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#eef0ff;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;margin-top:8px;text-align:left}
+  .mk-opt small{display:block;color:#9aa3c7;font-weight:600;font-size:12px;margin-top:2px}
+  .mk-opt.danger{color:#ff9a9a;border-color:rgba(227,93,93,.45);background:rgba(227,93,93,.1)}
+  .mk-banner{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:rgba(3,4,9,.62);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);pointer-events:none;animation:mk-bin .45s ease both}
+  .mk-banner.out{animation:mk-bout .5s ease both}
+  @keyframes mk-bin{from{opacity:0}to{opacity:1}}
+  @keyframes mk-bout{from{opacity:1}to{opacity:0}}
+  .mk-banner>div{text-align:center;padding:0 24px;color:#eef0ff}
+  .mk-banner-sub{color:#e8b34b;font-weight:800;letter-spacing:.32em;font-size:11.5px;margin-bottom:10px}
+  .mk-banner-title{font-size:34px;font-weight:900;text-shadow:0 4px 24px rgba(0,0,0,.8)}
+  .mk-banner-rule{width:44px;height:1px;background:linear-gradient(90deg,transparent,#e8b34b,transparent);margin:14px auto 0}

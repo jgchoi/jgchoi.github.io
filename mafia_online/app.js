@@ -13,7 +13,8 @@
   var code = null, roomRef = null;
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
   var myNick = localStorage.getItem('mafia-nick') || '';
-  var hostTimer = null, lastHostPhaseKey = '', lastTtsKey = '', wakeLock = null;
+  var hostTimer = null, wakeLock = null;
+  var histOpen = false, lastBannerKey = '', homeNotice = '';
   var confirmLock = {}; // local: night picks already confirmed this phase
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -28,7 +29,6 @@
       b.onclick = function () {
         lang = b.dataset.lang; localStorage.setItem('mafia-lang', lang);
         t = window.MafiaI18n.makeT(lang);
-        if (mode === 'host' && roomRef) roomRef.child('meta/hostLang').set(lang);
         render();
       };
     });
@@ -66,92 +66,6 @@
     if (document.visibilityState === 'visible' && mode) requestWakeLock();
   });
 
-  // ---------- audio / TTS (host only) ----------
-  function playMusic(file) {
-    var bgm = document.getElementById('bgm');
-    if (!file) { bgm.pause(); return; }
-    if (bgm.dataset.file !== file) { bgm.src = file; bgm.dataset.file = file; }
-    bgm.volume = 0.35; bgm.play().catch(function () {});
-  }
-  var VOICE_PREFS = {
-    en: ['Google US English', 'Samantha', 'Microsoft Aria', 'Microsoft Jenny',
-         'Microsoft Ava', 'Karen', 'Moira', 'Daniel', 'Google UK English Female',
-         'Microsoft Zira', 'Alex'],
-    ko: ['Google \ud55c\uad6d\uc5b4', 'Yuna', 'Microsoft SunHi', 'Microsoft Heami']
-  };
-  function pickVoice(speakLang) {
-    var voices = speechSynthesis.getVoices() || [];
-    if (!voices.length) return null;
-    var prefs = VOICE_PREFS[speakLang === 'ko' ? 'ko' : 'en'];
-    for (var i = 0; i < prefs.length; i++) {
-      var hit = voices.find(function (v) { return v.name.indexOf(prefs[i]) >= 0; });
-      if (hit) return hit;
-    }
-    var prefix = speakLang === 'ko' ? 'ko' : 'en';
-    var local = voices.filter(function (v) { return v.lang && v.lang.indexOf(prefix) === 0; });
-    return local.find(function (v) { return /natural|neural|premium|enhanced/i.test(v.name); }) ||
-           local.find(function (v) { return v.lang === (prefix === 'ko' ? 'ko-KR' : 'en-US'); }) ||
-           local[0] || null;
-  }
-  if ('speechSynthesis' in window) {
-    speechSynthesis.getVoices();
-    speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); };
-  }
-  // iOS Safari only allows speech that was unlocked by a user tap, and a
-  // cancel() right before speak() can silently kill the new utterance.
-  var audioUnlocked = false;
-  function unlockAudio() {
-    if (audioUnlocked) return;
-    audioUnlocked = true;
-    if ('speechSynthesis' in window) {
-      var u = new SpeechSynthesisUtterance(' ');
-      u.volume = 0;
-      speechSynthesis.speak(u);
-      speechSynthesis.resume();
-    }
-    var bgm = document.getElementById('bgm');
-    if (bgm && !bgm.src) {
-      bgm.src = 'night.mp3'; bgm.dataset.file = 'night.mp3';
-      bgm.volume = 0;
-      bgm.play().then(function () { bgm.pause(); bgm.volume = 0.35; }).catch(function () {});
-    }
-  }
-  document.addEventListener('pointerdown', unlockAudio);
-  document.addEventListener('touchend', unlockAudio);
-
-  function speak(text, speakLang) {
-    if (!('speechSynthesis' in window)) return;
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = speakLang === 'ko' ? 'ko-KR' : 'en-US';
-    var voice = pickVoice(speakLang);
-    if (voice) u.voice = voice;
-    u.rate = 0.95; u.pitch = 1.0; u.volume = 1;
-    if (speechSynthesis.speaking || speechSynthesis.pending) {
-      speechSynthesis.cancel();
-      setTimeout(function () { speechSynthesis.resume(); speechSynthesis.speak(u); }, 120);
-    } else {
-      speechSynthesis.resume();
-      speechSynthesis.speak(u);
-    }
-  }
-  function hostAnnounce() {
-    if (mode !== 'host' || !state.meta) return;
-    var m = state.meta, key = m.phase + ':' + m.day + ':' + (m.announcement ? m.announcement.kind + (m.announcement.name || '') : '');
-    if (key === lastTtsKey) return; lastTtsKey = key;
-    var ht = window.MafiaI18n.makeT(m.hostLang || lang);
-    if (m.phase === 'night') { playMusic('night.mp3'); speak(ht('ttsNight'), m.hostLang); }
-    else if (m.phase === 'morning') {
-      playMusic('day.mp3');
-      var a = m.announcement || {};
-      speak(ht('ttsMorning') + ' ' + (a.kind === 'killed' ? ht('killedByMafia', { name: a.name }) : ht('nobodyDied')), m.hostLang);
-    }
-    else if (m.phase === 'discuss') { playMusic('day.mp3'); speak(ht('ttsDiscussion'), m.hostLang); }
-    else if (m.phase === 'vote') { playMusic('vote.mp3'); speak(ht('ttsVote'), m.hostLang); }
-    else if (m.phase === 'defense') { playMusic('final.mp3'); speak(ht('ttsDefense', { name: nickOf(m.defenseTarget) }), m.hostLang); }
-    else if (m.phase === 'yesno') { playMusic('vote.mp3'); speak(ht('ttsYesNo'), m.hostLang); }
-    else if (m.phase === 'ended' || m.phase === 'lobby') playMusic(null);
-  }
-
   // ---------- entry screens ----------
   function renderHome() {
     var params = new URLSearchParams(location.search);
@@ -164,12 +78,12 @@
       '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
       '<input class="mk-input" id="in-nick" maxlength="10" value="' + esc(myNick) + '">' +
       '<div style="height:14px"></div><button class="mk-btn" id="btn-join">' + t('join') + '</button>' +
-      '<div style="height:38px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
+      '<div style="height:110px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
       '<p class="mk-sub">' + t('hostDesc') + '</p>' +
       '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
       '<input class="mk-input" id="in-host-nick" maxlength="10" value="' + esc(myNick) + '">' +
       '<div style="height:14px"></div><button class="mk-btn teal" id="btn-host">' + t('createRoom') + '</button>' +
-      '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px"></p>' +
+      '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
       '<div class="mk-spacer"></div><p class="mk-note">' + t('noLogin') + '</p>';
     bindLang();
     document.getElementById('btn-host').onclick = function () {
@@ -276,7 +190,7 @@
   }
   function onState() {
     if (!state.meta) return;
-    if (mode === 'host') { hostDrive(); hostAnnounce(); }
+    if (mode === 'host') hostDrive();
     render();
   }
 
@@ -317,7 +231,7 @@
     confirmLock = {};
     roomRef.update({
       secret: secret, players: players, actions: null, mafiaPicks: null,
-      pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null },
+      pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: [] },
       'meta/status': 'playing', 'meta/phase': 'roleCheck', 'meta/day': 1,
       'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
       'meta/lastExecuted': null
@@ -330,14 +244,10 @@
     });
     roomRef.update({
       players: players, secret: null, actions: null, mafiaPicks: null,
-      pub: { waiting: [] },
+      pub: { waiting: [], notices: [] },
       'meta/status': 'lobby', 'meta/phase': 'lobby', 'meta/day': 1,
       'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
     });
-  }
-  function forceStop() {
-    roomRef.update({ 'meta/status': 'stopped', 'meta/phase': 'stopped', 'meta/phaseEndsAt': null });
-    playMusic(null); if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
   function endGame(winner) {
     var reveal = playersList().map(function (p) {
@@ -413,9 +323,11 @@
       if (!waitingV.length) {
         var tally = G.tallyVotes(votes, rolesMap());
         if (!tally.topId) {
+          pushNotice(tally.tie ? 'tie' : 'noExecution', null);
           roomRef.update({ 'pub/result': { kind: tally.tie ? 'tie' : 'noExecution' }, 'pub/waiting': [] });
           setMeta({ phase: 'result', phaseEndsAt: Date.now() + RESULT_SEC * 1000, defenseTarget: null });
         } else {
+          pushNotice('defense', nickOf(tally.topId));
           setMeta({ phase: 'defense', defenseTarget: tally.topId,
                     phaseEndsAt: Date.now() + DEFENSE_SEC * 1000 });
         }
@@ -454,6 +366,13 @@
     roomRef.child('pub/waiting').set(ids);
   }
 
+  function pushNotice(kind, name) {
+    var list = ((state.pub || {}).notices || []).slice();
+    var key = state.meta.day + ':' + state.meta.phase + ':' + kind + ':' + (name || '');
+    if (list.some(function (n) { return n.key === key; })) return;
+    list.push({ key: key, day: state.meta.day, phase: state.meta.phase, kind: kind, name: name || null });
+    roomRef.child('pub/notices').set(list);
+  }
   function beginNight(day) {
     // medium history entry for tonight
     var roles = rolesMap();
@@ -517,6 +436,7 @@
       mafiaTarget: agreedTarget, doctorTarget: doctorTarget, playersById: byId,
       soldierShieldUsed: soldierId ? !!(state.allSecret[soldierId] || {}).soldierShieldUsed : false
     });
+    pushNotice(res.killedId ? 'killed' : 'none', res.killedId ? nickOf(res.killedId) : null);
     var updates = {
       'meta/phase': 'morning',
       'meta/phaseEndsAt': Date.now() + MORNING_SEC * 1000,
@@ -556,6 +476,7 @@
       updates['pub/result'] = { kind: 'executed', name: nickOf(target), yes: tally.yes, no: tally.no };
       updates['meta/lastExecuted'] = { id: target, name: nickOf(target), role: roles[target], day: m.day };
     }
+    pushNotice(updates['pub/result'].kind, updates['pub/result'].name || null);
     roomRef.update(updates);
   }
 
@@ -581,34 +502,104 @@
   }
 
   // ---------- rendering ----------
-  function overrideBtn() {
-    if (mode !== 'host') return '';
-    var m = state.meta || {};
-    if (m.status !== 'playing') return '';
-    return '<button class="mk-override" id="btn-override">' + t('stopGame') + '</button>';
+  var GEAR_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+  function gearRow() {
+    return '<div class="mk-gearow"><button class="mk-gear" id="btn-settings" aria-label="' +
+      esc(t('settings')) + '">' + GEAR_SVG + '</button></div>';
   }
-  function bindOverride() {
-    var b = document.getElementById('btn-override');
-    if (!b) return;
-    b.onclick = function () {
-      showSheet(t('stopAsk'), t('stopDesc'), [
-        { label: t('restartSame'), cls: 'mk-btn', fn: startGame },
-        { label: t('backLobby'), cls: 'mk-btn ghost', fn: toLobby },
-        { label: t('forceStop'), cls: 'mk-btn danger', fn: forceStop },
-        { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
-      ]);
-    };
+  function bindGear() {
+    var b = document.getElementById('btn-settings');
+    if (b) b.onclick = function (e) { e.stopPropagation(); showSettings(); };
+  }
+  function showSettings() {
+    var m = state.meta || {};
+    var hostOpts = '';
+    if (mode === 'host' && m.status === 'playing') {
+      if (m.phase === 'discuss') {
+        hostOpts += '<button class="mk-opt" data-act="vote">' + t('startVoteNow') +
+          '<small>' + t('startVoteNowSub') + '</small></button>';
+      }
+      if (m.phase === 'defense') {
+        hostOpts += '<button class="mk-opt" data-act="yesno">' + t('startYesNoNow') +
+          '<small>' + t('startYesNoNowSub') + '</small></button>';
+      }
+      hostOpts += '<button class="mk-opt danger" data-act="stop">' + t('stopGame') +
+        '<small>' + t('stopGameSub') + '</small></button>';
+    }
+    if (mode === 'host' && m.phase === 'lobby') {
+      hostOpts += '<button class="mk-opt danger" data-act="delete">' + t('deleteRoom') +
+        '<small>' + t('deleteRoomSub') + '</small></button>';
+    }
+    var who = mode === 'host' ? t('host') : t('participant');
+    var el = document.createElement('div'); el.className = 'mk-menu';
+    el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('settings') + '</div>' +
+      '<p class="mk-sub" style="margin-bottom:6px">' + who + '</p>' +
+      '<div class="mk-seclabel">LANGUAGE</div>' +
+      '<div class="mk-langrow"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
+      '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
+      '">English</button></div>' +
+      (hostOpts ? '<div class="mk-seclabel">HOST</div>' + hostOpts : '') +
+      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); render(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
+    el.querySelectorAll('[data-setlang]').forEach(function (b) {
+      b.onclick = function () {
+        lang = b.dataset.setlang; localStorage.setItem('mafia-lang', lang);
+        t = window.MafiaI18n.makeT(lang);
+        el.remove(); showSettings();
+      };
+    });
+    el.querySelectorAll('[data-act]').forEach(function (b) {
+      b.onclick = function () {
+        var act = b.dataset.act;
+        el.remove();
+        if (act === 'vote' && state.meta.phase === 'discuss') {
+          roomRef.update({ 'pub/votes': {}, 'pub/waiting': aliveIds() });
+          setMeta({ phase: 'vote', phaseEndsAt: null });
+        } else if (act === 'yesno' && state.meta.phase === 'defense') {
+          roomRef.update({ 'pub/yesno': {}, 'pub/waiting': yesnoVoters() });
+          setMeta({ phase: 'yesno', phaseEndsAt: null });
+        } else if (act === 'stop') {
+          showSheet(t('stopAsk'), t('stopDesc2'), [
+            { label: t('stopGame'), cls: 'mk-btn danger', fn: toLobby },
+            { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+          ]);
+          return;
+        } else if (act === 'delete') {
+          showSheet(t('deleteRoomAsk'), t('deleteRoomDesc'), [
+            { label: t('deleteRoom'), cls: 'mk-btn danger', fn: deleteRoom },
+            { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+          ]);
+          return;
+        }
+        render();
+      };
+    });
+  }
+  function deleteRoom() {
+    var ref = roomRef;
+    ref.child('meta').update({ status: 'deleted', phase: 'deleted' }).then(function () {
+      setTimeout(function () { ref.remove(); }, 3000);
+    });
+    leaveRoom();
   }
   function showSheet(title, sub, buttons) {
     var m = document.createElement('div'); m.className = 'mk-menu';
-    m.innerHTML = '<div class="sheet"><div style="font-weight:900;font-size:18px;margin-bottom:4px">' +
+    m.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button><div style="font-weight:900;font-size:18px;margin-bottom:4px">' +
       esc(title) + '</div><p class="mk-sub" style="margin-bottom:16px">' + esc(sub) + '</p>' +
       buttons.map(function (b, i) {
         return (i ? '<div style="height:10px"></div>' : '') +
           '<button class="' + b.cls + '" data-i="' + i + '">' + esc(b.label) + '</button>';
       }).join('') + '</div>';
     document.body.appendChild(m);
-    m.querySelectorAll('button').forEach(function (el) {
+    var cb = m.querySelector('[data-close]');
+    if (cb) cb.onclick = function () { m.remove(); render(); };
+    m.querySelectorAll('button[data-i]').forEach(function (el) {
       el.onclick = function () { var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); render(); };
     });
     m.onclick = function (e) { if (e.target === m) { m.remove(); render(); } };
@@ -683,11 +674,16 @@
     if (!mode) { renderHome(); return; }
     if (!state.meta) { app.innerHTML = brand() + '<p class="mk-sub">…</p>'; return; }
     var m = state.meta;
+    if (m.status === 'deleted') {
+      homeNotice = t('roomDeleted');
+      leaveRoom();
+      return;
+    }
     if (m.status === 'stopped') {
-      app.innerHTML = brand() + langToggle() + '<div class="mk-h">' + t('gameStopped') + '</div>' +
+      app.innerHTML = brand() + gearRow() + '<div class="mk-h">' + t('gameStopped') + '</div>' +
         '<div class="mk-spacer"></div>' +
         (mode === 'host' ? '<button class="mk-btn" id="btn-lobby">' + t('backLobby') + '</button>' : '');
-      bindLang();
+      bindGear();
       var bl = document.getElementById('btn-lobby');
       if (bl) bl.onclick = toLobby;
       return;
@@ -719,7 +715,7 @@
     var list = playersList();
     if (mode === 'host') {
       var joinUrl = location.origin + location.pathname + '?room=' + code;
-      app.innerHTML = brand() + langToggle() +
+      app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div><p class="mk-sub">' + t('scanOrCode') + '</p>' +
         '<div style="height:16px"></div><div class="mk-card"><div id="qr" style="width:176px;height:176px;margin:6px auto;background:#fff;border-radius:18px;padding:14px"></div>' +
         '<div class="mk-label">' + t('roomCode') + '</div><div class="mk-code">' + code + '</div></div>' +
@@ -728,25 +724,25 @@
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
         '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
-      bindLang();
+      bindGear();
       try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
       document.getElementById('btn-start').onclick = startGame;
       bindLeave();
     } else {
-      app.innerHTML = brand() + langToggle() +
+      app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
         '<p class="mk-sub">' + t('roomCode') + ' ' + code + ' · ' + esc(myNick) + '</p>' +
         '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn();
-      bindLang(); bindLeave();
+      bindGear(); bindLeave();
     }
   }
 
   function renderEnded() {
     var reveal = (state.pub || {}).reveal || [];
     var winner = ((state.pub || {}).result || {}).winner;
-    app.innerHTML = brand() + langToggle() +
+    app.innerHTML = brand() + gearRow() +
       '<div class="mk-h" style="text-align:center;margin-top:20px">' +
       t(winner === 'mafia' ? 'mafiaWin' : 'citizensWin') + '</div>' +
       '<p class="mk-sub" style="text-align:center">' + t(winner === 'mafia' ? 'mafiaTookOver' : 'allMafiaGone') + '</p>' +
@@ -761,7 +757,7 @@
         ? '<button class="mk-btn" id="btn-again">' + t('playAgain') + '</button>' +
           '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-lobby">' + t('backLobby') + '</button>'
         : '<p class="mk-note">' + t('waitingStart') + '</p>') + leaveBtn();
-    bindLang(); bindLeave();
+    bindGear(); bindLeave();
     var ba = document.getElementById('btn-again'); if (ba) ba.onclick = startGame;
     var bl = document.getElementById('btn-lobby'); if (bl) bl.onclick = toLobby;
   }
@@ -818,6 +814,39 @@
   }
   var CAP_COLORS = ['c1', 'c2', 'c3'];
 
+  function noticeText(n) {
+    if (!n) return '';
+    if (n.kind === 'killed') return t('killedByMafia', { name: n.name });
+    if (n.kind === 'none') return t('nobodyDied');
+    if (n.kind === 'defense') return t('defenseNotice', { name: n.name });
+    if (n.kind === 'executed') return t('executed', { name: n.name });
+    if (n.kind === 'politician') return t('politicianSurvived', { name: n.name });
+    if (n.kind === 'tie') return t('tieNoExecution');
+    if (n.kind === 'noExecution') return t('noExecution');
+    return '';
+  }
+  function phaseName() {
+    var m = state.meta || {};
+    var names = { roleCheck: t('roleCheck'), night: t('night'), morning: t('morningShort'),
+      discuss: t('discussion'), vote: t('vote'), defense: t('finalDefense'),
+      yesno: t('yesNoVote'), result: t('voteResults'), ended: t('gameOver') };
+    return names[m.phase] || m.phase || '';
+  }
+  function myStatus() {
+    var m = state.meta, me = myPlayer();
+    if (!me.alive && m.phase !== 'roleCheck') return null;
+    var waiting = (state.pub || {}).waiting || [];
+    var iWait = waiting.indexOf(uid) >= 0;
+    if (['roleCheck', 'night', 'vote', 'yesno'].indexOf(m.phase) >= 0) {
+      if (m.phase === 'yesno' && uid === m.defenseTarget) return ['done', t('onTrialShort')];
+      return iWait ? ['need', t('myTurnNeed')] : ['done', t('myTurnDone')];
+    }
+    if (m.phase === 'discuss') return ['done', t('discussing')];
+    if (m.phase === 'defense') {
+      return ['done', uid === m.defenseTarget ? t('defending') : t('listeningDefense')];
+    }
+    return ['done', t('checking')];
+  }
   function commonSection() {
     var m = state.meta;
     var waiting = (state.pub || {}).waiting || [];
@@ -826,41 +855,52 @@
     var timer = '';
     if ((m.phase === 'discuss' || m.phase === 'defense') && m.phaseEndsAt) {
       var remain = Math.max(0, Math.ceil((m.phaseEndsAt - Date.now()) / 1000));
-      var mm = String(Math.floor(remain / 60)).padStart(2, '0');
-      var ss = String(remain % 60).padStart(2, '0');
-      timer = '<span class="mk-timer-sm">' + mm + ':' + ss + '</span>';
+      timer = '<span class="mk-timer-sm">' + String(Math.floor(remain / 60)).padStart(2, '0') +
+        ':' + String(remain % 60).padStart(2, '0') + '</span>';
     }
-    var isNight = m.phase === 'night';
-    var waitingLine = '';
-    if (showWaiting && isNight) {
-      // Night: never reveal WHO is still choosing (it would hint at roles).
-      waitingLine = '<div class="mk-waiting">' +
-        esc(t('nightChoosingCount', { n: waiting.length })) + '</div>';
-    } else if (showWaiting) {
-      waitingLine = '<div class="mk-waiting">' + t('waitingFor') + ' · ' + waiting.length + ' — ' +
-        waiting.map(function (id) { return esc(nickOf(id)); }).join(', ') + '</div>';
-    }
-    return brand() + overrideBtn() +
-      '<div class="mk-common"><div class="mk-common-top">' +
-      '<span class="mk-phase">' + esc(phaseLabel()) + '</span>' + timer + '</div>' +
-      plist(playersList(), isNight ? null : waiting) +
-      waitingLine +
-      '</div><div style="height:14px"></div>';
+    var notices = (state.pub || {}).notices || [];
+    var latest = notices.length ? notices[notices.length - 1] : null;
+    var noticeLine = latest ? noticeText(latest) : t('gameStartedNotice');
+    var hist = notices.slice().reverse().map(function (n) {
+      return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
+    }).join('');
+    var mine = myStatus();
+    return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
+      '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
+      '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' + timer + '</div>' +
+      '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
+      (showWaiting ? esc(t('waitingCount', { n: waiting.length })) : '') + '</span>' +
+      (mine ? '<span class="mk-mine ' + mine[0] + '">' + esc(mine[1]) + '</span>' : '') + '</div>' +
+      '<div class="mk-sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
+      '<span class="mk-sb-chev">' + (histOpen ? '\u25b4' : '\u25be') + '</span></div>' +
+      (histOpen && hist ? '<div class="mk-sb-hist">' + hist + '</div>' : '') +
+      '</div>' + gearRow() + '</div>' +
+      '<div style="height:6px"></div>' + plist(playersList(), null) +
+      '<div style="height:14px"></div>';
   }
   function bindCommon() {
-    bindOverride();
-    var bv = document.getElementById('btn-start-vote');
-    if (bv) bv.onclick = function () {
-      if (state.meta.phase !== 'discuss') return;
-      roomRef.update({ 'pub/votes': {}, 'pub/waiting': aliveIds() });
-      setMeta({ phase: 'vote', phaseEndsAt: null });
-    };
-    var by = document.getElementById('btn-start-yesno');
-    if (by) by.onclick = function () {
-      if (state.meta.phase !== 'defense') return;
-      roomRef.update({ 'pub/yesno': {}, 'pub/waiting': yesnoVoters() });
-      setMeta({ phase: 'yesno', phaseEndsAt: null });
-    };
+    bindGear();
+    var bar = document.getElementById('statusbar');
+    if (bar) bar.onclick = function () { histOpen = !histOpen; render(); };
+    maybeBanner();
+  }
+  function maybeBanner() {
+    var m = state.meta;
+    if (!m || m.status !== 'playing') return;
+    var key = m.phase + ':' + m.day;
+    if (key === lastBannerKey) return;
+    var first = !lastBannerKey;
+    lastBannerKey = key;
+    if (first) return;
+    if (navigator.vibrate) navigator.vibrate(80);
+    var el = document.createElement('div'); el.className = 'mk-banner';
+    el.innerHTML = '<div><div class="mk-banner-sub">' +
+      esc(t('dayN', { n: m.day }).toUpperCase()) + '</div>' +
+      '<div class="mk-banner-title">' + esc(t('bannerPhase', { phase: phaseName() })) + '</div>' +
+      '<div class="mk-banner-rule"></div></div>';
+    document.body.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 2000);
+    setTimeout(function () { el.remove(); }, 2550);
   }
 
   function renderPlayerPhase() {
@@ -906,11 +946,7 @@
       app.innerHTML = head +
         '<p class="mk-sub" style="text-align:center">' + t('discussDesc') + '</p>' +
         '<div class="mk-spacer"></div>' +
-        (mode === 'host'
-          ? '<button class="mk-btn" id="btn-start-vote">' + t('startVoteNow') + '</button>' +
-            '<p class="mk-note" style="margin-top:11px">' + t('voteAutoStart') + '</p>'
-          : '<p class="mk-note">' + t('voteAutoStart') + '</p>') +
-        holdRoleBtn();
+        '<p class="mk-note">' + t('voteAutoStart') + '</p>' + holdRoleBtn();
       bindHoldRole(); return;
     }
     if (m.phase === 'vote') {
@@ -939,10 +975,7 @@
         '<div class="mk-spacer"></div><div class="mk-card" style="text-align:center"><b>' +
         esc(t('defenseAsk', { name: nickOf(m.defenseTarget) })) + '</b>' +
         '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' +
-        (mode === 'host'
-          ? '<div style="height:14px"></div><button class="mk-btn" id="btn-start-yesno">' +
-            t('startYesNoNow') + '</button>'
-          : '') + holdRoleBtn();
+        holdRoleBtn();
       bindHoldRole(); return;
     }
     if (m.phase === 'yesno') {
@@ -1174,7 +1207,6 @@
       if (sess.mode === 'host') {
         if (meta.hostUid !== uid) { leaveRoom(); return null; }
         mode = 'host'; code = sess.code; roomRef = ref;
-        if (meta.hostLang) { lang = meta.hostLang; }
         ref.child('players/' + uid).once('value').then(function (ps) {
           if (ps.exists()) myNick = ps.val().nick || myNick;
         });
