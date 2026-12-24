@@ -615,7 +615,7 @@
   }
   function confirmPick(name, fn) {
     showSheet(t('confirmAsk', { name: name }), t('confirmSub'), [
-      { label: t('confirm'), cls: 'mk-btn', fn: fn },
+      { label: t('confirm'), cls: 'mk-btn glow-btn', fn: fn },
       { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
     ]);
   }
@@ -1217,7 +1217,7 @@
       '<div class="mk-spacer"></div>' +
       (mine.pick && hist[mine.pick] && !mine.done
         ? gotItBtn('btn-done', false)
-        : '<p class="mk-note">' + t('onlyYouSee') + '</p>' + holdRoleBtn());
+        : '<p class="mk-note">' + t(mine.done ? 'onlyYouSee' : 'pickToContinue') + '</p>' + holdRoleBtn());
     bindTargets(function (id) {
       if (mine.locked) return;
       confirmPick(nickOf(id), function () { setNightAction({ pick: id, locked: true }); });
