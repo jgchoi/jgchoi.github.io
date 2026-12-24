@@ -664,10 +664,22 @@
     return '<div class="mk-timer">' + mm + ':' + ss + '</div>' +
       '<div class="mk-bar"><i style="width:' + pct + '%"></i></div>';
   }
+  // Timer ticks update only the timer DOM nodes, never a full render,
+  // so CSS animations (status badge, glow) are not restarted every second.
   setInterval(function () {
     var m = state.meta;
-    if (mode && m && m.phaseEndsAt && (m.phase === 'discuss' || m.phase === 'defense')) render();
-  }, 1000);
+    if (!mode || !m || !m.phaseEndsAt || (m.phase !== 'discuss' && m.phase !== 'defense')) return;
+    var el = document.querySelector('.mk-timer');
+    if (!el) return;
+    var remain = Math.max(0, Math.round((m.phaseEndsAt - Date.now()) / 1000));
+    el.textContent = String(Math.floor(remain / 60)).padStart(2, '0') + ':' +
+      String(remain % 60).padStart(2, '0');
+    var bar = document.querySelector('.mk-bar i');
+    if (bar) {
+      var total = m.phase === 'discuss' ? DISCUSS_SEC : DEFENSE_SEC;
+      bar.style.width = Math.min(100, Math.round(remain / total * 100)) + '%';
+    }
+  }, 250);
 
   function render() {
     if (document.querySelector('.mk-menu')) return;
