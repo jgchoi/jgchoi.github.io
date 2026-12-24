@@ -884,7 +884,7 @@
       '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
       (showWaiting ? esc(t('waitingCount', { n: waiting.length })) : '') + '</span>' +
       (mine ? '<span class="mk-mine ' + mine[0] + '">' + esc(mine[1]) + '</span>' : '') + '</div>' +
-      '<div class="mk-sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
+      '<div class="mk-sb-notice" id="sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
       '<span class="mk-sb-chev">' + (histOpen ? '\u25b4' : '\u25be') + '</span></div>' +
       (histOpen && hist ? '<div class="mk-sb-hist">' + hist + '</div>' : '') +
       '</div></div><div class="mk-status-pad' + (histOpen && hist ? ' tall' : '') + '"></div>' +
@@ -892,8 +892,8 @@
   }
   function bindCommon() {
     bindGear(); bindHoldRole();
-    var bar = document.getElementById('statusbar');
-    if (bar) bar.onclick = function () { histOpen = !histOpen; render(); };
+    var noticeEl = document.getElementById('sb-notice');
+    if (noticeEl) noticeEl.onclick = function () { histOpen = !histOpen; render(); };
     maybeBanner();
   }
   function maybeBanner() {
@@ -987,7 +987,6 @@
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoExecute') + '</div>' +
         '<p class="mk-sub">' + t('publicVote') + '</p><div style="height:16px"></div>' +
         targetGrid(list, { selected: myVote, tags: tags }) +
-        '<div style="height:14px"></div>' + voteRowsHtml() +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('voteChangeable') + '</p>' + holdRoleBtn();
       bindTargets(function (id) { roomRef.child('pub/votes/' + uid).set(id); });
       bindHoldRole(); return;

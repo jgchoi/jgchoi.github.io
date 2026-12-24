@@ -144,3 +144,5 @@ button{font-family:inherit}
   .mk-sb-row1 .mk-gear.inbar:first-of-type{margin-left:auto}
   .mk-sb-row1 .mk-gear.inbar + .mk-gear.inbar{margin-left:8px}
   .mk-rolecard.glow-card{animation:mk-breathe 1.8s ease-in-out infinite}
+  .mk-statusbar{cursor:default}
+  .mk-sb-notice{cursor:pointer}
