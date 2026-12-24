@@ -45,7 +45,7 @@
     return '<div class="mk-players">' + list.map(function (p) {
       var wait = waitingIds && waitingIds.indexOf(p.id) >= 0;
       return '<span class="mk-p' + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '">' +
-        av(p.nick) + esc(p.nick) + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
+        esc(p.nick) + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
     }).join('') + '</div>';
   }
   function phaseLabel() {
