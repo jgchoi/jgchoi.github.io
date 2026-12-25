@@ -117,14 +117,12 @@
       '<div style="height:14px"></div><button class="mk-btn" id="btn-join">' + t('join') + '</button>' +
       '<div style="height:110px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
       '<p class="mk-sub">' + t('hostDesc') + '</p>' +
-      '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
-      '<input class="mk-input" id="in-host-nick" maxlength="10" value="' + esc(myNick) + '">' +
       '<div style="height:14px"></div><button class="mk-btn teal" id="btn-host">' + t('createRoom') + '</button>' +
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
       '<div class="mk-spacer"></div><p class="mk-note">' + t('noLogin') + '</p>';
     bindLang();
     document.getElementById('btn-host').onclick = function () {
-      var nick = document.getElementById('in-host-nick').value.trim();
+      var nick = document.getElementById('in-nick').value.trim();
       if (!nick) { document.getElementById('home-err').textContent = t('enterNick'); return; }
       createRoom(nick);
     };
