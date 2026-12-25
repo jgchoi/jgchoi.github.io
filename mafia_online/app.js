@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.2'; // bump patch on every release
+  var APP_VERSION = '1.0.3'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -123,7 +123,7 @@
       '<p class="mk-sub">' + t('hostDesc') + '</p>' +
       '<div style="height:14px"></div><button class="mk-btn teal" id="btn-host">' + t('createRoom') + '</button>' +
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
-      '<div class="mk-spacer"></div><p class="mk-note">' + t('noLogin') + '</p>' + versionFooter();
+      '<div class="mk-spacer"></div>' + versionFooter();
     bindLang();
     document.getElementById('btn-host').onclick = function () {
       var nick = document.getElementById('in-nick').value.trim();
