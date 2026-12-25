@@ -16,6 +16,30 @@
   var hostTimer = null, wakeLock = null;
   var histOpen = false, lastBannerKey = '', homeNotice = '', roleViewed = false;
   var confirmLock = {}; // local: night picks already confirmed this phase
+  // BGM: host device only, starts after host taps Start (autoplay policy)
+  var bgmAudio = null, bgmTrack = null, bgmUnlocked = false;
+  var bgmMuted = localStorage.getItem('mafia-bgm-muted') === '1';
+  function bgmTrackFor(phase) {
+    if (phase === 'night' || phase === 'roleCheck') return 'night.mp3';
+    if (phase === 'morning' || phase === 'discuss' || phase === 'result') return 'day.mp3';
+    if (phase === 'vote') return 'vote.mp3';
+    if (phase === 'defense' || phase === 'yesno') return 'final.mp3';
+    return null;
+  }
+  function stopBgm() {
+    if (bgmAudio) { bgmAudio.pause(); bgmAudio.removeAttribute('src'); bgmAudio.load(); }
+    bgmTrack = null;
+  }
+  function updateBgm() {
+    if (mode !== 'host' || !bgmUnlocked || bgmMuted || !state.meta) { stopBgm(); return; }
+    var track = bgmTrackFor(state.meta.phase);
+    if (!track) { stopBgm(); return; }
+    if (track === bgmTrack && bgmAudio && !bgmAudio.paused) return;
+    if (!bgmAudio) { bgmAudio = new Audio(); bgmAudio.loop = true; bgmAudio.volume = 0.35; }
+    if (track !== bgmTrack) { bgmTrack = track; bgmAudio.src = track; }
+    var p = bgmAudio.play();
+    if (p && p.catch) p.catch(function () {});
+  }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -197,6 +221,7 @@
   function onState() {
     if (!state.meta) return;
     if (mode === 'host') hostDrive();
+    updateBgm();
     render();
   }
 
@@ -217,6 +242,7 @@
   function startGame() {
     var list = playersList();
     if (list.length < 3) return;
+    bgmUnlocked = true; // host tap = user gesture, unlocks audio
     var roles = G.shuffle(G.rolesForCount(list.length));
     var setup = {};
     roles.forEach(function (r) { setup[r] = (setup[r] || 0) + 1; });
@@ -561,6 +587,10 @@
       hostOpts += '<button class="mk-opt danger" data-act="delete">' + t('deleteRoom') +
         '<small>' + t('deleteRoomSub') + '</small></button>';
     }
+    if (mode === 'host') {
+      hostOpts += '<button class="mk-opt" data-act="bgm">' +
+        t(bgmMuted ? 'bgmOff' : 'bgmOn') + '<small>' + t('bgmSub') + '</small></button>';
+    }
     var who = mode === 'host' ? t('host') : t('participant');
     var el = document.createElement('div'); el.className = 'mk-menu';
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
@@ -618,6 +648,13 @@
             { label: t('stopGame'), cls: 'mk-btn danger', fn: toLobby },
             { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
+          return;
+        } else if (act === 'bgm') {
+          bgmMuted = !bgmMuted;
+          localStorage.setItem('mafia-bgm-muted', bgmMuted ? '1' : '0');
+          bgmUnlocked = true;
+          updateBgm();
+          showSettings();
           return;
         } else if (act === 'leave') {
           showSheet(t('leaveAsk'), t('leaveDesc'), [
@@ -773,6 +810,7 @@
   }
 
   function leaveRoom() {
+    stopBgm(); bgmUnlocked = false;
     localStorage.removeItem('mafia-session');
     localStorage.removeItem('mafia-host-room');
     localStorage.removeItem('mafia-room');
