@@ -193,22 +193,8 @@
       (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
         (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
       langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp);
-    // Scene always visible (bilingual)
-    html += '<div class="dd-card dd-scene"><h3>' + t('scene') + '</h3>';
-    if (meta.scene) {
-      var sc = meta.scene;
-      html += biHtml(sc.titleEn || sc.title || '', sc.titleKo || '', true) +
-        biHtml(sc.descEn || sc.description || '', sc.descKo || '');
-    } else {
-      html += '<div class="dd-bi-en">' + t('waitingScene') + '</div>';
-    }
-    if (meta.quest) {
-      var q = meta.quest;
-      html += '<div class="dd-quest">' + biHtml(
-        typeof q === 'string' ? q : (q.en || ''), typeof q === 'string' ? '' : (q.ko || '')) + '</div>';
-    }
-    html += '</div>';
-    // Character always visible
+    html += '<div class="dd-halves">';
+    // Character top half
     html += '<div class="dd-card dd-char"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' +
       t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3>' +
       '<div class="dd-stats">' + ABILITIES.map(function (ab) {
@@ -228,7 +214,7 @@
         return '<div class="dd-member' + (turn === pid ? ' turn' : '') + '">' +
           '<span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
           '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div></div></div>';
     // Dice roll bar only when Emma requests a roll
     var req = pendingDiceRequest();
     if (req) {

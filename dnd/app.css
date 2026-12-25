@@ -66,3 +66,9 @@ html,body{height:100%;overflow:hidden}
 .dd-member{padding:7px 12px;font-size:14px}
 .dd-member.turn{border:1px solid #e8b64c;background:rgba(232,182,76,.14)}
 .dd-leave{display:block;margin:6px auto 0;background:none;border:none;color:#cbbd9d;font-size:12px;cursor:pointer;text-decoration:underline}
+/* Half/half: character top, party bottom; no scene, no page scroll */
+.dd-halves{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+.dd-halves .dd-char{flex:1 1 50%;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.dd-halves .dd-partycard{flex:1 1 50%;display:flex;flex-direction:column;min-height:0}
+.dd-halves .dd-party{flex:1;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+.dd-halves .dd-member{flex-shrink:0}
