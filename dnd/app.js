@@ -143,6 +143,25 @@
     return '<div class="dd-hpbar"><i style="width:' + pct + '%"></i></div>';
   }
 
+  // Bilingual lines: English prominent, Korean smaller below.
+  // Accepts {en, ko} objects or plain strings (legacy).
+  function biHtml(en, ko, bold) {
+    var wrap = function (txt, cls) {
+      var inner = esc(txt);
+      if (bold) inner = '<b>' + inner + '</b>';
+      return '<div class="' + cls + '">' + inner + '</div>';
+    };
+    var out = '';
+    if (en) out += wrap(en, 'dd-bi-en');
+    if (ko && ko !== en) out += wrap(ko, 'dd-bi-ko');
+    return out;
+  }
+  function narrLines(n) {
+    if (!n) return '';
+    if (typeof n === 'string') return biHtml(n, '');
+    return biHtml(n.en || n.text || '', n.ko || '');
+  }
+
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
     var turn = meta.turn || null;
@@ -154,11 +173,14 @@
     // Scene + narration
     html += '<div class="dd-card"><h3>' + t('scene') + '</h3>';
     if (meta.scene) {
-      html += '<div class="dd-narr"><b>' + esc(meta.scene.title || '') + '</b>' +
-        (meta.scene.description ? '<br>' + esc(meta.scene.description) : '') + '</div>';
+      var sc = meta.scene;
+      html += '<div class="dd-narr">' +
+        biHtml(sc.titleEn || sc.title || '', sc.titleKo || '', true) +
+        biHtml(sc.descEn || sc.description || '', sc.descKo || '') + '</div>';
     } else html += '<div class="dd-narr">' + t('waitingScene') + '</div>';
-    if (state.narration && state.narration.text) {
-      html += '<h3 style="margin-top:14px">' + t('narration') + '</h3><div class="dd-narr">' + esc(state.narration.text) + '</div>';
+    var narr = narrLines(state.narration);
+    if (narr) {
+      html += '<h3 style="margin-top:14px">' + t('narration') + '</h3><div class="dd-narr">' + narr + '</div>';
     }
     html += '</div>';
     // My sheet

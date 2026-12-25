@@ -42,3 +42,5 @@ body{font-family:'Noto Sans KR',sans-serif;background:linear-gradient(180deg,#14
 .dd-dots span{animation:dd-dot 1.2s infinite}
 .dd-dots span:nth-child(2){animation-delay:.2s}
 .dd-dots span:nth-child(3){animation-delay:.4s}
+.dd-bi-en{font-size:16px;line-height:1.6}
+.dd-bi-ko{font-size:13px;line-height:1.55;opacity:.72;margin-top:2px}
