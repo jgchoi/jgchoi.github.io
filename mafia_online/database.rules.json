@@ -3,7 +3,7 @@
     "rooms": {
       "$code": {
         ".read": "auth != null && data.child('meta/hostUid').val() === auth.uid",
-        ".write": "auth != null && (!data.exists() || data.child('meta/hostUid').val() === auth.uid || data.child('meta/status').val() === 'ended' || data.child('meta/status').val() === 'stopped' || data.child('meta/status').val() === 'deleted' || (data.child('meta/createdAt').isNumber() && data.child('meta/createdAt').val() < now - 86400000))",
+        ".write": "auth != null && (!data.exists() || data.child('meta/hostUid').val() === auth.uid || data.child('meta/status').val() === 'ended' || data.child('meta/status').val() === 'stopped' || data.child('meta/status').val() === 'deleted' || data.child('players').child(data.child('meta/hostUid').val()).child('connected').val() === false || !data.child('players').child(data.child('meta/hostUid').val()).exists() || (data.child('meta/createdAt').isNumber() && data.child('meta/createdAt').val() < now - 86400000))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",

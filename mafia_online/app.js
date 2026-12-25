@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.3'; // bump patch on every release
+  var APP_VERSION = '1.0.4'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -128,7 +128,7 @@
     document.getElementById('btn-host').onclick = function () {
       var nick = document.getElementById('in-nick').value.trim();
       if (!nick) { document.getElementById('home-err').textContent = t('enterNick'); return; }
-      createRoom(nick);
+      askHostPassword(nick);
     };
     document.getElementById('btn-join').onclick = function () {
       var nick = document.getElementById('in-nick').value.trim();
@@ -136,6 +136,30 @@
       if (!nick) { err.textContent = t('enterNick'); return; }
       joinRoom(FIXED_CODE, nick, err);
     };
+  }
+
+  function askHostPassword(nick) {
+    var el = document.createElement('div'); el.className = 'mk-menu';
+    el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('hostPassTitle') + '</div>' +
+      '<p class="mk-sub" style="margin-bottom:12px">' + t('hostPassDesc') + '</p>' +
+      '<input class="mk-input" id="in-hostpass" type="password" inputmode="numeric" autocomplete="off">' +
+      '<p class="mk-note" id="hostpass-err" style="color:#ff9a9a;margin-top:10px"></p>' +
+      '<div style="height:12px"></div><button class="mk-btn teal" id="btn-hostpass">' + t('createRoom') + '</button>' +
+      '<div style="height:10px"></div><button class="mk-btn ghost" data-close>' + t('cancel') + '</button></div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
+    var inp = el.querySelector('#in-hostpass');
+    inp.focus();
+    function submit() {
+      if (inp.value === '0078') { close(); createRoom(nick); }
+      else { el.querySelector('#hostpass-err').textContent = t('hostPassWrong'); inp.value = ''; inp.focus(); }
+    }
+    el.querySelector('#btn-hostpass').onclick = submit;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
   }
 
   function createRoom(nick) {
@@ -151,12 +175,7 @@
           // my room already: resume it as-is
           return null;
         }
-        if (!stale && old.hostUid !== uid) {
-          mode = null; code = null; roomRef = null; joinedOnce = false; awaitingClaim = false;
-          homeNotice = t('roomInUse');
-          renderHome();
-          return Promise.reject(new Error('room-in-use'));
-        }
+        // password verified: taking over/resetting an existing room is allowed
       }
       var players = {};
       players[uid] = { nick: nick, alive: true, joinedAt: Date.now(), connected: true };
