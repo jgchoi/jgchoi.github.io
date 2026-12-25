@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.4'; // bump patch on every release
+  var APP_VERSION = '1.0.5'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -748,10 +748,6 @@
       hostOpts += '<button class="mk-opt danger" data-act="stop">' + t('stopGame') +
         '<small>' + t('stopGameSub') + '</small></button>';
     }
-    if (mode === 'host' && m.phase === 'lobby') {
-      hostOpts += '<button class="mk-opt danger" data-act="delete">' + t('deleteRoom') +
-        '<small>' + t('deleteRoomSub') + '</small></button>';
-    }
     if (mode === 'host') {
       hostOpts += '<button class="mk-opt" data-act="bgm">' +
         t(bgmMuted ? 'bgmOff' : 'bgmOn') + '<small>' + t('bgmSub') + '</small></button>';
@@ -824,14 +820,8 @@
           showSettings();
           return;
         } else if (act === 'leave') {
-          showSheet(t('leaveAsk'), t('leaveDesc'), [
+          showSheet(t('leaveAsk'), t(mode === 'host' ? 'hostLeaveSub' : 'leaveDesc'), [
             { label: t('leaveRoom'), cls: 'mk-btn danger', fn: mode === 'host' ? deleteRoom : participantLeave },
-            { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
-          ]);
-          return;
-        } else if (act === 'delete') {
-          showSheet(t('deleteRoomAsk'), t('deleteRoomDesc'), [
-            { label: t('deleteRoom'), cls: 'mk-btn danger', fn: deleteRoom },
             { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
           return;
@@ -1062,7 +1052,12 @@
     bindGear(); bindLeave();
     if (mode === 'host') {
       var blv = document.getElementById('btn-leave');
-      if (blv) blv.onclick = deleteRoom;
+      if (blv) blv.onclick = function () {
+        showSheet(t('leaveAsk'), t('hostLeaveSub'), [
+          { label: t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
+          { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+        ]);
+      };
     }
     var ba = document.getElementById('btn-again'); if (ba) ba.onclick = startGame;
     var bl = document.getElementById('btn-lobby'); if (bl) bl.onclick = toLobby;
