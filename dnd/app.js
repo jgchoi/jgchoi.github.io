@@ -49,7 +49,7 @@
   var auth = firebase.auth();
   var db = firebase.database();
   var uid = null, roomCode = null, roomRef = null, myName = '';
-  var state = { meta: null, players: {}, narration: null, declarations: {}, dice: {}, log: {} };
+  var state = { meta: null, players: {}, dice: {} };
   var draft = { race: 'human', class: 'fighter' };
 
   function langBtn() {
@@ -97,9 +97,9 @@
   }
 
   function listen() {
-    ['meta', 'players', 'narration', 'declarations', 'dice', 'log'].forEach(function (key) {
+    ['meta', 'players', 'dice'].forEach(function (key) {
       roomRef.child(key).on('value', function (snap) {
-        state[key] = snap.val() || (key === 'meta' || key === 'narration' ? null : {});
+        state[key] = snap.val() || (key === 'meta' ? null : {});
         render();
       });
     });
@@ -155,89 +155,6 @@
     if (ko && ko !== en) out += wrap(ko, 'dd-bi-ko');
     return out;
   }
-  function narrLines(n) {
-    if (!n) return '';
-    if (typeof n === 'string') return biHtml(n, '');
-    return biHtml(n.en || n.text || '', n.ko || '');
-  }
-
-  var openPanel = null; // sheet | party | dice | history | null
-  function panelHtml(ch) {
-    if (!openPanel) return '';
-    var inner = '';
-    if (openPanel === 'sheet') {
-      inner = '<h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3>' +
-        '<div class="dd-stats">' + ABILITIES.map(function (ab) {
-          var v = (ch.abilities || {})[ab] || 10;
-          var mod = Math.floor((v - 10) / 2);
-          return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' + (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-        }).join('') + '</div>' +
-        '<div class="dd-label" style="margin-top:12px">' + t('inventory') + ': ' + esc((ch.inventory || []).join(', ') || t('none')) + '</div>' +
-        '<div class="dd-label">' + t('conditions') + ': ' + esc((ch.conditions || []).join(', ') || t('none')) + '</div>' +
-        '<button class="dd-btn ghost" id="leaveBtn" style="margin-top:12px">' + t('leave') + '</button>';
-    } else if (openPanel === 'party') {
-      inner = '<h3>' + t('party') + '</h3><div class="dd-party">' +
-        Object.keys(state.players).map(function (pid) {
-          var p = state.players[pid], c = p.character;
-          if (!c) return '<div class="dd-member"><span>' + esc(p.nick || '') + '</span><span>…</span></div>';
-          return '<div class="dd-member"><span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
-            '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
-        }).join('') + '</div>';
-    }
-    return '<div class="dd-sheet-backdrop" id="sheetBackdrop"><div class="dd-sheet" id="sheetBox">' +
-      '<button class="dd-sheet-x" id="sheetX">×</button>' + inner + '</div></div>';
-  }
-
-  // One chronological chat feed: Emma narration, declarations, dice, log.
-  function feedEntries() {
-    var entries = [];
-    var narrAt = state.narration && state.narration.at;
-    var narrInLog = false;
-    Object.keys(state.log || {}).forEach(function (id) {
-      var l = state.log[id];
-      if (l.kind === 'narration') {
-        if (l.at === narrAt) narrInLog = true;
-        entries.push({ at: l.at || 0, kind: 'emma', en: l.text || '', ko: l.textKo || '' });
-      } else {
-        entries.push({ at: l.at || 0, kind: 'sys',
-          en: l.text || '', ko: l.textKo || '' });
-      }
-    });
-    if (state.narration && !narrInLog) {
-      var n = state.narration;
-      entries.push({ at: n.at || 0, kind: 'emma',
-        en: typeof n === 'string' ? n : (n.en || n.text || ''),
-        ko: typeof n === 'string' ? '' : (n.ko || '') });
-    }
-    Object.keys(state.declarations || {}).forEach(function (id) {
-      var d = state.declarations[id];
-      entries.push({ at: d.at || 0, kind: d.pid === uid ? 'mine' : 'other',
-        who: nameOf(d.pid), text: d.text || '' });
-    });
-    Object.keys(state.dice || {}).forEach(function (id) {
-      var d = state.dice[id];
-      entries.push({ at: d.at || 0, kind: 'dice', who: nameOf(d.pid),
-        die: d.die, result: d.result });
-    });
-    entries.sort(function (a, b) { return a.at - b.at; });
-    return entries;
-  }
-  function feedHtml() {
-    var entries = feedEntries();
-    if (!entries.length) return '<div class="dd-feed-empty">' + t('waitingScene') + '</div>';
-    return entries.slice(-80).map(function (e) {
-      if (e.kind === 'emma')
-        return '<div class="dd-msg emma"><div class="dd-msg-who">' + t('narration') + '</div>' +
-          biHtml(e.en, e.ko) + '</div>';
-      if (e.kind === 'mine' || e.kind === 'other')
-        return '<div class="dd-msg ' + e.kind + '"><div class="dd-msg-who">' +
-          esc(e.who) + '</div><div class="dd-bi-en">' + esc(e.text) + '</div></div>';
-      if (e.kind === 'dice')
-        return '<div class="dd-msg dice">' + esc(e.who) + ' · d' + e.die +
-          ' → <b>' + e.result + '</b></div>';
-      return '<div class="dd-msg sys">' + biHtml(e.en, e.ko) + '</div>';
-    }).join('');
-  }
   // Dice only when Emma asks: meta.diceRequest {pid|'all', die, reasonEn, reasonKo, at}
   function pendingDiceRequest() {
     var req = (state.meta || {}).diceRequest;
@@ -270,19 +187,48 @@
     var prev = document.getElementById('declareInput');
     var prevVal = prev ? prev.value : '';
     var html = '<div class="dd-game">';
-    // Top bar: name, HP, turn, language (remote-control header)
+    // Top bar: name, HP, turn, language
     html += '<div class="dd-topbar"><div class="dd-me"><b>' + esc(ch.name) + '</b>' +
       '<span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac + '</span></div>' +
       (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
         (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
       langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp);
+    // Scene always visible (bilingual)
+    html += '<div class="dd-card dd-scene"><h3>' + t('scene') + '</h3>';
     if (meta.scene) {
       var sc = meta.scene;
-      html += '<div class="dd-scenechip">' + esc(sc.titleEn || sc.title || '') +
-        (sc.titleKo ? ' · ' + esc(sc.titleKo) : '') + '</div>';
+      html += biHtml(sc.titleEn || sc.title || '', sc.titleKo || '', true) +
+        biHtml(sc.descEn || sc.description || '', sc.descKo || '');
+    } else {
+      html += '<div class="dd-bi-en">' + t('waitingScene') + '</div>';
     }
-    // Single chat feed
-    html += '<div class="dd-feed" id="feedBox">' + feedHtml() + '</div>';
+    if (meta.quest) {
+      var q = meta.quest;
+      html += '<div class="dd-quest">' + biHtml(
+        typeof q === 'string' ? q : (q.en || ''), typeof q === 'string' ? '' : (q.ko || '')) + '</div>';
+    }
+    html += '</div>';
+    // Character always visible
+    html += '<div class="dd-card dd-char"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' +
+      t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3>' +
+      '<div class="dd-stats">' + ABILITIES.map(function (ab) {
+        var v = (ch.abilities || {})[ab] || 10;
+        var mod = Math.floor((v - 10) / 2);
+        return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
+          (mod >= 0 ? '+' : '') + mod + ')</span></div>';
+      }).join('') + '</div>' +
+      '<div class="dd-charline">' + t('inventory') + ': ' +
+      esc((ch.inventory || []).join(', ') || t('none')) + ' · ' + t('conditions') + ': ' +
+      esc((ch.conditions || []).join(', ') || t('none')) + '</div></div>';
+    // Party always visible
+    html += '<div class="dd-card dd-partycard"><h3>' + t('party') + '</h3><div class="dd-party">' +
+      Object.keys(state.players).map(function (pid) {
+        var p = state.players[pid], c = p.character;
+        if (!c) return '<div class="dd-member"><span>' + esc(p.nick || '') + '</span><span>…</span></div>';
+        return '<div class="dd-member' + (turn === pid ? ' turn' : '') + '">' +
+          '<span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
+          '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
+      }).join('') + '</div></div>';
     // Dice roll bar only when Emma requests a roll
     var req = pendingDiceRequest();
     if (req) {
@@ -290,16 +236,12 @@
         biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') + '</div>' +
         '<button class="dd-rollbtn" id="rollBtn">d' + req.die + ' ' + t('roll') + '</button></div>';
     }
-    // Panel buttons (sheet / party only; feed replaces history, dice is request-only)
-    html += '<div class="dd-tabs two">' +
-      [['sheet', t('sheet')], ['party', t('party')]].map(function (x) {
-        return '<button class="dd-tab" data-panel="' + x[0] + '">' + x[1] + '</button>';
-      }).join('') + '</div>';
     // Declare row always visible
     html += '<div class="dd-declare"><div class="dd-row">' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
-      '<button id="sendBtn">' + t('send') + '</button></div></div>';
-    html += '</div>' + panelHtml(ch);
+      '<button id="sendBtn">' + t('send') + '</button></div>' +
+      '<button class="dd-leave" id="leaveBtn">' + t('leave') + '</button></div>';
+    html += '</div>';
     app.innerHTML = html;
     bindLang();
     var input = document.getElementById('declareInput');
@@ -308,17 +250,7 @@
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     var rollBtn = document.getElementById('rollBtn');
     if (rollBtn) rollBtn.onclick = function () { rollRequested(req); };
-    app.querySelectorAll('[data-panel]').forEach(function (b) {
-      b.onclick = function () { openPanel = b.getAttribute('data-panel'); render(); };
-    });
-    var x = document.getElementById('sheetX');
-    if (x) x.onclick = function () { openPanel = null; render(); };
-    var bd = document.getElementById('sheetBackdrop');
-    if (bd) bd.onclick = function (e) { if (e.target === bd) { openPanel = null; render(); } };
-    var feed = document.getElementById('feedBox');
-    if (feed) feed.scrollTop = feed.scrollHeight;
-    var leave = document.getElementById('leaveBtn');
-    if (leave) leave.onclick = function () {
+    document.getElementById('leaveBtn').onclick = function () {
       localStorage.removeItem('dnd-session');
       location.href = location.pathname;
     };
