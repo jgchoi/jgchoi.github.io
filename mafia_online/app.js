@@ -572,6 +572,9 @@
       '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
       '">English</button></div>' +
       (hostOpts ? '<div class="mk-seclabel">HOST</div>' + hostOpts : '') +
+      (mode !== 'host'
+        ? '<div style="height:16px"></div><button class="mk-opt danger" data-act="leave">' +
+          t('leaveRoom') + '<small>' + t('leaveRoomSub') + '</small></button>' : '') +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
@@ -612,6 +615,12 @@
             { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
           return;
+        } else if (act === 'leave') {
+          showSheet(t('leaveAsk'), t('leaveDesc'), [
+            { label: t('leaveRoom'), cls: 'mk-btn danger', fn: participantLeave },
+            { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+          ]);
+          return;
         } else if (act === 'delete') {
           showSheet(t('deleteRoomAsk'), t('deleteRoomDesc'), [
             { label: t('deleteRoom'), cls: 'mk-btn danger', fn: deleteRoom },
@@ -622,6 +631,13 @@
         render();
       };
     });
+  }
+  function participantLeave() {
+    var ref = roomRef, m = state.meta || {};
+    if (ref && m.phase === 'lobby') {
+      ref.child('players/' + uid).remove();
+    }
+    leaveRoom();
   }
   function deleteRoom() {
     var ref = roomRef;
