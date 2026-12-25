@@ -3,7 +3,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:linear-gradient(180deg,#14
 .dd-screen{max-width:520px;margin:0 auto;padding:16px 16px 40px}
 .dd-brand{font-family:'Noto Serif KR',serif;font-size:34px;font-weight:900;letter-spacing:.08em;color:#e8b64c;text-align:center;margin:18px 0 4px}
 .dd-sub{text-align:center;color:#cbbd9d;font-size:14px;margin-bottom:20px}
-.dd-lang{position:absolute;top:14px;right:16px;background:rgba(255,255,255,.08);color:#f3ead8;border:1px solid rgba(232,182,76,.4);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+.dd-lang{position:absolute;top:6px;right:16px;background:rgba(255,255,255,.08);color:#f3ead8;border:1px solid rgba(232,182,76,.4);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
 .dd-card{background:rgba(255,255,255,.05);border:1px solid rgba(232,182,76,.25);border-radius:16px;padding:16px;margin-bottom:14px}
 .dd-card h3{font-size:14px;color:#e8b64c;letter-spacing:.06em;margin-bottom:10px}
 .dd-input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fff;font-size:16px;margin-bottom:10px}
@@ -38,7 +38,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:linear-gradient(180deg,#14
 .dd-bi-en{font-size:16px;line-height:1.6}
 .dd-bi-ko{font-size:13px;line-height:1.55;opacity:.72;margin-top:2px}
 html,body{height:100%;overflow:hidden}
-.dd-screen{height:100dvh;padding:12px 14px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.dd-screen{height:100dvh;padding:calc(28px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
 .dd-body{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 .dd-game{flex:1;display:flex;flex-direction:column;min-height:0;gap:10px}
 .dd-topbar{display:flex;align-items:center;gap:10px}
