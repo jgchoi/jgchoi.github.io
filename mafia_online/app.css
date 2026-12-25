@@ -160,3 +160,6 @@ button{font-family:inherit}
   .mk-dots span{animation:mk-dot 1.2s infinite}
   .mk-dots span:nth-child(2){animation-delay:.2s}
   .mk-dots span:nth-child(3){animation-delay:.4s}
+
+  .mk-step{width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+  .mk-step:active{background:rgba(255,255,255,.2)}

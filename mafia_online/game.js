@@ -59,7 +59,8 @@
   function resolveNight(input) {
     var target = input.mafiaTarget || null;
     if (!target) return { killedId: null, shieldUsedNow: false, savedByDoctor: false };
-    if (input.doctorTarget && input.doctorTarget === target) {
+    var doctorTargets = Array.isArray(input.doctorTarget) ? input.doctorTarget : [input.doctorTarget];
+    if (doctorTargets.indexOf(target) >= 0) {
       return { killedId: null, shieldUsedNow: false, savedByDoctor: true };
     }
     var victim = input.playersById[target];

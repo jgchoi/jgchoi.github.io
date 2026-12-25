@@ -279,11 +279,81 @@
   function nightKey() { return 'n' + state.meta.day; }
   function nightActions() { return (state.allActions || {})[nightKey()] || {}; }
 
+  var CONFIG_ROLES = ['mafia', 'police', 'doctor', 'medium', 'politician', 'lovers', 'soldier'];
+  function defaultCounts(n) {
+    var counts = { mafia: 0, police: 0, doctor: 0, medium: 0, politician: 0, lovers: 0, soldier: 0, citizen: 0 };
+    (G.rolesForCount(n) || []).forEach(function (r) {
+      if (r === 'loverA' || r === 'loverB') counts.lovers++;
+      else counts[r]++;
+    });
+    return counts;
+  }
+  function currentCounts(n) {
+    var cfg = (state.meta || {}).roleConfig;
+    if (cfg && cfg.count === n && cfg.counts) {
+      var c = defaultCounts(n), ok = true, total = 0;
+      Object.keys(c).forEach(function (k) {
+        var v = cfg.counts[k];
+        if (typeof v !== 'number' || v < 0) ok = false; else { c[k] = v; total += v; }
+      });
+      if (ok && total === n && c.mafia >= 1 && c.mafia < n - c.mafia) return c;
+    }
+    return defaultCounts(n);
+  }
+  function countsToRoles(counts) {
+    var roles = [];
+    CONFIG_ROLES.forEach(function (r) {
+      if (r === 'lovers') { if (counts.lovers >= 2) roles.push('loverA', 'loverB'); }
+      else for (var i = 0; i < counts[r]; i++) roles.push(r);
+    });
+    for (var i = 0; i < counts.citizen; i++) roles.push('citizen');
+    return roles;
+  }
+  function adjustRole(role, delta) {
+    var n = playersList().length;
+    var c = currentCounts(n);
+    var step = role === 'lovers' ? 2 : 1;
+    var next = c[role] + delta * step;
+    if (role === 'mafia') { if (next < 1 || next >= n - next) return; }
+    else if (role === 'lovers') { if (next !== 0 && next !== 2) return; }
+    else if (next < 0 || next > 2) return;
+    if (delta > 0 && c.citizen < step) return;
+    c[role] = next;
+    c.citizen -= delta * step;
+    roomRef.child('meta/roleConfig').set({ count: n, counts: c });
+  }
+  function roleConfigHtml(editable) {
+    var n = playersList().length;
+    if (n < 3) return '';
+    var c = currentCounts(n);
+    var rows = CONFIG_ROLES.concat(['citizen']).map(function (r) {
+      var name = r === 'lovers' ? t('lovers') : (G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en);
+      var btns = '';
+      if (editable && r !== 'citizen') {
+        btns = '<span style="display:flex;gap:6px;align-items:center">' +
+          '<button class="mk-step" data-role="' + r + '" data-d="-1">\u2212</button>' +
+          '<b style="min-width:18px;text-align:center">' + c[r] + '</b>' +
+          '<button class="mk-step" data-role="' + r + '" data-d="1">+</button></span>';
+      } else {
+        btns = '<b>' + c[r] + '</b>';
+      }
+      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 2px">' +
+        '<span>' + esc(name) + '</span>' + btns + '</div>';
+    }).join('');
+    return '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
+      t('roleConfig') + '</div><div class="mk-card" style="padding:12px 16px">' + rows + '</div>';
+  }
+  function bindRoleConfig() {
+    document.querySelectorAll('.mk-step').forEach(function (b) {
+      b.onclick = function () { adjustRole(b.dataset.role, parseInt(b.dataset.d, 10)); };
+    });
+  }
+
   function startGame() {
     var list = playersList();
     if (list.length < 3) return;
     bgmUnlocked = true; // host tap = user gesture, unlocks audio
-    var roles = G.shuffle(G.rolesForCount(list.length));
+    var roles = G.shuffle(countsToRoles(currentCounts(list.length)));
     var setup = {};
     roles.forEach(function (r) { setup[r] = (setup[r] || 0) + 1; });
     var secret = {}, players = {};
@@ -460,13 +530,14 @@
   function beginNight(day) {
     // medium history entry for tonight
     var roles = rolesMap();
-    var mediumId = Object.keys(roles).find(function (id) { return roles[id] === 'medium'; });
+    var mediumIds = Object.keys(roles).filter(function (id) { return roles[id] === 'medium'; });
     var updates = {
       'meta/phase': 'night', 'meta/day': day, 'meta/phaseEndsAt': null,
       'meta/announcement': null, 'meta/defenseTarget': null,
       'pub/waiting': aliveIds(), 'pub/result': null
     };
-    if (mediumId && state.players[mediumId] && state.players[mediumId].alive) {
+    mediumIds.forEach(function (mediumId) {
+    if (state.players[mediumId] && state.players[mediumId].alive) {
       var hist = ((state.allSecret[mediumId] || {}).mediumHistory || []).slice();
       var lastExec = state.meta.lastExecuted;
       var entry;
@@ -480,32 +551,35 @@
         updates['secret/' + mediumId + '/mediumHistory'] = hist;
       }
     }
+    });
     roomRef.update(updates);
   }
 
   // police result + soldier intel, written by host as soon as police confirms
   function processNightSideEffects() {
     var roles = rolesMap(), acts = nightActions(), day = state.meta.day;
-    var policeId = Object.keys(roles).find(function (id) { return roles[id] === 'police'; });
-    if (!policeId || !acts[policeId] || !acts[policeId].pick || !acts[policeId].locked) return;
-    var target = acts[policeId].pick;
-    var hist = (state.allSecret[policeId] || {}).policeHistory || {};
-    var alreadyTonight = Object.keys(hist).some(function (id) {
-      return hist[id] && hist[id].night === day;
-    });
-    if (alreadyTonight && !(hist[target] && hist[target].night === day)) return;
-    if (!hist[target]) {
-      var nh = Object.assign({}, hist);
-      nh[target] = { result: roles[target] === 'mafia' ? 'mafia' : 'citizen', night: day };
-      roomRef.child('secret/' + policeId + '/policeHistory').set(nh);
-    }
-    if (roles[target] === 'soldier') {
-      var cur = (state.allSecret[target] || {}).investigatedBy;
-      if (!cur || cur.night !== day) {
-        roomRef.child('secret/' + target + '/investigatedBy')
-          .set({ name: nickOf(policeId), night: day });
+    Object.keys(roles).filter(function (id) { return roles[id] === 'police'; })
+    .forEach(function (policeId) {
+      if (!acts[policeId] || !acts[policeId].pick || !acts[policeId].locked) return;
+      var target = acts[policeId].pick;
+      var hist = (state.allSecret[policeId] || {}).policeHistory || {};
+      var alreadyTonight = Object.keys(hist).some(function (id) {
+        return hist[id] && hist[id].night === day;
+      });
+      if (alreadyTonight && !(hist[target] && hist[target].night === day)) return;
+      if (!hist[target]) {
+        var nh = Object.assign({}, hist);
+        nh[target] = { result: roles[target] === 'mafia' ? 'mafia' : 'citizen', night: day };
+        roomRef.child('secret/' + policeId + '/policeHistory').set(nh);
       }
-    }
+      if (roles[target] === 'soldier') {
+        var cur = (state.allSecret[target] || {}).investigatedBy;
+        if (!cur || cur.night !== day) {
+          roomRef.child('secret/' + target + '/investigatedBy')
+            .set({ name: nickOf(policeId), night: day });
+        }
+      }
+    });
   }
 
   function resolveNightPhase(agreedTarget) {
@@ -515,13 +589,14 @@
       roomRef.child('pub/waiting').set([]);
       return;
     }
-    var doctorId = Object.keys(roles).find(function (id) { return roles[id] === 'doctor'; });
-    var doctorTarget = doctorId && acts[doctorId] ? acts[doctorId].pick : null;
+    var doctorTargets = Object.keys(roles)
+      .filter(function (id) { return roles[id] === 'doctor' && acts[id] && acts[id].pick; })
+      .map(function (id) { return acts[id].pick; });
     var byId = {};
     playersList().forEach(function (p) { byId[p.id] = { role: roles[p.id], alive: !!p.alive }; });
-    var soldierId = Object.keys(roles).find(function (id) { return roles[id] === 'soldier'; });
+    var soldierId = agreedTarget && roles[agreedTarget] === 'soldier' ? agreedTarget : null;
     var res = G.resolveNight({
-      mafiaTarget: agreedTarget, doctorTarget: doctorTarget, playersById: byId,
+      mafiaTarget: agreedTarget, doctorTarget: doctorTargets, playersById: byId,
       soldierShieldUsed: soldierId ? !!(state.allSecret[soldierId] || {}).soldierShieldUsed : false
     });
     pushNotice(res.killedId ? 'killed' : 'none', res.killedId ? nickOf(res.killedId) : null);
@@ -885,6 +960,7 @@
         '<div style="height:16px"></div><div class="mk-card"><div id="qr" style="width:176px;height:176px;margin:6px auto;background:#fff;border-radius:18px;padding:14px"></div></div>' +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + ' · ' + t('kickHint') + '</div>' + plist(list, null, true) +
+        roleConfigHtml(true) +
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
@@ -892,6 +968,7 @@
       bindGear();
       try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
       document.getElementById('btn-start').onclick = startGame;
+      bindRoleConfig();
       bindKick();
       bindLeave();
     } else {
@@ -899,7 +976,7 @@
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
         '<p class="mk-sub">' + esc(myNick) + '</p>' +
         '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
-        t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
+        t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) + roleConfigHtml(false) +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn();
       bindGear(); bindLeave();
     }
