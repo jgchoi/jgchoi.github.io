@@ -29,7 +29,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:linear-gradient(180deg,#14
 .dd-row{display:flex;gap:8px}
 .dd-row .dd-input{flex:1;margin-bottom:0}
 .dd-row button{padding:0 18px;border:none;border-radius:12px;background:#e8b64c;color:#241a10;font-weight:900;cursor:pointer}
-.dd-row button.mic{background:rgba(255,255,255,.1);color:#f3ead8;border:1px solid rgba(255,255,255,.25)}
 .dd-log{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#e6dcc4;max-height:260px;overflow-y:auto}
 .dd-log .who{color:#e8b64c;font-weight:700}
 .dd-narr{font-size:16px;line-height:1.6}
@@ -60,7 +59,6 @@ html,body{height:100%;overflow:hidden}
 .dd-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dd-tab{padding:12px 0;border-radius:12px;border:1px solid rgba(232,182,76,.4);background:rgba(0,0,0,.3);color:#f3ead8;font-weight:700;font-size:14px;cursor:pointer}
 .dd-declare{flex-shrink:0}
-.dd-voicemsg{color:#cbbd9d;font-size:13px;margin-top:6px;min-height:16px}
 .dd-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;z-index:50}
 .dd-sheet{width:100%;max-width:520px;margin:0 auto;max-height:78dvh;overflow-y:auto;background:#241a10;border:1px solid rgba(232,182,76,.35);border-bottom:none;border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));position:relative}
 .dd-sheet h3{font-size:15px;color:#e8b64c;margin-bottom:12px}

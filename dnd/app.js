@@ -298,10 +298,8 @@
       }).join('') + '</div>';
     // Declare row always visible
     html += '<div class="dd-declare"><div class="dd-row">' +
-      '<button class="mic" id="micBtn">' + t('speak') + '</button>' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
-      '<button id="sendBtn">' + t('send') + '</button></div>' +
-      '<p id="voiceMsg" class="dd-voicemsg"></p></div>';
+      '<button id="sendBtn">' + t('send') + '</button></div></div>';
     html += '</div>' + panelHtml(ch);
     app.innerHTML = html;
     bindLang();
@@ -309,7 +307,6 @@
     if (prevVal) input.value = prevVal;
     document.getElementById('sendBtn').onclick = sendDeclaration;
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
-    document.getElementById('micBtn').onclick = startVoice;
     var rollBtn = document.getElementById('rollBtn');
     if (rollBtn) rollBtn.onclick = function () { rollRequested(req); };
     app.querySelectorAll('[data-panel]').forEach(function (b) {
@@ -334,7 +331,7 @@
   }
   // Space actions are not publicly callable from a web page today (no public
   // link / HTTP endpoint for emma-dm-maseuteo). If an endpoint is provided,
-  // set window.DD_SPACE_ACTION_URL (and optionally DD_TRANSCRIBE_URL) and
+  // set window.DD_SPACE_ACTION_URL and
   // these calls start working without further code changes. Until then the
   // master dashboard's own auto-respond loop drives progress.
   function invokeSpaceAction(action, args) {
@@ -355,74 +352,6 @@
     roomRef.child('declarations').push({ pid: uid, text: text, at: Date.now() })
       .then(function () { invokeSpaceAction('dmautorespond', { code: roomCode }); });
   }
-  var recorder = null, recChunks = [];
-  function voiceMsg(txt) {
-    var el = document.getElementById('voiceMsg');
-    if (el) el.textContent = txt || '';
-  }
-  function startVoice() {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) {
-      var rec = new SR();
-      rec.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
-      rec.interimResults = false;
-      voiceMsg(t('listening'));
-      rec.onresult = function (e) {
-        document.getElementById('declareInput').value = e.results[0][0].transcript;
-        voiceMsg('');
-      };
-      rec.onerror = function () { recordVoice(); };
-      rec.onend = function () { if (document.getElementById('voiceMsg') &&
-        document.getElementById('voiceMsg').textContent === t('listening')) voiceMsg(''); };
-      try { rec.start(); return; } catch (e) { /* fall through to recording */ }
-    }
-    recordVoice();
-  }
-  // iOS Safari has no SpeechRecognition: record with MediaRecorder and send
-  // the audio to the transcription endpoint (master Space transcribe action).
-  function recordVoice() {
-    var btn = document.getElementById('micBtn');
-    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
-    if (!navigator.mediaDevices || !window.MediaRecorder) { voiceMsg(t('voiceUnsupported')); return; }
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      recChunks = [];
-      recorder = new MediaRecorder(stream);
-      recorder.ondataavailable = function (e) { if (e.data.size) recChunks.push(e.data); };
-      recorder.onstop = function () {
-        stream.getTracks().forEach(function (tr) { tr.stop(); });
-        if (btn) btn.textContent = t('speak');
-        transcribe(new Blob(recChunks, { type: recorder.mimeType || 'audio/mp4' }));
-      };
-      recorder.start();
-      if (btn) btn.textContent = t('stop');
-      voiceMsg(t('tapStop'));
-    }).catch(function () { voiceMsg(t('micDenied')); });
-  }
-  function transcribe(blob) {
-    if (!window.DD_TRANSCRIBE_URL && !window.DD_SPACE_ACTION_URL) {
-      voiceMsg(t('voiceNoServer')); return;
-    }
-    voiceMsg(t('transcribing'));
-    var reader = new FileReader();
-    reader.onload = function () {
-      var args = { audioBase64: String(reader.result).split(',')[1],
-        mimeType: blob.type || 'audio/mp4', language: lang };
-      var p = window.DD_TRANSCRIBE_URL
-        ? fetch(window.DD_TRANSCRIBE_URL, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(args)
-          }).then(function (r) { return r.json(); })
-            .then(function (d) { return (d && d.data) || d; })
-        : invokeSpaceAction('transcribe', args);
-      p.then(function (d) {
-        var text = d && (d.text || d.transcript);
-        if (text) { document.getElementById('declareInput').value = text; voiceMsg(''); }
-        else voiceMsg(t('voiceNoServer'));
-      }).catch(function () { voiceMsg(t('voiceNoServer')); });
-    };
-    reader.readAsDataURL(blob);
-  }
-
   function render() {
     if (!uid) return;
     if (!roomCode) return renderHome();
