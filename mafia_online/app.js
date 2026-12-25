@@ -424,6 +424,10 @@
     if (!policeId || !acts[policeId] || !acts[policeId].pick || !acts[policeId].locked) return;
     var target = acts[policeId].pick;
     var hist = (state.allSecret[policeId] || {}).policeHistory || {};
+    var alreadyTonight = Object.keys(hist).some(function (id) {
+      return hist[id] && hist[id].night === day;
+    });
+    if (alreadyTonight && !(hist[target] && hist[target].night === day)) return;
     if (!hist[target]) {
       var nh = Object.assign({}, hist);
       nh[target] = { result: roles[target] === 'mafia' ? 'mafia' : 'citizen', night: day };
@@ -1276,6 +1280,10 @@
   function renderPolice(head, mine, alive) {
     var hist = (state.secret && state.secret.policeHistory) || {};
     var tags = {}, disabled = {};
+    var lockedTonight = !!mine.locked || Object.keys(hist).some(function (id) {
+      return hist[id] && hist[id].night === state.meta.day;
+    });
+    if (lockedTonight) alive.forEach(function (p) { disabled[p.id] = true; });
     alive.forEach(function (p) {
       if (hist[p.id]) {
         disabled[p.id] = true;
@@ -1303,8 +1311,12 @@
         ? gotItBtn('btn-done', false)
         : '<p class="mk-note">' + t(mine.done ? 'onlyYouSee' : 'pickToContinue') + '</p>' + holdRoleBtn());
     bindTargets(function (id) {
-      if (mine.locked) return;
-      confirmPick(nickOf(id), function () { setNightAction({ pick: id, locked: true }); });
+      if (lockedTonight || mine.locked) return;
+      confirmPick(nickOf(id), function () {
+        var cur = (nightActions()[uid] || {});
+        if (cur.locked) return;
+        setNightAction({ pick: id, locked: true });
+      });
     });
     var bd = document.getElementById('btn-done');
     if (bd) bd.onclick = function () { setNightAction({ done: true }); };
