@@ -955,7 +955,11 @@
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
-      (showWaiting ? esc(t('waitingCount', { n: waiting.length })) : '') + '</span>' +
+      (showWaiting
+        ? esc((m.phase === 'vote' || m.phase === 'yesno')
+          ? t('waitingNames', { names: waiting.map(nickOf).join(', ') })
+          : t('waitingCount', { n: waiting.length }))
+        : '') + '</span>' +
       (mine ? '<span class="mk-mine ' + mine[0] + '">' + esc(mine[1]) + '</span>' : '') + '</div>' +
       '<div class="mk-sb-notice" id="sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
       '<span class="mk-sb-chev">' + (histOpen ? '\u25b4' : '\u25be') + '</span></div>' +
@@ -1192,7 +1196,9 @@
           disabled[p.id] = true;
         }
       });
-      var aliveMafiaCount = mateNames.length + 1;
+      var aliveMafiaCount = 1 + mateIds.filter(function (mid) {
+        return state.players[mid] && state.players[mid].alive;
+      }).length;
       var agreed = mafiaIds.length >= aliveMafiaCount &&
         mafiaIds.every(function (mid) { return picks[mid] === picks[mafiaIds[0]]; });
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoEliminate') + '</div>' +
