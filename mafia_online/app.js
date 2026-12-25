@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.0'; // bump patch on every release
+  var APP_VERSION = '1.0.1'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -184,6 +184,9 @@
         if (existingId && existingId !== uid && players[existingId].connected) {
           errEl.textContent = t('nickTaken'); return null;
         }
+        if (!existingId && Object.keys(players).length >= 13) {
+          errEl.textContent = t('roomFull'); return null;
+        }
         if (meta.status !== 'lobby' && !existingId) {
           errEl.textContent = t('gameInProgress'); return null;
         }
@@ -243,7 +246,7 @@
       roomRef.child('secret/' + uid).on('value', function (s) { state.secret = s.val(); onState(); });
     } else {
       roomRef.child('secret/' + uid).on('value', function (s) { state.secret = s.val(); onState(); });
-      roomRef.child('actions').on('value', function (s) { state.allActions = s.val() || {}; onState(); });
+      listenOwnActions();
       roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); },
         function () { /* not mafia: no access, fine */ });
     }
@@ -262,7 +265,30 @@
       el.textContent = t('reconnecting');
     } else if (el) el.remove();
   }
+  var ownActionDay = null;
+  function listenOwnActions() {
+    roomRef.child('actions/ready/' + uid).on('value', function (s) {
+      state.allActions = state.allActions || {};
+      state.allActions.ready = state.allActions.ready || {};
+      state.allActions.ready[uid] = s.val();
+      onState();
+    });
+  }
+  function ensureOwnNightListener() {
+    if (mode === 'host' || !roomRef || !state.meta) return;
+    var day = state.meta.day;
+    if (ownActionDay === day) return;
+    ownActionDay = day;
+    roomRef.child('actions/n' + day + '/' + uid).on('value', function (s) {
+      state.allActions = state.allActions || {};
+      var k = 'n' + day;
+      state.allActions[k] = state.allActions[k] || {};
+      state.allActions[k][uid] = s.val() || {};
+      onState();
+    });
+  }
   function onState() {
+    ensureOwnNightListener();
     if (!state.meta) return;
     if (mode === 'host') hostDrive();
     updateBgm();
@@ -716,18 +742,19 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('settings') + '</div>' +
       '<p class="mk-sub" style="margin-bottom:6px">' + who + '</p>' +
-      '<div class="mk-seclabel">' + t('nickname') + '</div>' +
-      '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1" maxlength="20" value="' +
-      esc((myPlayer() || {}).nick || myNick || '') + '">' +
-      '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button></div>' +
+      (m.phase === 'lobby'
+        ? '<div class="mk-seclabel">' + t('nickname') + '</div>' +
+          '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1" maxlength="20" value="' +
+          esc((myPlayer() || {}).nick || myNick || '') + '">' +
+          '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button></div>'
+        : '') +
       '<div class="mk-seclabel">LANGUAGE</div>' +
       '<div class="mk-langrow"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
       '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
       '">English</button></div>' +
       (hostOpts ? '<div class="mk-seclabel">HOST</div>' + hostOpts : '') +
-      (mode !== 'host'
-        ? '<div style="height:16px"></div><button class="mk-opt danger" data-act="leave">' +
-          t('leaveRoom') + '<small>' + t('leaveRoomSub') + '</small></button>' : '') +
+      '<div style="height:16px"></div><button class="mk-opt danger" data-act="leave">' +
+        t('leaveRoom') + '<small>' + t(mode === 'host' ? 'hostLeaveSub' : 'leaveRoomSub') + '</small></button>' +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button>' +
       '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p></div>';
     document.body.appendChild(el);
@@ -778,7 +805,7 @@
           return;
         } else if (act === 'leave') {
           showSheet(t('leaveAsk'), t('leaveDesc'), [
-            { label: t('leaveRoom'), cls: 'mk-btn danger', fn: participantLeave },
+            { label: t('leaveRoom'), cls: 'mk-btn danger', fn: mode === 'host' ? deleteRoom : participantLeave },
             { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
           return;
@@ -932,8 +959,8 @@
       if (bl) bl.onclick = toLobby;
       return;
     }
-    if (m.phase === 'lobby') return renderLobby();
-    if (m.phase === 'ended') return renderEnded();
+    if (m.phase === 'lobby') { roleViewed = false; return renderLobby(); }
+    if (m.phase === 'ended') { roleViewed = false; return renderEnded(); }
     renderPlayerPhase(); bindCommon();
   }
 
@@ -976,6 +1003,13 @@
       bindRoleConfig();
       bindKick();
       bindLeave();
+      var blh = document.getElementById('btn-leave');
+      if (blh) blh.onclick = function () {
+        showSheet(t('leaveAsk'), t('hostLeaveSub'), [
+          { label: t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
+          { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+        ]);
+      };
     } else {
       app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
@@ -1063,6 +1097,11 @@
   }
   function setNightAction(patch) {
     var key = 'actions/n' + state.meta.day + '/' + uid;
+    state.allActions = state.allActions || {};
+    var k = 'n' + state.meta.day;
+    state.allActions[k] = state.allActions[k] || {};
+    state.allActions[k][uid] = Object.assign({}, state.allActions[k][uid] || {}, patch);
+    render();
     return roomRef.child(key).update(patch);
   }
   var CAP_COLORS = ['c1', 'c2', 'c3'];
@@ -1343,7 +1382,9 @@
     // --- regular nights ---
     if (role === 'mafia') {
       var picks = (state.mafiaPicks || {})['n' + m.day] || {};
-      var mafiaIds = Object.keys(picks);
+      var mafiaIds = Object.keys(picks).filter(function (mid) {
+        return state.players[mid] && state.players[mid].alive;
+      });
       // include self in color order stability: sort by joinedAt
       var order = playersList().map(function (p) { return p.id; });
       mafiaIds.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
@@ -1369,6 +1410,9 @@
       }).length;
       var agreed = mafiaIds.length >= aliveMafiaCount &&
         mafiaIds.every(function (mid) { return picks[mid] === picks[mafiaIds[0]]; });
+      if (aliveMafiaCount === 1 && mine.locked) {
+        alive.forEach(function (p) { disabled[p.id] = true; });
+      }
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoEliminate') + '</div>' +
         '<p class="mk-sub">' + t(aliveMafiaCount === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc') +
         '</p><div style="height:16px"></div>' +
@@ -1378,6 +1422,7 @@
         '<div class="mk-spacer"></div>' + holdRoleBtn();
       bindTargets(function (id) {
         if (disabled[id]) return;
+        if (aliveMafiaCount === 1 && mine.locked) return;
         if (aliveMafiaCount === 1) {
           confirmPick(nickOf(id), function () {
             roomRef.child('mafiaPicks/n' + m.day + '/' + uid).set(id);
@@ -1394,7 +1439,8 @@
     if (role === 'doctor') {
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoSave') + '</div>' +
         '<p class="mk-sub">' + t('doctorDesc') + '</p><div style="height:16px"></div>' +
-        targetGrid(alive, { selected: mine.pick }) +
+        targetGrid(alive, { selected: mine.pick, disabled: mine.locked
+          ? alive.reduce(function (o, p) { o[p.id] = true; return o; }, {}) : {} }) +
         '<div class="mk-spacer"></div><p class="mk-note">' + t(mine.done ? 'doneWaitMorning' : 'pickToContinue') + '</p>' + holdRoleBtn();
       bindTargets(function (id) {
         if (mine.locked) return;
