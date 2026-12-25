@@ -184,31 +184,85 @@
           return '<div class="dd-member"><span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
             '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
         }).join('') + '</div>';
-    } else if (openPanel === 'dice') {
-      inner = '<h3>' + t('dice') + '</h3><div class="dd-dice">' +
-        [4, 6, 8, 10, 12, 20, 100].map(function (d) {
-          return '<button class="dd-die" data-die="' + d + '">d' + d + '</button>';
-        }).join('') + '</div>';
-    } else if (openPanel === 'history') {
-      var entries = [];
-      Object.keys(state.declarations || {}).forEach(function (id) {
-        var d = state.declarations[id];
-        entries.push({ at: d.at || 0, html: '<span class="who">' + esc(nameOf(d.pid)) + '</span> ' + esc(d.text) });
-      });
-      Object.keys(state.dice || {}).forEach(function (id) {
-        var d = state.dice[id];
-        entries.push({ at: d.at || 0, html: '<span class="who">' + esc(nameOf(d.pid)) + '</span> d' + d.die + ' → <b>' + d.result + '</b>' });
-      });
-      Object.keys(state.log || {}).forEach(function (id) {
-        var l = state.log[id];
-        entries.push({ at: l.at || 0, html: esc(l.text) });
-      });
-      entries.sort(function (a, b) { return a.at - b.at; });
-      inner = '<h3>' + t('history') + '</h3><div class="dd-log" id="logBox">' +
-        entries.slice(-50).map(function (e) { return '<div>' + e.html + '</div>'; }).join('') + '</div>';
     }
     return '<div class="dd-sheet-backdrop" id="sheetBackdrop"><div class="dd-sheet" id="sheetBox">' +
       '<button class="dd-sheet-x" id="sheetX">×</button>' + inner + '</div></div>';
+  }
+
+  // One chronological chat feed: Emma narration, declarations, dice, log.
+  function feedEntries() {
+    var entries = [];
+    var narrAt = state.narration && state.narration.at;
+    var narrInLog = false;
+    Object.keys(state.log || {}).forEach(function (id) {
+      var l = state.log[id];
+      if (l.kind === 'narration') {
+        if (l.at === narrAt) narrInLog = true;
+        entries.push({ at: l.at || 0, kind: 'emma', en: l.text || '', ko: l.textKo || '' });
+      } else {
+        entries.push({ at: l.at || 0, kind: 'sys',
+          en: l.text || '', ko: l.textKo || '' });
+      }
+    });
+    if (state.narration && !narrInLog) {
+      var n = state.narration;
+      entries.push({ at: n.at || 0, kind: 'emma',
+        en: typeof n === 'string' ? n : (n.en || n.text || ''),
+        ko: typeof n === 'string' ? '' : (n.ko || '') });
+    }
+    Object.keys(state.declarations || {}).forEach(function (id) {
+      var d = state.declarations[id];
+      entries.push({ at: d.at || 0, kind: d.pid === uid ? 'mine' : 'other',
+        who: nameOf(d.pid), text: d.text || '' });
+    });
+    Object.keys(state.dice || {}).forEach(function (id) {
+      var d = state.dice[id];
+      entries.push({ at: d.at || 0, kind: 'dice', who: nameOf(d.pid),
+        die: d.die, result: d.result });
+    });
+    entries.sort(function (a, b) { return a.at - b.at; });
+    return entries;
+  }
+  function feedHtml() {
+    var entries = feedEntries();
+    if (!entries.length) return '<div class="dd-feed-empty">' + t('waitingScene') + '</div>';
+    return entries.slice(-80).map(function (e) {
+      if (e.kind === 'emma')
+        return '<div class="dd-msg emma"><div class="dd-msg-who">' + t('narration') + '</div>' +
+          biHtml(e.en, e.ko) + '</div>';
+      if (e.kind === 'mine' || e.kind === 'other')
+        return '<div class="dd-msg ' + e.kind + '"><div class="dd-msg-who">' +
+          esc(e.who) + '</div><div class="dd-bi-en">' + esc(e.text) + '</div></div>';
+      if (e.kind === 'dice')
+        return '<div class="dd-msg dice">' + esc(e.who) + ' · d' + e.die +
+          ' → <b>' + e.result + '</b></div>';
+      return '<div class="dd-msg sys">' + biHtml(e.en, e.ko) + '</div>';
+    }).join('');
+  }
+  // Dice only when Emma asks: meta.diceRequest {pid|'all', die, reasonEn, reasonKo, at}
+  function pendingDiceRequest() {
+    var req = (state.meta || {}).diceRequest;
+    if (!req || !req.die) return null;
+    if (req.pid && req.pid !== 'all' && req.pid !== uid) return null;
+    var done = [];
+    try { done = JSON.parse(localStorage.getItem('dnd-rolled-' + roomCode) || '[]'); } catch (e) {}
+    if (done.indexOf(req.at) >= 0) return null;
+    // Also treat an existing dice entry for this request as done (other device).
+    var already = Object.keys(state.dice || {}).some(function (id) {
+      var d = state.dice[id];
+      return d.pid === uid && d.requestAt === req.at;
+    });
+    return already ? null : req;
+  }
+  function rollRequested(req) {
+    var result = 1 + Math.floor(Math.random() * req.die);
+    roomRef.child('dice').push({ pid: uid, die: req.die, result: result,
+      requestAt: req.at, at: Date.now() });
+    var key = 'dnd-rolled-' + roomCode, done = [];
+    try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+    done.push(req.at);
+    localStorage.setItem(key, JSON.stringify(done.slice(-20)));
+    render();
   }
 
   function renderGame() {
@@ -217,25 +271,29 @@
     var prev = document.getElementById('declareInput');
     var prevVal = prev ? prev.value : '';
     var html = '<div class="dd-game">';
-    // Top bar: name, HP, turn, language
+    // Top bar: name, HP, turn, language (remote-control header)
     html += '<div class="dd-topbar"><div class="dd-me"><b>' + esc(ch.name) + '</b>' +
       '<span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac + '</span></div>' +
       (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
         (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
       langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp);
-    // Scene + narration (fills remaining space, internal scroll only if long)
-    html += '<div class="dd-stage">';
     if (meta.scene) {
       var sc = meta.scene;
-      html += biHtml(sc.titleEn || sc.title || '', sc.titleKo || '', true) +
-        biHtml(sc.descEn || sc.description || '', sc.descKo || '');
-    } else html += '<div class="dd-narr">' + t('waitingScene') + '</div>';
-    var narr = narrLines(state.narration);
-    if (narr) html += '<div class="dd-narrbox"><div class="dd-narr-label">' + t('narration') + '</div>' + narr + '</div>';
-    html += '</div>';
-    // Panel buttons
-    html += '<div class="dd-tabs">' +
-      [['sheet', t('sheet')], ['party', t('party')], ['dice', t('dice')], ['history', t('history')]].map(function (x) {
+      html += '<div class="dd-scenechip">' + esc(sc.titleEn || sc.title || '') +
+        (sc.titleKo ? ' · ' + esc(sc.titleKo) : '') + '</div>';
+    }
+    // Single chat feed
+    html += '<div class="dd-feed" id="feedBox">' + feedHtml() + '</div>';
+    // Dice roll bar only when Emma requests a roll
+    var req = pendingDiceRequest();
+    if (req) {
+      html += '<div class="dd-rollbar"><div class="dd-roll-reason">' +
+        biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') + '</div>' +
+        '<button class="dd-rollbtn" id="rollBtn">d' + req.die + ' ' + t('roll') + '</button></div>';
+    }
+    // Panel buttons (sheet / party only; feed replaces history, dice is request-only)
+    html += '<div class="dd-tabs two">' +
+      [['sheet', t('sheet')], ['party', t('party')]].map(function (x) {
         return '<button class="dd-tab" data-panel="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>';
     // Declare row always visible
@@ -252,6 +310,8 @@
     document.getElementById('sendBtn').onclick = sendDeclaration;
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     document.getElementById('micBtn').onclick = startVoice;
+    var rollBtn = document.getElementById('rollBtn');
+    if (rollBtn) rollBtn.onclick = function () { rollRequested(req); };
     app.querySelectorAll('[data-panel]').forEach(function (b) {
       b.onclick = function () { openPanel = b.getAttribute('data-panel'); render(); };
     });
@@ -259,16 +319,8 @@
     if (x) x.onclick = function () { openPanel = null; render(); };
     var bd = document.getElementById('sheetBackdrop');
     if (bd) bd.onclick = function (e) { if (e.target === bd) { openPanel = null; render(); } };
-    var logBox = document.getElementById('logBox');
-    if (logBox) logBox.scrollTop = logBox.scrollHeight;
-    app.querySelectorAll('[data-die]').forEach(function (b) {
-      b.onclick = function () {
-        var die = parseInt(b.getAttribute('data-die'), 10);
-        var result = 1 + Math.floor(Math.random() * die);
-        roomRef.child('dice').push({ pid: uid, die: die, result: result, at: Date.now() });
-        openPanel = null;
-      };
-    });
+    var feed = document.getElementById('feedBox');
+    if (feed) feed.scrollTop = feed.scrollHeight;
     var leave = document.getElementById('leaveBtn');
     if (leave) leave.onclick = function () {
       localStorage.removeItem('dnd-session');

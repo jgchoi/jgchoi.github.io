@@ -65,3 +65,18 @@ html,body{height:100%;overflow:hidden}
 .dd-sheet{width:100%;max-width:520px;margin:0 auto;max-height:78dvh;overflow-y:auto;background:#241a10;border:1px solid rgba(232,182,76,.35);border-bottom:none;border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));position:relative}
 .dd-sheet h3{font-size:15px;color:#e8b64c;margin-bottom:12px}
 .dd-sheet-x{position:absolute;top:10px;right:14px;background:none;border:none;color:#cbbd9d;font-size:26px;cursor:pointer;line-height:1}
+.dd-scenechip{font-size:13px;color:#cbbd9d;text-align:center}
+.dd-feed{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.dd-feed-empty{color:#cbbd9d;text-align:center;margin:auto}
+.dd-msg{max-width:88%;border-radius:16px;padding:10px 13px;background:rgba(255,255,255,.06);align-self:flex-start}
+.dd-msg.emma{background:rgba(232,182,76,.12);border:1px solid rgba(232,182,76,.35)}
+.dd-msg.mine{align-self:flex-end;background:rgba(120,170,255,.18);border:1px solid rgba(120,170,255,.35)}
+.dd-msg.dice{align-self:center;background:rgba(0,0,0,.35);border:1px solid rgba(232,182,76,.4);border-radius:999px;padding:6px 16px;font-size:14px}
+.dd-msg.sys{align-self:center;background:none;color:#cbbd9d;font-size:13px;text-align:center;padding:2px 8px}
+.dd-msg-who{font-size:12px;color:#e8b64c;font-weight:900;margin-bottom:3px}
+.dd-msg.mine .dd-msg-who{color:#9cc2ff}
+.dd-tabs.two{grid-template-columns:1fr 1fr}
+.dd-rollbar{display:flex;align-items:center;gap:10px;background:rgba(232,182,76,.16);border:1px solid #e8b64c;border-radius:16px;padding:12px}
+.dd-roll-reason{flex:1}
+.dd-rollbtn{padding:14px 20px;border:none;border-radius:12px;background:#e8b64c;color:#241a10;font-weight:900;font-size:16px;cursor:pointer;animation:dd-pulse 1.2s ease-in-out infinite}
+@keyframes dd-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
