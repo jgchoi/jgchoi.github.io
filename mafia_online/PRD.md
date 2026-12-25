@@ -54,3 +54,8 @@
 
 ## 역할 구성 조절 (2026-12-25)
 - 로비에서 방장만 역할별 −/+ 조절. 기본값은 인원수별 기존 룰. 총합은 인원수 고정, 특수 역할 증감은 시민 수로 상쇄(시민 0 미만 불가). 마피아 최소 1, 시민 쪽보다 적게. 경찰/의사/영매/정치인/군인 각 0~2(복수 판정 지원), 연인 0 또는 2. 인원수 변경 시 기본값으로 초기화. 참가자는 구성만 확인, 역할 구성(책)에도 반영.
+
+
+## Version
+
+- `APP_VERSION` in app.js, starting at 1.0.0. Bump the patch number on every release so the user can confirm deployment from the settings sheet / lobby footer.

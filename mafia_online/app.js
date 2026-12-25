@@ -5,6 +5,10 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
+  var APP_VERSION = '1.0.0'; // bump patch on every release
+  function versionFooter() {
+    return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
+  }
   var DISCUSS_SEC = 120, DEFENSE_SEC = 30, MORNING_SEC = 7, RESULT_SEC = 6;
 
   firebase.initializeApp(window.firebaseConfig);
@@ -119,7 +123,7 @@
       '<p class="mk-sub">' + t('hostDesc') + '</p>' +
       '<div style="height:14px"></div><button class="mk-btn teal" id="btn-host">' + t('createRoom') + '</button>' +
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
-      '<div class="mk-spacer"></div><p class="mk-note">' + t('noLogin') + '</p>';
+      '<div class="mk-spacer"></div><p class="mk-note">' + t('noLogin') + '</p>' + versionFooter();
     bindLang();
     document.getElementById('btn-host').onclick = function () {
       var nick = document.getElementById('in-nick').value.trim();
@@ -724,7 +728,8 @@
       (mode !== 'host'
         ? '<div style="height:16px"></div><button class="mk-opt danger" data-act="leave">' +
           t('leaveRoom') + '<small>' + t('leaveRoomSub') + '</small></button>' : '') +
-      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button>' +
+      '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
@@ -964,7 +969,7 @@
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
-        '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
+        '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn() + versionFooter();
       bindGear();
       try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
       document.getElementById('btn-start').onclick = startGame;
@@ -977,7 +982,7 @@
         '<p class="mk-sub">' + esc(myNick) + '</p>' +
         '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) + roleConfigHtml(false) +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn();
+        '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn() + versionFooter();
       bindGear(); bindLeave();
     }
   }
