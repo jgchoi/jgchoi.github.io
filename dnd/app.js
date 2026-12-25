@@ -162,98 +162,115 @@
     return biHtml(n.en || n.text || '', n.ko || '');
   }
 
+  var openPanel = null; // sheet | party | dice | history | null
+  function panelHtml(ch) {
+    if (!openPanel) return '';
+    var inner = '';
+    if (openPanel === 'sheet') {
+      inner = '<h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3>' +
+        '<div class="dd-stats">' + ABILITIES.map(function (ab) {
+          var v = (ch.abilities || {})[ab] || 10;
+          var mod = Math.floor((v - 10) / 2);
+          return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' + (mod >= 0 ? '+' : '') + mod + ')</span></div>';
+        }).join('') + '</div>' +
+        '<div class="dd-label" style="margin-top:12px">' + t('inventory') + ': ' + esc((ch.inventory || []).join(', ') || t('none')) + '</div>' +
+        '<div class="dd-label">' + t('conditions') + ': ' + esc((ch.conditions || []).join(', ') || t('none')) + '</div>' +
+        '<button class="dd-btn ghost" id="leaveBtn" style="margin-top:12px">' + t('leave') + '</button>';
+    } else if (openPanel === 'party') {
+      inner = '<h3>' + t('party') + '</h3><div class="dd-party">' +
+        Object.keys(state.players).map(function (pid) {
+          var p = state.players[pid], c = p.character;
+          if (!c) return '<div class="dd-member"><span>' + esc(p.nick || '') + '</span><span>…</span></div>';
+          return '<div class="dd-member"><span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
+            '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
+        }).join('') + '</div>';
+    } else if (openPanel === 'dice') {
+      inner = '<h3>' + t('dice') + '</h3><div class="dd-dice">' +
+        [4, 6, 8, 10, 12, 20, 100].map(function (d) {
+          return '<button class="dd-die" data-die="' + d + '">d' + d + '</button>';
+        }).join('') + '</div>';
+    } else if (openPanel === 'history') {
+      var entries = [];
+      Object.keys(state.declarations || {}).forEach(function (id) {
+        var d = state.declarations[id];
+        entries.push({ at: d.at || 0, html: '<span class="who">' + esc(nameOf(d.pid)) + '</span> ' + esc(d.text) });
+      });
+      Object.keys(state.dice || {}).forEach(function (id) {
+        var d = state.dice[id];
+        entries.push({ at: d.at || 0, html: '<span class="who">' + esc(nameOf(d.pid)) + '</span> d' + d.die + ' → <b>' + d.result + '</b>' });
+      });
+      Object.keys(state.log || {}).forEach(function (id) {
+        var l = state.log[id];
+        entries.push({ at: l.at || 0, html: esc(l.text) });
+      });
+      entries.sort(function (a, b) { return a.at - b.at; });
+      inner = '<h3>' + t('history') + '</h3><div class="dd-log" id="logBox">' +
+        entries.slice(-50).map(function (e) { return '<div>' + e.html + '</div>'; }).join('') + '</div>';
+    }
+    return '<div class="dd-sheet-backdrop" id="sheetBackdrop"><div class="dd-sheet" id="sheetBox">' +
+      '<button class="dd-sheet-x" id="sheetX">×</button>' + inner + '</div></div>';
+  }
+
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
     var turn = meta.turn || null;
-    var html = langBtn() + '<div class="dd-brand" style="font-size:24px">' + t('title') + '</div>';
-    if (turn) {
-      html += '<div class="dd-turn">' + (turn === uid ? t('yourTurn')
-        : t('turnOf') + ': ' + esc(((state.players[turn] || {}).character || {}).name || '')) + '</div>';
-    }
-    // Scene + narration
-    html += '<div class="dd-card"><h3>' + t('scene') + '</h3>';
+    var prev = document.getElementById('declareInput');
+    var prevVal = prev ? prev.value : '';
+    var html = '<div class="dd-game">';
+    // Top bar: name, HP, turn, language
+    html += '<div class="dd-topbar"><div class="dd-me"><b>' + esc(ch.name) + '</b>' +
+      '<span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac + '</span></div>' +
+      (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
+        (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
+      langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp);
+    // Scene + narration (fills remaining space, internal scroll only if long)
+    html += '<div class="dd-stage">';
     if (meta.scene) {
       var sc = meta.scene;
-      html += '<div class="dd-narr">' +
-        biHtml(sc.titleEn || sc.title || '', sc.titleKo || '', true) +
-        biHtml(sc.descEn || sc.description || '', sc.descKo || '') + '</div>';
+      html += biHtml(sc.titleEn || sc.title || '', sc.titleKo || '', true) +
+        biHtml(sc.descEn || sc.description || '', sc.descKo || '');
     } else html += '<div class="dd-narr">' + t('waitingScene') + '</div>';
     var narr = narrLines(state.narration);
-    if (narr) {
-      html += '<h3 style="margin-top:14px">' + t('narration') + '</h3><div class="dd-narr">' + narr + '</div>';
-    }
+    if (narr) html += '<div class="dd-narrbox"><div class="dd-narr-label">' + t('narration') + '</div>' + narr + '</div>';
     html += '</div>';
-    // My sheet
-    html += '<div class="dd-card"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' + t(ch.class) +
-      ' · ' + t('level') + ' ' + ch.level + '</h3>' +
-      '<div>' + t('hp') + ' ' + ch.hp + ' / ' + ch.maxHp + ' &nbsp; ' + t('ac') + ' ' + ch.ac + '</div>' +
-      hpBar(ch.hp, ch.maxHp) +
-      '<div class="dd-stats">' + ABILITIES.map(function (ab) {
-        var v = (ch.abilities || {})[ab] || 10;
-        var mod = Math.floor((v - 10) / 2);
-        return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' + (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-      }).join('') + '</div>' +
-      '<div class="dd-label" style="margin-top:12px">' + t('inventory') + ': ' +
-      esc((ch.inventory || []).join(', ') || t('none')) + '</div>' +
-      '<div class="dd-label">' + t('conditions') + ': ' +
-      esc((ch.conditions || []).join(', ') || t('none')) + '</div></div>';
-    // Party
-    html += '<div class="dd-card"><h3>' + t('party') + '</h3><div class="dd-party">' +
-      Object.keys(state.players).map(function (pid) {
-        var p = state.players[pid], c = p.character;
-        if (!c) return '<div class="dd-member"><span>' + esc(p.nick || '') + '</span><span>…</span></div>';
-        return '<div class="dd-member"><span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
-          '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
-      }).join('') + '</div></div>';
-    // Declare
-    html += '<div class="dd-card"><h3>' + t('declare') + '</h3><div class="dd-row">' +
+    // Panel buttons
+    html += '<div class="dd-tabs">' +
+      [['sheet', t('sheet')], ['party', t('party')], ['dice', t('dice')], ['history', t('history')]].map(function (x) {
+        return '<button class="dd-tab" data-panel="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    // Declare row always visible
+    html += '<div class="dd-declare"><div class="dd-row">' +
       '<button class="mic" id="micBtn">' + t('speak') + '</button>' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
       '<button id="sendBtn">' + t('send') + '</button></div>' +
-      '<p id="voiceMsg" style="color:#cbbd9d;font-size:13px;margin-top:8px"></p></div>';
-    // Dice
-    html += '<div class="dd-card"><h3>' + t('dice') + '</h3><div class="dd-dice">' +
-      [4, 6, 8, 10, 12, 20, 100].map(function (d) {
-        return '<button class="dd-die" data-die="' + d + '">d' + d + '</button>';
-      }).join('') + '</div></div>';
-    // History
-    var entries = [];
-    Object.keys(state.declarations || {}).forEach(function (id) {
-      var d = state.declarations[id];
-      entries.push({ at: d.at || 0, html: '<span class="who">' + esc(nameOf(d.pid)) + '</span> ' + esc(d.text) });
-    });
-    Object.keys(state.dice || {}).forEach(function (id) {
-      var d = state.dice[id];
-      entries.push({ at: d.at || 0, html: '<span class="who">' + esc(nameOf(d.pid)) + '</span> d' + d.die + ' → <b>' + d.result + '</b>' });
-    });
-    Object.keys(state.log || {}).forEach(function (id) {
-      var l = state.log[id];
-      entries.push({ at: l.at || 0, html: esc(l.text) });
-    });
-    entries.sort(function (a, b) { return a.at - b.at; });
-    html += '<div class="dd-card"><h3>' + t('history') + '</h3><div class="dd-log" id="logBox">' +
-      entries.slice(-50).map(function (e) { return '<div>' + e.html + '</div>'; }).join('') + '</div></div>';
-    html += '<button class="dd-btn ghost" id="leaveBtn">' + t('leave') + '</button>';
-    // Preserve typing across realtime re-renders
-    var prev = document.getElementById('declareInput');
-    var prevVal = prev ? prev.value : '';
+      '<p id="voiceMsg" class="dd-voicemsg"></p></div>';
+    html += '</div>' + panelHtml(ch);
     app.innerHTML = html;
     bindLang();
     var input = document.getElementById('declareInput');
     if (prevVal) input.value = prevVal;
-    var logBox = document.getElementById('logBox');
-    if (logBox) logBox.scrollTop = logBox.scrollHeight;
     document.getElementById('sendBtn').onclick = sendDeclaration;
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     document.getElementById('micBtn').onclick = startVoice;
+    app.querySelectorAll('[data-panel]').forEach(function (b) {
+      b.onclick = function () { openPanel = b.getAttribute('data-panel'); render(); };
+    });
+    var x = document.getElementById('sheetX');
+    if (x) x.onclick = function () { openPanel = null; render(); };
+    var bd = document.getElementById('sheetBackdrop');
+    if (bd) bd.onclick = function (e) { if (e.target === bd) { openPanel = null; render(); } };
+    var logBox = document.getElementById('logBox');
+    if (logBox) logBox.scrollTop = logBox.scrollHeight;
     app.querySelectorAll('[data-die]').forEach(function (b) {
       b.onclick = function () {
         var die = parseInt(b.getAttribute('data-die'), 10);
         var result = 1 + Math.floor(Math.random() * die);
         roomRef.child('dice').push({ pid: uid, die: die, result: result, at: Date.now() });
+        openPanel = null;
       };
     });
-    document.getElementById('leaveBtn').onclick = function () {
+    var leave = document.getElementById('leaveBtn');
+    if (leave) leave.onclick = function () {
       localStorage.removeItem('dnd-session');
       location.href = location.pathname;
     };
@@ -270,22 +287,66 @@
     input.value = '';
     roomRef.child('declarations').push({ pid: uid, text: text, at: Date.now() });
   }
+  var recorder = null, recChunks = [];
+  function voiceMsg(txt) {
+    var el = document.getElementById('voiceMsg');
+    if (el) el.textContent = txt || '';
+  }
   function startVoice() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var msg = document.getElementById('voiceMsg');
-    if (!SR) { msg.textContent = t('voiceUnsupported'); return; }
-    var rec = new SR();
-    rec.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
-    rec.interimResults = false;
-    msg.textContent = t('listening');
-    rec.onresult = function (e) {
-      var text = e.results[0][0].transcript;
-      document.getElementById('declareInput').value = text;
-      msg.textContent = '';
+    if (SR) {
+      var rec = new SR();
+      rec.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
+      rec.interimResults = false;
+      voiceMsg(t('listening'));
+      rec.onresult = function (e) {
+        document.getElementById('declareInput').value = e.results[0][0].transcript;
+        voiceMsg('');
+      };
+      rec.onerror = function () { recordVoice(); };
+      rec.onend = function () { if (document.getElementById('voiceMsg') &&
+        document.getElementById('voiceMsg').textContent === t('listening')) voiceMsg(''); };
+      try { rec.start(); return; } catch (e) { /* fall through to recording */ }
+    }
+    recordVoice();
+  }
+  // iOS Safari has no SpeechRecognition: record with MediaRecorder and send
+  // the audio to the transcription endpoint (master Space transcribe action).
+  function recordVoice() {
+    var btn = document.getElementById('micBtn');
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { voiceMsg(t('voiceUnsupported')); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      recChunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = function (e) { if (e.data.size) recChunks.push(e.data); };
+      recorder.onstop = function () {
+        stream.getTracks().forEach(function (tr) { tr.stop(); });
+        if (btn) btn.textContent = t('speak');
+        transcribe(new Blob(recChunks, { type: recorder.mimeType || 'audio/mp4' }));
+      };
+      recorder.start();
+      if (btn) btn.textContent = t('stop');
+      voiceMsg(t('tapStop'));
+    }).catch(function () { voiceMsg(t('micDenied')); });
+  }
+  function transcribe(blob) {
+    var url = window.DD_TRANSCRIBE_URL || '';
+    if (!url) { voiceMsg(t('voiceNoServer')); return; }
+    voiceMsg(t('transcribing'));
+    var reader = new FileReader();
+    reader.onload = function () {
+      fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: String(reader.result).split(',')[1],
+          mimeType: blob.type, lang: lang, room: roomCode, pid: uid })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        var text = d && (d.text || d.transcript);
+        if (text) { document.getElementById('declareInput').value = text; voiceMsg(''); }
+        else voiceMsg(t('voiceNoServer'));
+      }).catch(function () { voiceMsg(t('voiceNoServer')); });
     };
-    rec.onerror = function () { msg.textContent = t('voiceUnsupported'); };
-    rec.onend = function () { if (msg.textContent === t('listening')) msg.textContent = ''; };
-    rec.start();
+    reader.readAsDataURL(blob);
   }
 
   function render() {

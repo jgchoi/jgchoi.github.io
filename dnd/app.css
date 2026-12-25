@@ -44,3 +44,24 @@ body{font-family:'Noto Sans KR',sans-serif;background:linear-gradient(180deg,#14
 .dd-dots span:nth-child(3){animation-delay:.4s}
 .dd-bi-en{font-size:16px;line-height:1.6}
 .dd-bi-ko{font-size:13px;line-height:1.55;opacity:.72;margin-top:2px}
+html,body{height:100%;overflow:hidden}
+.dd-screen{height:100dvh;padding:12px 14px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.dd-body{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.dd-game{flex:1;display:flex;flex-direction:column;min-height:0;gap:10px}
+.dd-topbar{display:flex;align-items:center;gap:10px}
+.dd-me{display:flex;flex-direction:column;line-height:1.25}
+.dd-me span{font-size:13px;color:#ff9c8a;font-weight:700}
+.dd-turnchip{margin-left:auto;background:rgba(255,255,255,.08);border:1px solid rgba(232,182,76,.4);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.dd-turnchip.mine{background:rgba(232,182,76,.2);color:#e8b64c}
+.dd-game .dd-lang{position:static;margin-left:0}
+.dd-stage{flex:1;min-height:0;overflow-y:auto;background:rgba(255,255,255,.05);border:1px solid rgba(232,182,76,.25);border-radius:16px;padding:16px}
+.dd-narrbox{margin-top:16px;border-top:1px solid rgba(232,182,76,.25);padding-top:12px}
+.dd-narr-label{font-size:12px;color:#e8b64c;letter-spacing:.08em;margin-bottom:6px;font-weight:900}
+.dd-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dd-tab{padding:12px 0;border-radius:12px;border:1px solid rgba(232,182,76,.4);background:rgba(0,0,0,.3);color:#f3ead8;font-weight:700;font-size:14px;cursor:pointer}
+.dd-declare{flex-shrink:0}
+.dd-voicemsg{color:#cbbd9d;font-size:13px;margin-top:6px;min-height:16px}
+.dd-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;z-index:50}
+.dd-sheet{width:100%;max-width:520px;margin:0 auto;max-height:78dvh;overflow-y:auto;background:#241a10;border:1px solid rgba(232,182,76,.35);border-bottom:none;border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));position:relative}
+.dd-sheet h3{font-size:15px;color:#e8b64c;margin-bottom:12px}
+.dd-sheet-x{position:absolute;top:10px;right:14px;background:none;border:none;color:#cbbd9d;font-size:26px;cursor:pointer;line-height:1}

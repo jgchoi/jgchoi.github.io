@@ -19,7 +19,10 @@ window.DD_I18N = {
     send: 'Send', speak: 'Speak', listening: 'Listening…',
     voiceUnsupported: 'Voice input is not supported here. Please type.',
     dice: 'Dice', roll: 'Roll', history: 'History',
-    leave: 'Leave room', joined: 'joined the party'
+    leave: 'Leave room', joined: 'joined the party', sheet: 'Character',
+    stop: 'Stop', transcribing: 'Transcribing…', tapStop: 'Recording… tap to stop',
+    voiceNoServer: 'Voice transcription server is not connected yet. Please type for now.',
+    micDenied: 'Microphone permission was denied.'
   },
   ko: {
     title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
@@ -40,6 +43,9 @@ window.DD_I18N = {
     send: '보내기', speak: '말하기', listening: '듣는 중…',
     voiceUnsupported: '여기서는 음성 입력이 안 돼요. 타이핑해주세요.',
     dice: '주사위', roll: '굴리기', history: '기록',
-    leave: '방 나가기', joined: '파티에 합류했어요'
+    leave: '방 나가기', joined: '파티에 합류했어요', sheet: '캐릭터',
+    stop: '멈추기', transcribing: '받아쓰는 중…', tapStop: '녹음 중… 눌러서 멈추기',
+    voiceNoServer: '음성 받아쓰기 서버가 아직 연결되지 않았어요. 지금은 타이핑해주세요.',
+    micDenied: '마이크 권한이 거부됐어요.'
   }
 };
