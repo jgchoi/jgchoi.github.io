@@ -1,0 +1,45 @@
+// D&D player app i18n — 한글 / English, no hanja
+window.DD_I18N = {
+  en: {
+    title: 'Emma DM', subtitle: 'Dungeons & Dragons with Emma as your DM',
+    join: 'Join', roomCode: 'Room code', nickname: 'Your nickname',
+    enterCode: 'Enter the 4-digit room code', enterNick: 'Enter a nickname',
+    roomNotFound: 'Room not found. Check the code.',
+    createChar: 'Create your character', charName: 'Character name',
+    race: 'Race', klass: 'Class', start: 'Begin the adventure',
+    human: 'Human', elf: 'Elf', dwarf: 'Dwarf', halfling: 'Halfling',
+    fighter: 'Fighter', wizard: 'Wizard', cleric: 'Cleric',
+    rogue: 'Rogue', ranger: 'Ranger', bard: 'Bard',
+    level: 'Level', hp: 'HP', ac: 'AC',
+    str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA',
+    inventory: 'Inventory', conditions: 'Conditions', none: 'None',
+    party: 'Party', scene: 'Scene', waitingScene: 'Waiting for Emma to open the scene…',
+    narration: 'Emma', yourTurn: 'Your turn!', turnOf: 'Turn',
+    declare: 'Declare your action', declarePh: 'What does your character do?',
+    send: 'Send', speak: 'Speak', listening: 'Listening…',
+    voiceUnsupported: 'Voice input is not supported here. Please type.',
+    dice: 'Dice', roll: 'Roll', history: 'History',
+    leave: 'Leave room', joined: 'joined the party'
+  },
+  ko: {
+    title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
+    join: '입장', roomCode: '방 코드', nickname: '닉네임',
+    enterCode: '4자리 방 코드를 입력하세요', enterNick: '닉네임을 입력하세요',
+    roomNotFound: '방을 찾을 수 없어요. 코드를 확인하세요.',
+    createChar: '캐릭터 만들기', charName: '캐릭터 이름',
+    race: '종족', klass: '클래스', start: '모험 시작',
+    human: '인간', elf: '엘프', dwarf: '드워프', halfling: '하플링',
+    fighter: '전사', wizard: '마법사', cleric: '성직자',
+    rogue: '도적', ranger: '레인저', bard: '음유시인',
+    level: '레벨', hp: '체력', ac: '방어도',
+    str: '근력', dex: '민첩', con: '건강', int: '지능', wis: '지혜', cha: '매력',
+    inventory: '소지품', conditions: '상태', none: '없음',
+    party: '파티', scene: '장면', waitingScene: '엠마가 장면을 열기를 기다리는 중…',
+    narration: '엠마', yourTurn: '당신 차례예요!', turnOf: '차례',
+    declare: '행동 선언', declarePh: '캐릭터가 무엇을 하나요?',
+    send: '보내기', speak: '말하기', listening: '듣는 중…',
+    voiceUnsupported: '여기서는 음성 입력이 안 돼요. 타이핑해주세요.',
+    dice: '주사위', roll: '굴리기', history: '기록',
+    leave: '방 나가기', joined: '파티에 합류했어요'
+  }
+};

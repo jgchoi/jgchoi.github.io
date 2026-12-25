@@ -1,0 +1,44 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans KR',sans-serif;background:linear-gradient(180deg,#14100b,#241a10 60%,#14100b);color:#f3ead8;min-height:100vh}
+.dd-screen{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+.dd-brand{font-family:'Noto Serif KR',serif;font-size:34px;font-weight:900;letter-spacing:.08em;color:#e8b64c;text-align:center;margin:18px 0 4px}
+.dd-sub{text-align:center;color:#cbbd9d;font-size:14px;margin-bottom:20px}
+.dd-lang{position:absolute;top:14px;right:16px;background:rgba(255,255,255,.08);color:#f3ead8;border:1px solid rgba(232,182,76,.4);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+.dd-card{background:rgba(255,255,255,.05);border:1px solid rgba(232,182,76,.25);border-radius:16px;padding:16px;margin-bottom:14px}
+.dd-card h3{font-size:14px;color:#e8b64c;letter-spacing:.06em;margin-bottom:10px}
+.dd-input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fff;font-size:16px;margin-bottom:10px}
+.dd-btn{width:100%;padding:14px;border:none;border-radius:12px;background:#e8b64c;color:#241a10;font-size:16px;font-weight:900;cursor:pointer}
+.dd-btn:disabled{opacity:.45}
+.dd-btn.ghost{background:transparent;color:#cbbd9d;border:1px solid rgba(255,255,255,.2);font-weight:700}
+.dd-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.dd-choice{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.3);color:#f3ead8;font-size:15px;cursor:pointer;text-align:center}
+.dd-choice.sel{border-color:#e8b64c;background:rgba(232,182,76,.16);font-weight:900}
+.dd-label{font-size:13px;color:#cbbd9d;margin:6px 0 8px}
+.dd-hpbar{height:12px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0}
+.dd-hpbar i{display:block;height:100%;background:linear-gradient(90deg,#c0392b,#e74c3c);transition:width .4s}
+.dd-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.dd-stat{background:rgba(0,0,0,.3);border-radius:12px;padding:10px 4px}
+.dd-stat b{display:block;font-size:20px}
+.dd-stat span{font-size:12px;color:#cbbd9d}
+.dd-party{display:flex;flex-direction:column;gap:8px}
+.dd-member{display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.3);border-radius:12px;padding:10px 12px}
+.dd-member .hp{color:#ff9c8a;font-weight:700}
+.dd-turn{background:rgba(232,182,76,.18);border:1px solid #e8b64c;border-radius:12px;padding:12px;text-align:center;font-weight:900;color:#e8b64c;margin-bottom:14px}
+.dd-dice{display:flex;gap:8px;flex-wrap:wrap}
+.dd-die{flex:1;min-width:56px;padding:12px 0;border-radius:12px;border:1px solid rgba(232,182,76,.5);background:rgba(0,0,0,.3);color:#f3ead8;font-weight:900;cursor:pointer;font-size:15px}
+.dd-row{display:flex;gap:8px}
+.dd-row .dd-input{flex:1;margin-bottom:0}
+.dd-row button{padding:0 18px;border:none;border-radius:12px;background:#e8b64c;color:#241a10;font-weight:900;cursor:pointer}
+.dd-row button.mic{background:rgba(255,255,255,.1);color:#f3ead8;border:1px solid rgba(255,255,255,.25)}
+.dd-log{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#e6dcc4;max-height:260px;overflow-y:auto}
+.dd-log .who{color:#e8b64c;font-weight:700}
+.dd-narr{font-size:16px;line-height:1.6}
+.dd-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-height:70vh}
+.dd-loading-brand{font-family:'Noto Serif KR',serif;font-size:36px;font-weight:900;letter-spacing:.14em;color:#e8b64c}
+@keyframes dd-spin{to{transform:rotate(360deg)}}
+.dd-ring{width:44px;height:44px;border-radius:50%;border:3px solid rgba(232,182,76,.2);border-top-color:#e8b64c;animation:dd-spin .9s linear infinite}
+.dd-loading-txt{font-size:14px;color:#cbbd9d}
+@keyframes dd-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.dd-dots span{animation:dd-dot 1.2s infinite}
+.dd-dots span:nth-child(2){animation-delay:.2s}
+.dd-dots span:nth-child(3){animation-delay:.4s}
