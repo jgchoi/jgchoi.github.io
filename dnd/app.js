@@ -48,7 +48,7 @@
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth();
   var db = firebase.database();
-  var uid = null, roomCode = null, roomRef = null;
+  var uid = null, roomCode = null, roomRef = null, myName = '';
   var state = { meta: null, players: {}, narration: null, declarations: {}, dice: {}, log: {} };
   var draft = { race: 'human', class: 'fighter' };
 
@@ -88,6 +88,7 @@
     db.ref('dndRooms/' + code + '/meta').once('value').then(function (snap) {
       if (!snap.exists()) return renderHome(t('roomNotFound'));
       roomCode = code;
+      myName = nick;
       localStorage.setItem('dnd-session', JSON.stringify({ code: code, nick: nick }));
       roomRef = db.ref('dndRooms/' + code);
       roomRef.child('players/' + uid + '/nick').set(nick);
@@ -115,24 +116,22 @@
     app.innerHTML = langBtn() +
       '<div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-card"><h3>' + t('createChar') + '</h3>' +
-      '<input class="dd-input" id="cname" maxlength="24" placeholder="' + t('charName') + '">' +
+      '<div class="dd-sub">' + esc((me() && me().nick) || myName) + '</div>' +
       '<div class="dd-label">' + t('race') + '</div>' + choices(RACES, draft.race, 'race') +
       '<div class="dd-label">' + t('klass') + '</div>' + choices(CLASSES, draft.class, 'class') +
       '<button class="dd-btn" id="startBtn">' + t('start') + '</button></div>';
     bindLang();
     app.querySelectorAll('[data-race]').forEach(function (b) {
-      b.onclick = function () { draft.race = b.getAttribute('data-race'); keepName(); renderCreate(); restoreName(); };
+      b.onclick = function () { draft.race = b.getAttribute('data-race'); renderCreate(); };
     });
     app.querySelectorAll('[data-class]').forEach(function (b) {
-      b.onclick = function () { draft.class = b.getAttribute('data-class'); keepName(); renderCreate(); restoreName(); };
+      b.onclick = function () { draft.class = b.getAttribute('data-class'); renderCreate(); };
     });
-    var saved = '';
-    function keepName() { saved = document.getElementById('cname').value; }
-    function restoreName() { document.getElementById('cname').value = saved; }
     document.getElementById('startBtn').onclick = function () {
-      var name = document.getElementById('cname').value.trim();
-      if (!name) { document.getElementById('cname').focus(); return; }
+      var name = (me() && me().nick) || myName;
+      if (!name) return;
       var ch = buildCharacter(name, draft.race, draft.class);
+      roomRef.child('players/' + uid + '/nick').set(name);
       roomRef.child('players/' + uid + '/character').set(ch);
       roomRef.child('log').push({ text: name + ' ' + t('joined'), at: Date.now() });
     };

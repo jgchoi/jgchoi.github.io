@@ -2,8 +2,8 @@
 window.DD_I18N = {
   en: {
     title: 'Emma DM', subtitle: 'Dungeons & Dragons with Emma as your DM',
-    join: 'Join', roomCode: 'Room code', nickname: 'Your nickname',
-    enterCode: 'Enter the 4-digit room code', enterNick: 'Enter a nickname',
+    join: 'Join', roomCode: 'Room code', nickname: 'Character name',
+    enterCode: 'Enter the 4-digit room code', enterNick: 'Enter a character name',
     roomNotFound: 'Room not found. Check the code.',
     createChar: 'Create your character', charName: 'Character name',
     race: 'Race', klass: 'Class', start: 'Begin the adventure',
@@ -23,8 +23,8 @@ window.DD_I18N = {
   },
   ko: {
     title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
-    join: '입장', roomCode: '방 코드', nickname: '닉네임',
-    enterCode: '4자리 방 코드를 입력하세요', enterNick: '닉네임을 입력하세요',
+    join: '입장', roomCode: '방 코드', nickname: '캐릭터 이름',
+    enterCode: '4자리 방 코드를 입력하세요', enterNick: '캐릭터 이름을 입력하세요',
     roomNotFound: '방을 찾을 수 없어요. 코드를 확인하세요.',
     createChar: '캐릭터 만들기', charName: '캐릭터 이름',
     race: '종족', klass: '클래스', start: '모험 시작',
