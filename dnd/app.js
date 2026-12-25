@@ -280,12 +280,28 @@
     var p = (state.players || {})[pid] || {};
     return (p.character && p.character.name) || p.nick || '?';
   }
+  // Space actions are not publicly callable from a web page today (no public
+  // link / HTTP endpoint for emma-dm-maseuteo). If an endpoint is provided,
+  // set window.DD_SPACE_ACTION_URL (and optionally DD_TRANSCRIBE_URL) and
+  // these calls start working without further code changes. Until then the
+  // master dashboard's own auto-respond loop drives progress.
+  function invokeSpaceAction(action, args) {
+    var url = window.DD_SPACE_ACTION_URL || '';
+    if (!url) return Promise.resolve(null);
+    return fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: 'emma-dm-maseuteo', action: action, args: args })
+    }).then(function (r) { return r.json(); })
+      .then(function (d) { return (d && d.data) || d; })
+      .catch(function () { return null; });
+  }
   function sendDeclaration() {
     var input = document.getElementById('declareInput');
     var text = input.value.trim();
     if (!text) return;
     input.value = '';
-    roomRef.child('declarations').push({ pid: uid, text: text, at: Date.now() });
+    roomRef.child('declarations').push({ pid: uid, text: text, at: Date.now() })
+      .then(function () { invokeSpaceAction('dmautorespond', { code: roomCode }); });
   }
   var recorder = null, recChunks = [];
   function voiceMsg(txt) {
@@ -331,16 +347,22 @@
     }).catch(function () { voiceMsg(t('micDenied')); });
   }
   function transcribe(blob) {
-    var url = window.DD_TRANSCRIBE_URL || '';
-    if (!url) { voiceMsg(t('voiceNoServer')); return; }
+    if (!window.DD_TRANSCRIBE_URL && !window.DD_SPACE_ACTION_URL) {
+      voiceMsg(t('voiceNoServer')); return;
+    }
     voiceMsg(t('transcribing'));
     var reader = new FileReader();
     reader.onload = function () {
-      fetch(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: String(reader.result).split(',')[1],
-          mimeType: blob.type, lang: lang, room: roomCode, pid: uid })
-      }).then(function (r) { return r.json(); }).then(function (d) {
+      var args = { audioBase64: String(reader.result).split(',')[1],
+        mimeType: blob.type || 'audio/mp4', language: lang };
+      var p = window.DD_TRANSCRIBE_URL
+        ? fetch(window.DD_TRANSCRIBE_URL, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(args)
+          }).then(function (r) { return r.json(); })
+            .then(function (d) { return (d && d.data) || d; })
+        : invokeSpaceAction('transcribe', args);
+      p.then(function (d) {
         var text = d && (d.text || d.transcript);
         if (text) { document.getElementById('declareInput').value = text; voiceMsg(''); }
         else voiceMsg(t('voiceNoServer'));
