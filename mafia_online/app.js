@@ -10,7 +10,9 @@
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth(), db = firebase.database();
   var uid = null, mode = null; // 'host' | 'player'
+  var FIXED_CODE = '0000'; // single room for everyone
   var code = null, roomRef = null;
+  var awaitingClaim = false, joinedOnce = false, waitingHostRef = null;
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
@@ -65,12 +67,27 @@
   function alivePlayers() { return playersList().filter(function (p) { return p.alive; }); }
   function nickOf(id) { return (state.players[id] || {}).nick || '?'; }
   function av(n) { return '<span class="mk-av">' + esc((n || '?')[0]) + '</span>'; }
-  function plist(list, waitingIds) {
+  function plist(list, waitingIds, kickable) {
     return '<div class="mk-players">' + list.map(function (p) {
       var wait = waitingIds && waitingIds.indexOf(p.id) >= 0;
-      return '<span class="mk-p' + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '">' +
-        esc(p.nick) + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
+      var kick = kickable && p.id !== uid;
+      return '<span class="mk-p' + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '"' +
+        (kick ? ' data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" style="cursor:pointer" title="' + esc(t('kick')) + '"' : '') + '>' +
+        esc(p.nick) + (kick ? ' \u00d7' : '') + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
     }).join('') + '</div>';
+  }
+  function bindKick() {
+    app.querySelectorAll('[data-kick]').forEach(function (el) {
+      el.onclick = function () {
+        var pid = el.dataset.kick, nick = el.dataset.nick;
+        showSheet(t('kickAsk', { name: nick }), t('kickDesc'), [
+          { label: t('kick'), cls: 'mk-btn danger', fn: function () {
+              roomRef.child('players/' + pid).remove();
+            } },
+          { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+        ]);
+      };
+    });
   }
   function phaseLabel() {
     var m = state.meta || {};
@@ -92,14 +109,10 @@
 
   // ---------- entry screens ----------
   function renderHome() {
-    var params = new URLSearchParams(location.search);
-    var preCode = params.get('room') || '';
     app.innerHTML = brand() + langToggle() +
       '<div class="mk-h">' + t('joinGame') + '</div>' +
       '<p class="mk-sub">' + t('joinDesc') + '</p><div style="height:18px"></div>' +
-      '<div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('roomCodeAuto') + '</div>' +
-      '<input class="mk-input" id="in-code" maxlength="4" inputmode="numeric" value="' + esc(preCode) + '" style="letter-spacing:.4em;font-size:22px;text-align:center">' +
-      '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
+      '<div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
       '<input class="mk-input" id="in-nick" maxlength="10" value="' + esc(myNick) + '">' +
       '<div style="height:14px"></div><button class="mk-btn" id="btn-join">' + t('join') + '</button>' +
       '<div style="height:110px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
@@ -116,19 +129,15 @@
       createRoom(nick);
     };
     document.getElementById('btn-join').onclick = function () {
-      var c = document.getElementById('in-code').value.trim();
       var nick = document.getElementById('in-nick').value.trim();
       var err = document.getElementById('home-err');
-      if (!/^\d{4}$/.test(c)) { err.textContent = t('enterCode'); return; }
       if (!nick) { err.textContent = t('enterNick'); return; }
-      joinRoom(c, nick, err);
+      joinRoom(FIXED_CODE, nick, err);
     };
   }
 
-  function randomCode() { return String(Math.floor(1000 + Math.random() * 9000)); }
-
   function createRoom(nick) {
-    mode = 'host'; code = randomCode(); myNick = nick;
+    mode = 'host'; code = FIXED_CODE; myNick = nick;
     localStorage.setItem('mafia-nick', nick);
     roomRef = db.ref('rooms/' + code);
     roomRef.child('meta').once('value').then(function (snap) {
@@ -136,8 +145,16 @@
         var old = snap.val() || {};
         var stale = ['ended', 'stopped', 'deleted'].indexOf(old.status) >= 0 ||
           (old.createdAt && Date.now() - old.createdAt > 24 * 3600 * 1000);
-        if (!stale) { createRoom(nick); return; }
-        // stale/abandoned room: overwrite it below (rules allow this)
+        if (old.hostUid === uid && !stale) {
+          // my room already: resume it as-is
+          return null;
+        }
+        if (!stale && old.hostUid !== uid) {
+          mode = null; code = null; roomRef = null; joinedOnce = false; awaitingClaim = false;
+          homeNotice = t('roomInUse');
+          renderHome();
+          return Promise.reject(new Error('room-in-use'));
+        }
       }
       var players = {};
       players[uid] = { nick: nick, alive: true, joinedAt: Date.now(), connected: true };
@@ -147,16 +164,17 @@
         players: players, pub: { waiting: [] }
       });
     }).then(function () {
+      joinedOnce = true;
       localStorage.setItem('mafia-host-room', code);
       localStorage.setItem('mafia-session', JSON.stringify({ mode: 'host', code: code }));
       requestWakeLock(); listenRoom(); render();
-    }).catch(function (e) { alert(e.message); });
+    }).catch(function (e) { if (e.message !== 'room-in-use') alert(e.message); });
   }
 
   function joinRoom(c, nick, errEl) {
     var ref = db.ref('rooms/' + c);
     ref.child('meta').once('value').then(function (snap) {
-      if (!snap.exists()) { errEl.textContent = t('roomNotFound'); return null; }
+      if (!snap.exists() || ['deleted'].indexOf(snap.val().status) >= 0) { waitForHost(nick); return null; }
       var meta = snap.val();
       return ref.child('players').once('value').then(function (ps) {
         var players = ps.val() || {};
@@ -172,6 +190,7 @@
         localStorage.setItem('mafia-room', c);
         localStorage.setItem('mafia-session', JSON.stringify({ mode: 'player', code: c }));
         if (existingId && existingId !== uid) {
+          awaitingClaim = true;
           // nickname re-entry on a new device: ask host to rebind identity
           return ref.child('claims/' + uid).set({ nick: nick, at: Date.now() }).then(function () {
             requestWakeLock(); listenRoom(); render();
@@ -180,11 +199,34 @@
         var me = players[uid] || { nick: nick, alive: true, joinedAt: Date.now() };
         me.nick = nick; me.connected = true;
         return ref.child('players/' + uid).set(me).then(function () {
+          joinedOnce = true;
           ref.child('players/' + uid + '/connected').onDisconnect().set(false);
           requestWakeLock(); listenRoom(); render();
         });
       });
     }).catch(function (e) { errEl.textContent = e.message; });
+  }
+
+  function waitForHost(nick) {
+    myNick = nick;
+    localStorage.setItem('mafia-nick', nick);
+    app.innerHTML = brand() + langToggle() +
+      '<div class="mk-h">' + t('waitingHost') + '</div>' +
+      '<p class="mk-sub">' + t('waitingHostDesc') + '</p>' +
+      '<div class="mk-spacer"></div>' +
+      '<button class="mk-btn ghost" id="btn-cancel-wait">' + t('cancel') + '</button>';
+    bindLang();
+    var ref = db.ref('rooms/' + FIXED_CODE + '/meta');
+    waitingHostRef = ref;
+    document.getElementById('btn-cancel-wait').onclick = function () {
+      ref.off(); waitingHostRef = null; renderHome();
+    };
+    ref.on('value', function (snap) {
+      if (snap.exists() && snap.val().status === 'lobby') {
+        ref.off(); waitingHostRef = null;
+        joinRoom(FIXED_CODE, nick, { textContent: '' });
+      }
+    });
   }
 
   function listenRoom() {
@@ -790,6 +832,14 @@
     if (!mode) { renderHome(); return; }
     if (!state.meta) { app.innerHTML = brand() + '<p class="mk-sub">…</p>'; return; }
     var m = state.meta;
+    if (mode === 'player' && joinedOnce && !awaitingClaim &&
+        state.players && Object.keys(state.players).length &&
+        !state.players[uid] && m.phase === 'lobby') {
+      homeNotice = t('kickedNotice');
+      leaveRoom();
+      return;
+    }
+    if (state.players && state.players[uid]) { joinedOnce = true; awaitingClaim = false; }
     if (m.status === 'deleted') {
       homeNotice = t('roomDeleted');
       leaveRoom();
@@ -831,13 +881,12 @@
   function renderLobby() {
     var list = playersList();
     if (mode === 'host') {
-      var joinUrl = location.origin + location.pathname + '?room=' + code;
+      var joinUrl = location.origin + location.pathname;
       app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div><p class="mk-sub">' + t('scanOrCode') + '</p>' +
-        '<div style="height:16px"></div><div class="mk-card"><div id="qr" style="width:176px;height:176px;margin:6px auto;background:#fff;border-radius:18px;padding:14px"></div>' +
-        '<div class="mk-label">' + t('roomCode') + '</div><div class="mk-code">' + code + '</div></div>' +
+        '<div style="height:16px"></div><div class="mk-card"><div id="qr" style="width:176px;height:176px;margin:6px auto;background:#fff;border-radius:18px;padding:14px"></div></div>' +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
-        t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
+        t('playersJoined') + ' · ' + list.length + ' · ' + t('kickHint') + '</div>' + plist(list, null, true) +
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
@@ -845,11 +894,12 @@
       bindGear();
       try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
       document.getElementById('btn-start').onclick = startGame;
+      bindKick();
       bindLeave();
     } else {
       app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
-        '<p class="mk-sub">' + t('roomCode') + ' ' + code + ' · ' + esc(myNick) + '</p>' +
+        '<p class="mk-sub">' + esc(myNick) + '</p>' +
         '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn();
@@ -1377,14 +1427,14 @@
       if (hc) sess = { mode: 'host', code: hc };
       else if (pc) sess = { mode: 'player', code: pc };
     }
-    if (!sess || !sess.code) { renderHome(); return; }
+    if (!sess || sess.code !== FIXED_CODE) { renderHome(); return; }
     var ref = db.ref('rooms/' + sess.code);
     ref.child('meta').once('value').then(function (snap) {
       if (!snap.exists()) { leaveRoom(); return null; }
       var meta = snap.val();
       if (sess.mode === 'host') {
         if (meta.hostUid !== uid) { leaveRoom(); return null; }
-        mode = 'host'; code = sess.code; roomRef = ref;
+        mode = 'host'; code = sess.code; roomRef = ref; joinedOnce = true;
         ref.child('players/' + uid).once('value').then(function (ps) {
           if (ps.exists()) myNick = ps.val().nick || myNick;
         });
@@ -1393,7 +1443,7 @@
       }
       return ref.child('players/' + uid).once('value').then(function (ps) {
         if (!ps.exists()) { leaveRoom(); return; }
-        mode = 'player'; code = sess.code; roomRef = ref;
+        mode = 'player'; code = sess.code; roomRef = ref; joinedOnce = true;
         myNick = ps.val().nick || myNick;
         ref.child('players/' + uid + '/connected').set(true);
         ref.child('players/' + uid + '/connected').onDisconnect().set(false);
