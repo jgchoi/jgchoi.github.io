@@ -181,6 +181,29 @@
     render();
   }
 
+  // Confirmation overlay lives on document.body so realtime re-renders
+  // of the game screen cannot wipe it while it is open.
+  function showLeaveConfirm() {
+    if (document.getElementById('leaveConfirm')) return;
+    var back = document.createElement('div');
+    back.className = 'dd-confirm-back';
+    back.id = 'leaveConfirm';
+    back.innerHTML = '<div class="dd-confirm" role="alertdialog" aria-modal="true">' +
+      '<p>' + t('leaveConfirm') + '</p>' +
+      '<div class="dd-confirm-row">' +
+      '<button class="dd-confirm-cancel" id="leaveCancel">' + t('cancel') + '</button>' +
+      '<button class="dd-confirm-yes" id="leaveYes">' + t('leave') + '</button>' +
+      '</div></div>';
+    document.body.appendChild(back);
+    function close() { back.remove(); }
+    back.onclick = function (e) { if (e.target === back) close(); };
+    document.getElementById('leaveCancel').onclick = close;
+    document.getElementById('leaveYes').onclick = function () {
+      localStorage.removeItem('dnd-session');
+      location.href = location.pathname;
+    };
+  }
+
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
     var turn = meta.turn || null;
@@ -195,8 +218,9 @@
       langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp);
     html += '<div class="dd-halves">';
     // Character top half
-    html += '<div class="dd-card dd-char"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' +
+    html += '<div class="dd-card dd-char"><div class="dd-charhead"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' +
       t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3>' +
+      '<button class="dd-leave" id="leaveBtn">' + t('leave') + '</button></div>' +
       '<div class="dd-stats">' + ABILITIES.map(function (ab) {
         var v = (ch.abilities || {})[ab] || 10;
         var mod = Math.floor((v - 10) / 2);
@@ -225,8 +249,7 @@
     // Declare row always visible
     html += '<div class="dd-declare"><div class="dd-row">' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
-      '<button id="sendBtn">' + t('send') + '</button></div>' +
-      '<button class="dd-leave" id="leaveBtn">' + t('leave') + '</button></div>';
+      '<button id="sendBtn">' + t('send') + '</button></div></div>';
     html += '</div>';
     app.innerHTML = html;
     bindLang();
@@ -236,10 +259,7 @@
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     var rollBtn = document.getElementById('rollBtn');
     if (rollBtn) rollBtn.onclick = function () { rollRequested(req); };
-    document.getElementById('leaveBtn').onclick = function () {
-      localStorage.removeItem('dnd-session');
-      location.href = location.pathname;
-    };
+    document.getElementById('leaveBtn').onclick = showLeaveConfirm;
   }
 
   function nameOf(pid) {

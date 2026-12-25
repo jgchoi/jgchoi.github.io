@@ -18,7 +18,7 @@ window.DD_I18N = {
     declare: 'Declare your action', declarePh: 'What does your character do?',
     send: 'Send',     voiceUnsupported: 'Voice input is not supported here. Please type.',
     dice: 'Dice', roll: 'Roll', history: 'History',
-    leave: 'Leave room', joined: 'joined the party', sheet: 'Character',
+    leave: 'Leave room', leaveConfirm: 'Leave this room?', cancel: 'Cancel', joined: 'joined the party', sheet: 'Character',
             rollNow: 'Emma asks you to roll!'
   },
   ko: {
@@ -39,7 +39,7 @@ window.DD_I18N = {
     declare: '행동 선언', declarePh: '캐릭터가 무엇을 하나요?',
     send: '보내기',     voiceUnsupported: '여기서는 음성 입력이 안 돼요. 타이핑해주세요.',
     dice: '주사위', roll: '굴리기', history: '기록',
-    leave: '방 나가기', joined: '파티에 합류했어요', sheet: '캐릭터',
+    leave: '방 나가기', leaveConfirm: '방에서 나가시겠어요?', cancel: '취소', joined: '파티에 합류했어요', sheet: '캐릭터',
             rollNow: '엠마가 주사위를 굴리라고 해요!'
   }
 };
