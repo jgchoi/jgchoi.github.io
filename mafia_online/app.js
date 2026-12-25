@@ -1315,7 +1315,7 @@
       confirmPick(nickOf(id), function () {
         var cur = (nightActions()[uid] || {});
         if (cur.locked) return;
-        setNightAction({ pick: id, locked: true });
+        setNightAction({ pick: id, locked: true, done: true });
       });
     });
     var bd = document.getElementById('btn-done');
