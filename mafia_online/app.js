@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.1'; // bump patch on every release
+  var APP_VERSION = '1.0.2'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -471,6 +471,7 @@
         return !(acts[id] && acts[id].done);
       });
       syncWaiting(waitingN);
+      if (day > 1 && aliveMafia.length && !agreed) return;
       if (!waitingN.length) resolveNightPhase(agreed);
       return;
     }
@@ -1410,6 +1411,21 @@
       }).length;
       var agreed = mafiaIds.length >= aliveMafiaCount &&
         mafiaIds.every(function (mid) { return picks[mid] === picks[mafiaIds[0]]; });
+      var byTarget = {};
+      mafiaIds.forEach(function (mid) {
+        (byTarget[picks[mid]] = byTarget[picks[mid]] || []).push(mid);
+      });
+      var leadId = null, leadIds = [];
+      Object.keys(byTarget).forEach(function (tid) {
+        if (byTarget[tid].length > leadIds.length) { leadId = tid; leadIds = byTarget[tid]; }
+      });
+      var agreeLine = aliveMafiaCount === 1
+        ? t(mine.locked ? 'agreed' : 'mafiaSoloPick')
+        : (leadId
+          ? t('mafiaAgreeStatus', { n: leadIds.length, total: aliveMafiaCount,
+              names: leadIds.map(nickOf).join(', '), target: nickOf(leadId) }) +
+            (agreed ? ' · ' + t('agreed') : '')
+          : t('mafiaAgreeStatus', { n: 0, total: aliveMafiaCount, names: '-', target: '-' }));
       if (aliveMafiaCount === 1 && mine.locked) {
         alive.forEach(function (p) { disabled[p.id] = true; });
       }
@@ -1418,7 +1434,7 @@
         '</p><div style="height:16px"></div>' +
         targetGrid(alive, { selected: picks[uid], tags: tags, disabled: disabled }) +
         '<div style="height:14px"></div><div class="mk-result ' + (agreed ? 'good' : 'info') +
-        '" style="font-size:13.5px;padding:12px">' + t(agreed ? 'agreed' : 'notAgreed') + '</div>' +
+        '" style="font-size:13.5px;padding:12px">' + esc(agreeLine) + '</div>' +
         '<div class="mk-spacer"></div>' + holdRoleBtn();
       bindTargets(function (id) {
         if (disabled[id]) return;
