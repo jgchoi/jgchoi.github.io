@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.9'; // bump patch on every release
+  var APP_VERSION = '1.0.10'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -1547,10 +1547,10 @@
     }
     if (role === 'soldier') {
       var inv = state.secret.investigatedBy;
-      var invTonight = inv && inv.night === m.day;
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('soldierTitle') + '</div>' +
         '<div style="height:18px"></div><div class="mk-result info">' +
-        esc(invTonight ? t('policeInvestigatedYou', { name: inv.name }) : t('nobodyInvestigatedYou')) + '</div>' +
+        esc(inv ? t('policeInvestigatedYouNight', { name: inv.name, n: inv.night })
+          : t('nobodyInvestigatedYou')) + '</div>' +
         '<div style="height:12px"></div><div class="mk-card" style="text-align:center">' +
         '<div class="mk-label">' + t('shield') + '</div><p style="margin:8px 0 2px;font-weight:800">' +
         t(state.secret.soldierShieldUsed ? 'shieldUsed' : 'shieldReady') + '</p></div>' +
