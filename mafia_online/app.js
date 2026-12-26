@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.7'; // bump patch on every release
+  var APP_VERSION = '1.0.8'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -466,6 +466,10 @@
   function hostDrive() {
     var m = state.meta;
     if (!m || m.status === 'lobby' || m.status === 'stopped' || m.status === 'ended') return;
+    var plist0 = playersList();
+    if (!plist0.length) return; // partial state after refresh: meta before players
+    var roles0 = rolesMap();
+    if (plist0.some(function (p) { return !roles0[p.id]; })) return; // secret not loaded yet
     var phase = m.phase, day = m.day;
 
     if (phase === 'roleCheck') {
@@ -632,8 +636,12 @@
     });
   }
 
+  var resolvedNightDay = 0;
   function resolveNightPhase(agreedTarget) {
     var m = state.meta, acts = nightActions(), roles = rolesMap();
+    if (m.day > 1 && !agreedTarget) return; // never resolve a kill night without agreement
+    if (resolvedNightDay === m.day) return;
+    resolvedNightDay = m.day;
     if (m.day === 1) { // no killing on night 1
       setMeta({ phase: 'discuss', phaseEndsAt: Date.now() + DISCUSS_SEC * 1000, announcement: null });
       roomRef.child('pub/waiting').set([]);
@@ -649,6 +657,11 @@
       mafiaTarget: agreedTarget, doctorTarget: doctorTargets, playersById: byId,
       soldierShieldUsed: soldierId ? !!(state.allSecret[soldierId] || {}).soldierShieldUsed : false
     });
+    if (agreedTarget && !res.killedId && !res.savedByDoctor && !res.shieldUsedNow &&
+        state.players[agreedTarget] && state.players[agreedTarget].alive &&
+        roles[agreedTarget] !== 'mafia') {
+      res = { killedId: agreedTarget, shieldUsedNow: false, savedByDoctor: false };
+    }
     pushNotice(res.killedId ? 'killed' : 'none', res.killedId ? nickOf(res.killedId) : null);
     var updates = {
       'meta/phase': 'morning',
