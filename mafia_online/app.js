@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.10'; // bump patch on every release
+  var APP_VERSION = '1.0.11'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -1214,9 +1214,11 @@
       GEAR_SVG + '</button></div>' +
       '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
       (showWaiting
-        ? esc((m.phase === 'vote' || m.phase === 'yesno')
+        ? esc(m.phase === 'roleCheck'
+          ? t('checkingNames', { names: waiting.map(nickOf).join(', ') })
+          : (m.phase === 'vote' || m.phase === 'yesno')
           ? t('waitingNames', { names: waiting.map(nickOf).join(', ') })
-          : (m.phase === 'night' && waiting.length === 1
+          : (m.phase === 'night' && waiting.length === 1 && mode === 'host'
             ? t('waitingOne', { name: nickOf(waiting[0]) })
             : t('waitingCount', { n: waiting.length })))
         : '') + '</span>' +
