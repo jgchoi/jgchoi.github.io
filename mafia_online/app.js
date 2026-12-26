@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.8'; // bump patch on every release
+  var APP_VERSION = '1.0.9'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -253,6 +253,12 @@
     });
   }
 
+  function freshSecret(v) {
+    if (!v) return null;
+    if (state.meta && state.meta.gameId && v.gameId !== state.meta.gameId) return null;
+    if (state.meta && state.meta.status === 'lobby') return null;
+    return v;
+  }
   function listenRoom() {
     roomRef.child('meta').on('value', function (s) { state.meta = s.val(); onState(); });
     roomRef.child('players').on('value', function (s) { state.players = s.val() || {}; onState(); });
@@ -262,9 +268,9 @@
       roomRef.child('actions').on('value', function (s) { state.allActions = s.val() || {}; onState(); });
       roomRef.child('claims').on('value', function (s) { handleClaims(s.val() || {}); });
       roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); });
-      roomRef.child('secret/' + uid).on('value', function (s) { state.secret = s.val(); onState(); });
+      roomRef.child('secret/' + uid).on('value', function (s) { state.secret = freshSecret(s.val()); onState(); });
     } else {
-      roomRef.child('secret/' + uid).on('value', function (s) { state.secret = s.val(); onState(); });
+      roomRef.child('secret/' + uid).on('value', function (s) { state.secret = freshSecret(s.val()); onState(); });
       listenOwnActions();
       roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); },
         function () { /* not mafia: no access, fine */ });
@@ -307,6 +313,7 @@
     });
   }
   function onState() {
+    if (state.secret) state.secret = freshSecret(state.secret);
     ensureOwnNightListener();
     if (!state.meta) return;
     if (mode === 'host') hostDrive();
@@ -322,7 +329,11 @@
   }
   function rolesMap() {
     var r = {};
-    Object.keys(state.allSecret || {}).forEach(function (id) { r[id] = state.allSecret[id].role; });
+    Object.keys(state.allSecret || {}).forEach(function (id) {
+      if (!state.players[id]) return; // stale secret from a previous game
+      if (state.meta && state.meta.gameId && state.allSecret[id].gameId !== state.meta.gameId) return;
+      r[id] = state.allSecret[id].role;
+    });
     return r;
   }
   function nightKey() { return 'n' + state.meta.day; }
@@ -422,21 +433,33 @@
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
     });
     confirmLock = {}; roleViewed = false;
-    roomRef.update({
-      secret: secret, players: players, actions: null, mafiaPicks: null,
+    var gameId = Date.now();
+    Object.keys(secret).forEach(function (id) { secret[id].gameId = gameId; });
+    var upd = {
+      secret: secret, players: players, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: {} },
       'meta/status': 'playing', 'meta/phase': 'roleCheck', 'meta/day': 1,
       'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
-      'meta/lastExecuted': null, 'meta/setup': setup
+      'meta/lastExecuted': null, 'meta/setup': setup, 'meta/gameId': gameId
+    };
+    // explicitly erase stale entries from the previous game (deep-merge safe)
+    Object.keys(state.allSecret || {}).forEach(function (id) {
+      if (!secret[id]) upd['secret/' + id] = null;
     });
+    Object.keys(state.players || {}).forEach(function (id) {
+      if (!players[id]) upd['players/' + id] = null;
+    });
+    state.secret = null; state.allSecret = {}; state.mafiaPicks = {}; state.allActions = {};
+    roomRef.update(upd);
   }
   function toLobby() {
     var players = {};
     playersList().forEach(function (p) {
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
     });
+    state.secret = null; state.allSecret = {}; state.mafiaPicks = {}; state.allActions = {};
     roomRef.update({
-      players: players, secret: null, actions: null, mafiaPicks: null,
+      players: players, secret: null, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: [], notices: {} },
       'meta/status': 'lobby', 'meta/phase': 'lobby', 'meta/day': 1,
       'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
