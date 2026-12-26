@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.6'; // bump patch on every release
+  var APP_VERSION = '1.0.7'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -1180,7 +1180,9 @@
       (showWaiting
         ? esc((m.phase === 'vote' || m.phase === 'yesno')
           ? t('waitingNames', { names: waiting.map(nickOf).join(', ') })
-          : t('waitingCount', { n: waiting.length }))
+          : (m.phase === 'night' && waiting.length === 1
+            ? t('waitingOne', { name: nickOf(waiting[0]) })
+            : t('waitingCount', { n: waiting.length })))
         : '') + '</span>' +
       (mine ? '<span class="mk-mine ' + mine[0] + '">' + esc(mine[1]) + '</span>' : '') + '</div>' +
       '<div class="mk-sb-notice" id="sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
