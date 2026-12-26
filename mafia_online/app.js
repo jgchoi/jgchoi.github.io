@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.5'; // bump patch on every release
+  var APP_VERSION = '1.0.6'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -1107,7 +1107,7 @@
   }
   function bindTargets(fn) {
     app.querySelectorAll('#target-grid .mk-sel').forEach(function (b) {
-      b.onclick = function () { fn(b.dataset.id); };
+      b.onpointerdown = function (e) { e.preventDefault(); if (!b.disabled) fn(b.dataset.id); };
     });
   }
   function setNightAction(patch) {
@@ -1416,7 +1416,7 @@
       var mateIds = state.secret.teammateIds || [];
       var disabled = {};
       alive.forEach(function (p) {
-        if (p.id === uid || mateIds.indexOf(p.id) >= 0 || mateNames.indexOf(p.nick) >= 0) {
+        if (p.id === uid || mateIds.indexOf(p.id) >= 0) {
           disabled[p.id] = true;
         }
       });
@@ -1459,7 +1459,13 @@
             setNightAction({ locked: true, done: true });
           });
         } else {
-          roomRef.child('mafiaPicks/n' + m.day + '/' + uid).set(id);
+          state.mafiaPicks = state.mafiaPicks || {};
+          state.mafiaPicks['n' + m.day] = state.mafiaPicks['n' + m.day] || {};
+          state.mafiaPicks['n' + m.day][uid] = id;
+          render();
+          roomRef.child('mafiaPicks/n' + m.day + '/' + uid).set(id).catch(function () {
+            roomRef.child('mafiaPicks/n' + m.day + '/' + uid).set(id);
+          });
           setNightAction({ touched: true });
         }
       });
