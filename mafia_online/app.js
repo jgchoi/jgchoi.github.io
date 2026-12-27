@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.12'; // bump patch on every release
+  var APP_VERSION = '1.0.13'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -1273,14 +1273,15 @@
     lastBannerKey = key;
     if (first) return;
     if (navigator.vibrate) navigator.vibrate(80);
+    var prev = document.querySelector('.mk-banner');
+    if (prev) prev.remove();
     var el = document.createElement('div'); el.className = 'mk-banner';
-    el.innerHTML = '<div><div class="mk-banner-sub">' +
-      esc(t('dayN', { n: m.day }).toUpperCase()) + '</div>' +
-      '<div class="mk-banner-title">' + esc(t('bannerPhase', { phase: phaseName() })) + '</div>' +
-      '<div class="mk-banner-rule"></div></div>';
+    el.innerHTML = '<span class="mk-banner-sub">' +
+      esc(t('dayN', { n: m.day })) + '</span>' +
+      '<span class="mk-banner-title">' + esc(t('bannerPhase', { phase: phaseName() })) + '</span>';
     document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('out'); }, 2000);
-    setTimeout(function () { el.remove(); }, 2550);
+    setTimeout(function () { el.classList.add('out'); }, 1000);
+    setTimeout(function () { el.remove(); }, 1300);
   }
 
   function renderPlayerPhase() {
