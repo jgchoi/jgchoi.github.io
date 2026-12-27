@@ -100,6 +100,41 @@
     return { yes: yes, no: no, execute: yes > no };
   }
 
+  function voteWeight(roles, id) { return roles[id] === 'politician' ? 2 : 1; }
+  function remainingWeight(votes, roles, voterIds) {
+    var r = 0;
+    (voterIds || []).forEach(function (id) {
+      if (!votes || !votes[id]) r += voteWeight(roles, id);
+    });
+    return r;
+  }
+
+  // Early close, execution vote: true when uncast votes cannot change the
+  // outcome. Unique top must stay strictly ahead even if every remaining
+  // vote (politician = 2) goes to the runner-up (tie = no execution).
+  // A guaranteed tie is impossible while anyone can still vote or skip
+  // differently, so that case only closes when nobody remains.
+  function voteDecided(votes, roles, voterIds) {
+    if (!voterIds || !voterIds.length) return false;
+    var tally = tallyVotes(votes, roles);
+    if (!tally.topId) return remainingWeight(votes, roles, voterIds) === 0;
+    var runnerUp = 0;
+    Object.keys(tally.counts).forEach(function (id) {
+      if (id !== tally.topId && tally.counts[id] > runnerUp) runnerUp = tally.counts[id];
+    });
+    return tally.topCount > runnerUp + remainingWeight(votes, roles, voterIds);
+  }
+
+  // Early close, yes/no: execution certain when yes beats no plus every
+  // remaining vote; rejection certain when no already matches or beats
+  // yes plus every remaining vote (tie = rejected).
+  function yesNoDecided(votes, roles, voterIds) {
+    if (!voterIds || !voterIds.length) return false;
+    var t = tallyYesNo(votes, roles);
+    var r = remainingWeight(votes, roles, voterIds);
+    return t.yes > t.no + r || t.no >= t.yes + r;
+  }
+
   // Are all alive mafia agreed on one target? picks: {mafiaId: targetId}
   function mafiaAgreement(picks, aliveMafiaIds) {
     if (!aliveMafiaIds.length) return null;
@@ -121,6 +156,8 @@
     resolveNight: resolveNight,
     tallyVotes: tallyVotes,
     tallyYesNo: tallyYesNo,
+    voteDecided: voteDecided,
+    yesNoDecided: yesNoDecided,
     mafiaAgreement: mafiaAgreement
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

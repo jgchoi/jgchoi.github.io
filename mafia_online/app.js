@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.11'; // bump patch on every release
+  var APP_VERSION = '1.0.12'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -541,7 +541,7 @@
       var votes = (state.pub || {}).votes || {};
       var waitingV = aliveIds().filter(function (id) { return !votes[id]; });
       syncWaiting(waitingV);
-      if (!waitingV.length) {
+      if (!waitingV.length || G.voteDecided(votes, rolesMap(), aliveIds())) {
         var tally = G.tallyVotes(votes, rolesMap());
         if (!tally.topId) {
           pushNotice(tally.tie ? 'tie' : 'noExecution', null);
@@ -567,7 +567,7 @@
       var yn = (state.pub || {}).yesno || {};
       var waitingY = yesnoVoters().filter(function (id) { return !yn[id]; });
       syncWaiting(waitingY);
-      if (!waitingY.length) resolveYesNo(yn);
+      if (!waitingY.length || G.yesNoDecided(yn, rolesMap(), yesnoVoters())) resolveYesNo(yn);
       return;
     }
     if (phase === 'result') {
