@@ -38,9 +38,6 @@ button{font-family:inherit}
   .mk-rolecard .rn{font-family:'Noto Serif KR',serif;font-size:42px;font-weight:900;margin:6px 0}
   .mk-rolecard .rt{color:#e35d5d;font-weight:900;letter-spacing:.24em;font-size:12px}
   .mk-rolecard .rd{color:#aab2d6;font-size:13px;line-height:1.6}
-  .mk-role-ring{width:86px;height:86px;margin-bottom:12px;border:1.5px solid #e8b34b;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(232,179,75,.16),transparent 70%);box-shadow:0 0 24px rgba(232,179,75,.18)}
-  .mk-role-ring.mafia{border-color:#e35d5d;box-shadow:0 0 24px rgba(227,93,93,.2)}
-  .mk-role-ring.citizen{border-color:#53d98a;box-shadow:0 0 24px rgba(83,217,138,.15)}
   .mk-input{width:100%;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;outline:none}
   .mk-input::placeholder{color:#7d86ad}
   .mk-vote{display:flex;flex-direction:column;gap:9px}
@@ -173,21 +170,16 @@ button{font-family:inherit}
   .mk-step{width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
   .mk-step:active{background:rgba(255,255,255,.2)}
   .mk-role-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-  .mk-role-col{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:10px 8px}
+  .mk-role-col{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:10px 11px}
   .mk-role-col.mafia{border-color:rgba(255,120,120,.35)}
   .mk-role-col.citizen{border-color:rgba(83,217,138,.3)}
   .mk-role-col .mk-side-head{margin:2px 0 8px;font-size:11px}
-  .mk-role-row{display:flex;justify-content:space-between;align-items:center;gap:3px;padding:4px 0;font-size:12.5px;font-weight:700}
+  .mk-role-row{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 0;font-size:13px;font-weight:700}
   .mk-role-name{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
-  .mk-ric{position:relative;flex:none;width:27px;height:27px;border-radius:50%;border:1px solid rgba(232,179,75,.4);background:rgba(232,179,75,.07);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-  .mk-ric.mafia{border-color:rgba(227,93,93,.55)}
-  .mk-ric.citizen{border-color:rgba(83,217,138,.45)}
-  .mk-ric:active{background:rgba(232,179,75,.22)}
-  .mk-ric.big{width:48px;height:48px;cursor:default}
-  .mk-qbadge{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:#1a2145;color:#cfd6ff;font-size:9px;font-weight:900;line-height:12px;text-align:center}
-  .mk-help-head{display:flex;align-items:center;gap:11px;margin-bottom:8px}
+  .mk-qbtn{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#cfd6ff;font-size:11px;font-weight:900;line-height:1;cursor:pointer;padding:0}
+  .mk-qbtn:active{background:rgba(255,255,255,.25)}
   .mk-role-count{min-width:18px;text-align:center}
-  .mk-stepper{display:flex;gap:3px;align-items:center}
-  .mk-stepper b{min-width:14px;text-align:center}
-  .mk-role-cols .mk-step{width:22px;height:22px;border-radius:7px;font-size:14px;padding:0}
+  .mk-stepper{display:flex;gap:4px;align-items:center}
+  .mk-stepper b{min-width:16px;text-align:center}
+  .mk-role-cols .mk-step{width:26px;height:26px;border-radius:8px;font-size:15px}
   .mk-help-menu{z-index:70}
