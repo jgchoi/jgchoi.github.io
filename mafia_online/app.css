@@ -191,3 +191,8 @@ button{font-family:inherit}
   .mk-fly-card{box-shadow:0 18px 50px rgba(0,0,0,.55)}
   @keyframes mkIconPulse{0%{box-shadow:0 0 0 0 rgba(232,179,75,.85)}100%{box-shadow:0 0 0 14px rgba(232,179,75,0)}}
   .mk-icon-pulse{animation:mkIconPulse .55s ease-out 2;border-radius:10px;color:#f2c14e}
+
+  .mk-defender{margin:14px auto 2px;text-align:center;padding:14px 18px 16px;border:2px solid rgba(242,193,78,.75);border-radius:20px;background:linear-gradient(180deg,rgba(242,193,78,.16),rgba(255,77,77,.10));box-shadow:0 0 26px rgba(242,193,78,.28);animation:mk-defender-glow 1.6s ease-in-out infinite}
+  .mk-defender-label{font-size:13px;font-weight:800;letter-spacing:.14em;color:#f2c14e;text-transform:uppercase}
+  .mk-defender-name{font-family:'Noto Serif KR',serif;font-size:clamp(38px,12vw,58px);font-weight:900;line-height:1.15;color:#fff;text-shadow:0 0 22px rgba(242,193,78,.65);word-break:break-word}
+  @keyframes mk-defender-glow{0%,100%{box-shadow:0 0 18px rgba(242,193,78,.22)}50%{box-shadow:0 0 34px rgba(242,193,78,.45)}}

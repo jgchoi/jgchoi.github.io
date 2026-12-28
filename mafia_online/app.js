@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.7';
+  var APP_VERSION = '1.1.8';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1676,7 +1676,10 @@
       bindHoldRole(); return;
     }
     if (m.phase === 'defense') {
-      app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' + timerHtml() +
+      app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' +
+        '<div class="mk-defender"><div class="mk-defender-label">\u2696\uFE0F ' + t('defending') + '</div>' +
+        '<div class="mk-defender-name">' + esc(nickOf(m.defenseTarget)) + '</div></div>' +
+        timerHtml() +
         '<div class="mk-spacer"></div><div class="mk-card" style="text-align:center"><b>' +
         esc(t('defenseAsk', { name: nickOf(m.defenseTarget) })) + '</b>' +
         '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' +
