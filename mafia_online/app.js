@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.8';
+  var APP_VERSION = '1.1.9';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1261,7 +1261,8 @@
       var cls = info.team === 'mafia' ? 'mk-tag m' : (r.role === 'citizen' ? 'mk-tag' : 'mk-tag s');
       return '<div class="mk-reveal-row' + (r.alive ? '' : ' dim') + '"><span class="mk-reveal-nick">' +
         esc(r.nick) + '</span><span class="' + cls + '">' +
-        esc(info[lang] || info.en) + (r.alive ? '' : ' \u00B7 ' + t('dead')) + '</span></div>';
+        esc(info[lang] || info.en) + '</span>' +
+        (r.alive ? '' : '<span class="mk-reveal-dead">' + t('dead') + '</span>') + '</div>';
     };
     var col = function (side) {
       var list = sorted.filter(function (r) {
@@ -1270,16 +1271,21 @@
       return '<div class="mk-role-col ' + side + '">' + sideHeadHtml(side, list.length) +
         list.map(row).join('') + '</div>';
     };
-    return '<div class="mk-role-cols">' + col('mafia') + col('citizen') + '</div>';
+    var maxCol = Math.max(
+      sorted.filter(function (r) { return (G.ROLE_INFO[r.role] || {}).team === 'mafia'; }).length,
+      sorted.filter(function (r) { return (G.ROLE_INFO[r.role] || {}).team !== 'mafia'; }).length);
+    var fs = maxCol <= 6 ? 14 : maxCol <= 8 ? 13 : maxCol <= 10 ? 12 : 11;
+    return '<div class="mk-role-cols" style="--reveal-fs:' + fs + 'px">' +
+      col('mafia') + col('citizen') + '</div>';
   }
   function renderEnded() {
     var reveal = (state.pub || {}).reveal || [];
     var winner = ((state.pub || {}).result || {}).winner;
     app.innerHTML = brand() + gearRow() +
-      '<div class="mk-h" style="text-align:center;margin-top:20px">' +
+      '<div class="mk-h" style="text-align:center;margin-top:8px">' +
       t(winner === 'mafia' ? 'mafiaWin' : 'citizensWin') + '</div>' +
       '<p class="mk-sub" style="text-align:center">' + t(winner === 'mafia' ? 'mafiaTookOver' : 'allMafiaGone') + '</p>' +
-      '<div style="height:18px"></div>' + revealColsHtml(reveal) +
+      '<div style="height:10px"></div>' + revealColsHtml(reveal) +
       '<div class="mk-spacer"></div>' +
       (mode === 'host'
         ? '<button class="mk-btn" id="btn-again">' + t('playAgain') + '</button>' +

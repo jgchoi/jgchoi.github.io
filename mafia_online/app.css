@@ -197,8 +197,9 @@ button{font-family:inherit}
   .mk-defender-name{font-family:'Noto Serif KR',serif;font-size:clamp(38px,12vw,58px);font-weight:900;line-height:1.15;color:#fff;text-shadow:0 0 22px rgba(242,193,78,.65);word-break:break-word}
   @keyframes mk-defender-glow{0%,100%{box-shadow:0 0 18px rgba(242,193,78,.22)}50%{box-shadow:0 0 34px rgba(242,193,78,.45)}}
 
-  .mk-reveal-row{display:flex;flex-direction:column;gap:3px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+  .mk-reveal-row{display:flex;flex-direction:row;align-items:center;gap:5px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap;font-size:var(--reveal-fs,13px);line-height:1.25}
   .mk-reveal-row:last-child{border-bottom:none}
   .mk-reveal-row.dim{opacity:.55}
-  .mk-reveal-nick{font-weight:800;font-size:15px;word-break:break-word}
-  .mk-reveal-row .mk-tag{align-self:flex-start}
+  .mk-reveal-nick{font-weight:800;font-size:1em;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .mk-reveal-row .mk-tag{flex:none;font-size:.82em;padding:2px 7px}
+  .mk-reveal-dead{flex:none;font-size:.82em;font-weight:900;color:#ff8a8a}
