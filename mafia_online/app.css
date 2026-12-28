@@ -247,3 +247,13 @@ button{font-family:inherit}
   .mk-defbtns{display:flex;gap:10px}
   .mk-defbtns .mk-btn{flex:1;padding:16px 6px}
   .mk-defbtns .mk-btn:disabled{opacity:.38}
+
+  /* Night privacy cover */
+  body.mk-covered{overflow:hidden}
+  .mk-night-cover{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;cursor:pointer;text-align:center;padding:24px;background:linear-gradient(180deg,rgba(5,7,15,.88),rgba(5,7,15,.96)),url('assets/bg-alley.webp') center/cover no-repeat #05070f;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  .mk-night-cover .mk-eyes{width:min(240px,70vw);height:auto;filter:drop-shadow(0 6px 24px rgba(232,179,75,.25))}
+  .mk-night-cover-title{font-size:30px;font-weight:900;color:#eef0ff;letter-spacing:.02em}
+  .mk-night-cover-tap{font-size:14px;font-weight:700;color:#9aa3c7;animation:mk-cover-pulse 2s ease-in-out infinite}
+  @keyframes mk-cover-pulse{0%,100%{opacity:.45}50%{opacity:1}}
+  .mk-cover-btn{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:50;border:1px solid rgba(232,179,75,.55);background:rgba(10,13,28,.92);backdrop-filter:blur(8px);color:#eef0ff;font:inherit;font-size:13px;font-weight:800;padding:10px 14px;border-radius:999px;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent}
+  .mk-cover-btn:active{transform:scale(.96)}
