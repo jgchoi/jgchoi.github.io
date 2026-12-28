@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.23';
+  var APP_VERSION = '1.1.24';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -52,6 +52,46 @@
     if (p && p.catch) p.catch(function () {});
   }
 
+
+  // Tap handling that survives Firebase re-renders: a click is swallowed
+  // when render() replaces the element between pointerdown and pointerup,
+  // so main-screen controls must not rely on click. tap() fires on
+  // pointerdown (fixed banner / night buttons, same pattern as vote
+  // targets). tapScroll() is for scrollable pages (lobby, ended, home):
+  // it records pointerdown and fires on a document-level pointerup only
+  // if the finger barely moved, so scrolling past a button does not
+  // trigger it, yet a re-render in between cannot swallow the tap.
+  // Sheet/menu internals keep onclick: render() is suppressed while any
+  // .mk-menu is open, so their DOM is never replaced mid-tap.
+  function tap(el, fn) {
+    if (!el) return;
+    el.onpointerdown = function (e) {
+      if (el.disabled) return;
+      e.preventDefault();
+      fn(e);
+    };
+  }
+  function tapScroll(el, fn) {
+    if (!el) return;
+    el.onpointerdown = function (e) {
+      if (el.disabled) return;
+      var x = e.clientX, y = e.clientY, pid = e.pointerId;
+      var up = function (ev) {
+        if (ev.pointerId !== pid) return;
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', cancel);
+        if (Math.abs(ev.clientX - x) < 14 && Math.abs(ev.clientY - y) < 14) fn(ev);
+      };
+      var cancel = function (ev) {
+        if (ev.pointerId !== pid) return;
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', cancel);
+      };
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', cancel);
+    };
+  }
+
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function brand() { return '<div class="mk-brand" style="font-size:19px">MAFIA</div>'; }
@@ -61,11 +101,11 @@
   }
   function bindLang() {
     app.querySelectorAll('.mk-lang button').forEach(function (b) {
-      b.onclick = function () {
+      tapScroll(b, function () {
         lang = b.dataset.lang; localStorage.setItem('mafia-lang', lang);
         t = window.MafiaI18n.makeT(lang);
         render();
-      };
+      });
     });
   }
   function playersList() {
@@ -98,7 +138,7 @@
   }
   function bindKick() {
     app.querySelectorAll('[data-kick]').forEach(function (el) {
-      el.onclick = function () {
+      tapScroll(el, function () {
         var pid = el.dataset.kick, nick = el.dataset.nick;
         showSheet(t('kickAsk', { name: nick }), t('kickDesc'), [
           { label: t('kick'), cls: 'mk-btn danger', fn: function () {
@@ -106,7 +146,7 @@
             } },
           { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
         ]);
-      };
+      });
     });
   }
   function phaseLabel() {
@@ -142,17 +182,17 @@
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
       '<div class="mk-spacer"></div>' + versionFooter();
     bindLang();
-    document.getElementById('btn-host').onclick = function () {
+    tapScroll(document.getElementById('btn-host'), function () {
       var nick = document.getElementById('in-nick').value.trim();
       if (!nick) { document.getElementById('home-err').textContent = t('enterNick'); return; }
       askHostPassword(nick);
-    };
-    document.getElementById('btn-join').onclick = function () {
+    });
+    tapScroll(document.getElementById('btn-join'), function () {
       var nick = document.getElementById('in-nick').value.trim();
       var err = document.getElementById('home-err');
       if (!nick) { err.textContent = t('enterNick'); return; }
       joinRoom(FIXED_CODE, nick, err);
-    };
+    });
   }
 
   function askHostPassword(nick) {
@@ -292,9 +332,9 @@
     bindLang();
     var ref = db.ref('rooms/' + FIXED_CODE + '/meta');
     waitingHostRef = ref;
-    document.getElementById('btn-cancel-wait').onclick = function () {
+    tapScroll(document.getElementById('btn-cancel-wait'), function () {
       ref.off(); waitingHostRef = null; renderHome();
-    };
+    });
     ref.on('value', function (snap) {
       if (snap.exists() && snap.val().status === 'lobby') {
         ref.off(); waitingHostRef = null;
@@ -477,7 +517,7 @@
   }
   function bindRoleHelp(root) {
     (root || document).querySelectorAll('.mk-qbtn').forEach(function (b) {
-      b.onclick = function (e) { e.stopPropagation(); showRoleHelp(b.dataset.help); };
+      tapScroll(b, function (e) { e.stopPropagation(); showRoleHelp(b.dataset.help); });
     });
   }
   function roleConfigHtml(editable) {
@@ -510,7 +550,7 @@
   }
   function bindRoleConfig() {
     document.querySelectorAll('.mk-step').forEach(function (b) {
-      b.onclick = function () { adjustRole(b.dataset.role, parseInt(b.dataset.d, 10)); };
+      tapScroll(b, function () { adjustRole(b.dataset.role, parseInt(b.dataset.d, 10)); });
     });
     bindRoleHelp(document);
   }
@@ -948,7 +988,7 @@
   }
   function bindGear() {
     var b = document.getElementById('btn-settings');
-    if (b) b.onclick = function (e) { e.stopPropagation(); showSettings(); };
+    tap(b, function (e) { e.stopPropagation(); showSettings(); });
   }
   function showSettings() {
     var m = state.meta || {};
@@ -1202,7 +1242,7 @@
         (mode === 'host' ? '<button class="mk-btn" id="btn-lobby">' + t('backLobby') + '</button>' : '');
       bindGear();
       var bl = document.getElementById('btn-lobby');
-      if (bl) bl.onclick = toLobby;
+      tapScroll(bl, toLobby);
       return;
     }
     if (m.phase !== 'night') updateNightCover(null, null);
@@ -1227,7 +1267,7 @@
   }
   function bindLeave() {
     var b = document.getElementById('btn-leave');
-    if (b) b.onclick = leaveRoom;
+    tapScroll(b, leaveRoom);
   }
 
   function qrCardHtml() {
@@ -1252,17 +1292,17 @@
         '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn() + versionFooter();
       bindGear();
       drawQr();
-      document.getElementById('btn-start').onclick = startGame;
+      tapScroll(document.getElementById('btn-start'), startGame);
       bindRoleConfig();
       bindKick();
       bindLeave();
       var blh = document.getElementById('btn-leave');
-      if (blh) blh.onclick = function () {
+      tapScroll(blh, function () {
         showSheet(t('leaveAsk'), t('hostLeaveSub'), [
           { label: t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
           { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
         ]);
-      };
+      });
     } else {
       app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
@@ -1319,15 +1359,15 @@
     bindGear(); bindLeave();
     if (mode === 'host') {
       var blv = document.getElementById('btn-leave');
-      if (blv) blv.onclick = function () {
+      tapScroll(blv, function () {
         showSheet(t('leaveAsk'), t('hostLeaveSub'), [
           { label: t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
           { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
         ]);
-      };
+      });
     }
-    var ba = document.getElementById('btn-again'); if (ba) ba.onclick = startGame;
-    var bl = document.getElementById('btn-lobby'); if (bl) bl.onclick = toLobby;
+    var ba = document.getElementById('btn-again'); tapScroll(ba, startGame);
+    var bl = document.getElementById('btn-lobby'); tapScroll(bl, toLobby);
   }
 
   function announcementHtml() {
@@ -1693,9 +1733,9 @@
   function bindCommon() {
     bindGear(); bindHoldRole();
     var rb = document.getElementById('btn-rulebook');
-    if (rb) rb.onclick = function (e) { e.stopPropagation(); if (!seenRulebookBtn) { seenRulebookBtn = true; localStorage.setItem('mafia-seen-rulebook-btn', '1'); rb.classList.remove('mk-icon-glow'); } showRulebook(); };
+    tap(rb, function (e) { e.stopPropagation(); if (!seenRulebookBtn) { seenRulebookBtn = true; localStorage.setItem('mafia-seen-rulebook-btn', '1'); rb.classList.remove('mk-icon-glow'); } showRulebook(); });
     var noticeEl = document.getElementById('sb-notice');
-    if (noticeEl) noticeEl.onclick = function () { histOpen = !histOpen; render(); };
+    tap(noticeEl, function () { histOpen = !histOpen; render(); });
     maybeBanner();
   }
   function maybeBanner() {
@@ -2001,10 +2041,10 @@
       btn.id = 'btn-night-cover';
       btn.className = 'mk-cover-btn';
       btn.textContent = '\uD83D\uDE48 ' + t('coverScreen');
-      btn.onclick = function () {
+      tap(btn, function () {
         nightCovered = true;
         updateNightCover(nightCoverMine, nightCoverRole);
-      };
+      });
       document.body.appendChild(btn);
     } else if (nightCovered && btn) {
       btn.remove();
@@ -2041,7 +2081,7 @@
             : '<p style="font-size:17px;font-weight:800;margin:14px 0 4px">' + t('soloMafia') + '</p>') +
           '</div><div class="mk-spacer"></div>' +
           gotItBtn('btn-done', mine.done);
-        document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
+        tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
         return;
       }
       return renderDummy(head, mine, alive, role);
@@ -2158,7 +2198,7 @@
           ? '<div style="height:14px"></div><div class="mk-result info" style="font-size:13.5px;padding:12px">' +
             t('noCheckToday') + '</div>' : '') +
         '<div class="mk-spacer"></div>' + gotItBtn('btn-done', mine.done);
-      document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
+      tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
       return;
     }
     if (role === 'soldier') {
@@ -2171,7 +2211,7 @@
         '<div class="mk-label">' + t('shield') + '</div><p style="margin:8px 0 2px;font-weight:800">' +
         t(state.secret.soldierShieldUsed ? 'shieldUsed' : 'shieldReady') + '</p></div>' +
         '<div class="mk-spacer"></div>' + gotItBtn('btn-done', mine.done);
-      document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
+      tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
       return;
     }
     return renderDummy(head, mine, alive, role);
@@ -2186,10 +2226,10 @@
         esc(t(det.result === 'mafia' ? 'traitorIsMafia' : 'traitorNotMafia', { name: det.name })) +
         '</div><p class="mk-note" style="margin-top:12px">' + t('traitorUsed') + '</p>' +
         '<div class="mk-spacer"></div>' + gotItBtn('btn-done', nightAckKey === nightCoverKeyNow());
-      document.getElementById('btn-done').onclick = function () {
+      tap(document.getElementById('btn-done'), function () {
         nightAckKey = nightCoverKeyNow();
         setNightAction({ done: true });
-      };
+      });
       bindHoldRole(); return;
     }
     var disabled = {};
@@ -2207,7 +2247,7 @@
         setNightAction({ pick: id, locked: true, done: true });
       });
     });
-    document.getElementById('btn-skip').onclick = function () { setNightAction({ done: true }); };
+    tapScroll(document.getElementById('btn-skip'), function () { setNightAction({ done: true }); });
     bindHoldRole();
   }
 
@@ -2263,10 +2303,10 @@
       });
     });
     var bd = document.getElementById('btn-done');
-    if (bd) bd.onclick = function () {
+    tap(bd, function () {
       nightAckKey = nightCoverKeyNow();
       setNightAction({ done: true });
-    };
+    });
     bindHoldRole();
   }
 
