@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.25';
+  var APP_VERSION = '1.1.26';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -855,12 +855,13 @@
     });
   }
 
-  var resolvedNightDay = 0;
+  var resolvedNightKey = '';
   function resolveNightPhase(agreedTarget) {
     var m = state.meta, acts = nightActions(), roles = rolesMap();
     if (m.day > 1 && !agreedTarget) return; // never resolve a kill night without agreement
-    if (resolvedNightDay === m.day) return;
-    resolvedNightDay = m.day;
+    var nightResolveKey = (m.gameId || '') + ':' + m.day;
+    if (resolvedNightKey === nightResolveKey) return;
+    resolvedNightKey = nightResolveKey;
     if (m.day === 1) { // no killing on night 1
       setMeta({ phase: 'discuss', phaseEndsAt: Date.now() + DISCUSS_SEC * 1000, announcement: null });
       roomRef.child('pub/waiting').set([]);
