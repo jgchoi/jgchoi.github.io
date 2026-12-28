@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.16';
+  var APP_VERSION = '1.1.17';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1450,7 +1450,6 @@
       box = '<div class="r">' + esc(resultHtml()) + '</div>' +
         '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
         Math.ceil(remainMs / 1000) + '</b>s' +
-        (waiting.length ? ' · ' + esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) : '') +
         '</div><div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
         (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px"' + (acked ? ' disabled style="margin-top:10px;padding:12px;opacity:.45"' : '') + '>' + t('gotIt') + '</button>' : '');
     } else {
@@ -1488,10 +1487,6 @@
       '<div style="height:14px"></div><div class="mk-card" style="text-align:center">' +
       '<p style="font-size:18px;line-height:1.65;margin:6px 0">' + esc(resultHtml()) + '</p></div>' +
       '<div style="height:12px"></div>' + bodyHtml + ackTimerHtml() +
-      (waiting.length
-        ? '<p class="mk-note" style="margin-top:10px">' +
-          esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) + '</p>'
-        : '') +
       '<div class="mk-spacer"></div>' + (myPlayer().alive ? gotItBtn('btn-ack', acked) : '');
   }
   function bindAck() {
@@ -1597,7 +1592,7 @@
           : (m.phase === 'vote' || m.phase === 'yesno')
           ? t('waitingNames', { names: waiting.map(nickOf).join(', ') })
           : (m.phase === 'voteResult' || m.phase === 'result')
-          ? t('waitingAck', { names: waiting.map(nickOf).join(', ') })
+          ? ''
           : (m.phase === 'night' && waiting.length === 1 && mode === 'host'
             ? t('waitingOne', { name: nickOf(waiting[0]) })
             : t('waitingCount', { n: waiting.length })))
@@ -1708,7 +1703,6 @@
         sub = '<div class="r">' + esc(resultHtml()) + '</div>' +
           '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
           Math.ceil(ackMs / 1000) + '</b>s' +
-          (waiting.length ? ' \u00B7 ' + esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) : '') +
           '</div><div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + ackPct + '%"></i></div>';
       } else {
         sub = '<div class="r">' + statusLine + '</div>' +
