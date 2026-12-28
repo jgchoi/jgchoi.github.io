@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.24';
+  var APP_VERSION = '1.1.25';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -707,11 +707,13 @@
       if (!waitingV.length || G.voteDecided(votes, rolesMap(), aliveIds())) {
         var tally = G.tallyVotes(votes, rolesMap());
         if (!tally.topId) pushNotice(tally.tie ? 'tie' : 'noExecution', null);
-        roomRef.update({
+        var voteUpd = {
           'pub/result': tally.topId ? { kind: 'defenseNext', name: nickOf(tally.topId) }
             : { kind: tally.tie ? 'tie' : 'noExecution' },
           'pub/waiting': aliveIds()
-        });
+        };
+        voteUpd['actions/ackV' + day] = null; // never inherit a stale ack
+        roomRef.update(voteUpd);
         setMeta({ phase: 'voteResult', phaseEndsAt: Date.now() + RESULT_SEC * 1000,
                   defenseTarget: tally.topId || null });
       }
@@ -901,6 +903,7 @@
     var tally = G.tallyYesNo(votes, roles);
     var updates = { 'pub/waiting': aliveIds().filter(function (id) { return !(tally.execute && roles[target] !== 'politician' && id === target); }), 'meta/phase': 'result',
                     'meta/phaseEndsAt': Date.now() + RESULT_SEC * 1000 };
+    updates['actions/ackR' + m.day] = null; // never inherit a stale ack
     if (!tally.execute) {
       updates['pub/result'] = { kind: 'noExecution', yes: tally.yes, no: tally.no };
       updates['meta/lastExecuted'] = null;
@@ -1516,7 +1519,7 @@
         '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
         Math.ceil(remainMs / 1000) + '</b>s' +
         '</div><div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
-        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px"' + (acked ? ' disabled style="margin-top:10px;padding:12px;opacity:.45"' : '') + '>' + t('gotIt') + '</button>' : '');
+        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>' + t('gotIt') + '</button>' : '');
     } else if (isDiscuss) {
       var dRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var dRemain = dRemainMs / 1000;
@@ -1577,16 +1580,20 @@
     // pointerdown, not click: Firebase updates re-render the arena
     // between pointerdown and click, swallowing the tap (same fix as
     // vote targets / yes-no buttons).
-    b.onpointerdown = function (e) {
+    var ackFire = function (e) {
       e.preventDefault();
       if (b.disabled) return;
       var k = ackKeyFor(state.meta.phase);
+      var cur = (state.allActions || {})[k] || {};
+      if (cur[uid] && cur[uid].done) return; // pointerdown+click both fired
       state.allActions = state.allActions || {};
       state.allActions[k] = state.allActions[k] || {};
       state.allActions[k][uid] = { done: true };
       render();
       roomRef.child('actions/' + k + '/' + uid).set({ done: true });
     };
+    b.onpointerdown = ackFire;
+    b.onclick = ackFire; // fallback if pointerdown is ever swallowed
   }
 
   function myPlayer() { return state.players[uid] || {}; }
