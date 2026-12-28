@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.19';
+  var APP_VERSION = '1.1.20';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1406,7 +1406,10 @@
 
   function voteArenaHtml(head, spectating) {
     var m = state.meta, isResult = m.phase === 'voteResult';
-    var votes = (state.pub || {}).votes || {};
+    var isDiscuss = m.phase === 'discuss';
+    // Discussion shares the vote arena; stale votes from yesterday are
+    // hidden and voting stays disabled until the timer ends.
+    var votes = isDiscuss ? {} : ((state.pub || {}).votes || {});
     var alive = alivePlayers();
     var counts = {};
     Object.keys(votes).forEach(function (v) { if (state.players[v]) counts[votes[v]] = (counts[votes[v]] || 0) + 1; });
@@ -1416,9 +1419,8 @@
       var a = -Math.PI / 2 + i * 2 * Math.PI / alive.length;
       pos[pl.id] = [cx + R * Math.cos(a), cy + R * Math.sin(a)];
     });
-    pos.skip = [cx, cy];
     var myVote = votes[uid];
-    var canVote = !isResult && !spectating && myPlayer().alive;
+    var canVote = !isDiscuss && !isResult && !spectating && myPlayer().alive;
     var arrows = Object.keys(votes).filter(function (v) { return pos[v] && pos[votes[v]]; }).map(function (v) {
       var from = pos[v], to = pos[votes[v]], cls = 'mk-arrow' + (v === uid ? ' me' : '');
       if (v === votes[v]) {
@@ -1440,6 +1442,7 @@
       return '<button class="' + cls + '" data-id="' + id + '" style="left:' +
         (xy[0] / 362 * 100) + '%;top:' + (xy[1] / 392 * 100) + '%">' +
         '<div class="av">' + emoji +
+        (votes[id] === 'skip' ? '<span class="skipmark">\uD83D\uDEAB</span>' : '') +
         (c ? '<span class="cnt">' + c + '</span>' : '') + '</div>' +
         '<div class="nm">' + esc(label) + (id === uid ? ' (' + t('me') + ')' : '') + '</div></button>';
     };
@@ -1458,6 +1461,15 @@
         Math.ceil(remainMs / 1000) + '</b>s' +
         '</div><div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
         (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px"' + (acked ? ' disabled style="margin-top:10px;padding:12px;opacity:.45"' : '') + '>' + t('gotIt') + '</button>' : '');
+    } else if (isDiscuss) {
+      var dRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+      var dRemain = dRemainMs / 1000;
+      var dPct = Math.min(100, Math.round(dRemain / DISCUSS_SEC * 100));
+      box = '<div class="mk-timer calm mk-discuss-timer">' +
+        String(Math.floor(dRemain / 60)).padStart(2, '0') + ':' +
+        String(Math.floor(dRemain % 60)).padStart(2, '0') + '</div>' +
+        '<div class="mk-bar" style="margin-top:6px"><i style="width:' + dPct + '%"></i></div>' +
+        '<div class="s">' + t('discussDesc') + ' ' + t('voteAutoStart') + '</div>';
     } else {
       box = '<div class="r">' + (leadId
           ? esc(t('topVotes', { name: nickOf(leadId), n: leadN })) : t('votingNow')) + '</div>' +
@@ -1471,13 +1483,19 @@
       '<marker id="mk-ah-me" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">' +
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
       alive.map(function (pl) { return node(pl.id, pl.nick, '\uD83D\uDC64', ''); }).join('') +
-      node('skip', t('skip'), '\uD83D\uDEAB', ' skip') +
-      '</div><div style="height:190px"></div><div class="mk-vbox"><div class="t">' + t('voteStatusBox') + '</div>' + box + '</div>';
+      '</div>' +
+      (isDiscuss || isResult ? '' :
+        '<div class="mk-skiprow"><button class="mk-skipbtn' +
+        (myVote === 'skip' ? ' mine' : '') + (canVote && !myVote ? ' glow' : '') +
+        '" id="btn-vote-skip" data-id="skip">\uD83D\uDEAB ' + t('skip') + '</button></div>') +
+      '<div style="height:190px"></div><div class="mk-vbox"><div class="t">' +
+      (isDiscuss ? t('discussion') : t('voteStatusBox')) + '</div>' + box + '</div>';
   }
   function bindVoteArena(spectating) {
     if (state.meta.phase === 'voteResult') { bindAck(); return; }
+    if (state.meta.phase === 'discuss') return; // arena is view-only while discussing
     if (spectating || !myPlayer().alive) return;
-    app.querySelectorAll('.mk-vp').forEach(function (b) {
+    app.querySelectorAll('.mk-vp, .mk-skipbtn').forEach(function (b) {
       b.onpointerdown = function (e) {
         e.preventDefault();
         roomRef.child('pub/votes/' + uid).set(b.dataset.id);
@@ -1581,7 +1599,7 @@
       return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
     }).join('');
     var mine = myStatus();
-    var selecting = ['night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
+    var selecting = ['roleCheck', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
@@ -1857,14 +1875,7 @@
         '<div class="mk-spacer"></div>' + holdRoleBtn();
       bindHoldRole(); return;
     }
-    if (m.phase === 'discuss') {
-      app.innerHTML = head + timerHtml() +
-        '<p class="mk-sub" style="text-align:center;margin-top:14px">' + t('discussDesc') + '</p>' +
-        '<div class="mk-spacer"></div>' +
-        '<p class="mk-note">' + t('voteAutoStart') + '</p>' + holdRoleBtn();
-      bindHoldRole(); return;
-    }
-    if (m.phase === 'vote' || m.phase === 'voteResult') {
+    if (m.phase === 'discuss' || m.phase === 'vote' || m.phase === 'voteResult') {
       app.innerHTML = voteArenaHtml(head, spectating);
       bindVoteArena(spectating); bindHoldRole(); return;
     }
