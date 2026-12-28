@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.16'; // bump patch on every release
+  var APP_VERSION = '1.1.0'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -339,9 +339,9 @@
   function nightKey() { return 'n' + state.meta.day; }
   function nightActions() { return (state.allActions || {})[nightKey()] || {}; }
 
-  var CONFIG_ROLES = ['mafia', 'police', 'doctor', 'medium', 'politician', 'lovers', 'soldier'];
+  var CONFIG_ROLES = ['mafia', 'traitor', 'police', 'doctor', 'medium', 'politician', 'lovers', 'soldier'];
   function defaultCounts(n) {
-    var counts = { mafia: 0, police: 0, doctor: 0, medium: 0, politician: 0, lovers: 0, soldier: 0, citizen: 0 };
+    var counts = { mafia: 0, traitor: 0, police: 0, doctor: 0, medium: 0, politician: 0, lovers: 0, soldier: 0, citizen: 0 };
     (G.rolesForCount(n) || []).forEach(function (r) {
       if (r === 'loverA' || r === 'loverB') counts.lovers++;
       else counts[r]++;
@@ -356,7 +356,8 @@
         var v = cfg.counts[k];
         if (typeof v !== 'number' || v < 0) ok = false; else { c[k] = v; total += v; }
       });
-      if (ok && total === n && c.mafia >= 1 && c.mafia < n - c.mafia) return c;
+      if (ok && total === n && c.mafia >= 1 && c.traitor <= 1 &&
+          c.mafia + c.traitor < n - c.mafia - c.traitor) return c;
     }
     return defaultCounts(n);
   }
@@ -374,7 +375,11 @@
     var c = currentCounts(n);
     var step = role === 'lovers' ? 2 : 1;
     var next = c[role] + delta * step;
-    if (role === 'mafia') { if (next < 1 || next >= n - next) return; }
+    if (role === 'mafia') { if (next < 1 || next + c.traitor >= n - next - c.traitor) return; }
+    else if (role === 'traitor') {
+      if (next < 0 || next > 1) return;
+      if (c.mafia + next >= n - c.mafia - next) return;
+    }
     else if (role === 'lovers') { if (next !== 0 && next !== 2) return; }
     else if (next < 0 || next > 2) return;
     if (delta > 0 && c.citizen < step) return;
@@ -513,7 +518,7 @@
       var agreed = day > 1 ? G.mafiaAgreement(picks, aliveMafia) : 'night1';
       if (agreed && agreed !== 'night1' && roles[agreed] === 'mafia') agreed = null;
       var waitingN = alive.filter(function (id) {
-        if (roles[id] === 'citizen') return false; // dummy pick is optional (pass)
+        if (roles[id] === 'citizen' || roles[id] === 'traitor') return false; // optional (pass)
         if (roles[id] === 'mafia' && day > 1) return !agreed;
         return !(acts[id] && acts[id].done);
       });
@@ -633,8 +638,21 @@
     roomRef.update(updates);
   }
 
-  // police result + soldier intel, written by host as soon as police confirms
+  // police result + soldier intel + traitor detect, written by host on confirm
   function processNightSideEffects() {
+    var rolesT = rolesMap(), actsT = nightActions();
+    Object.keys(rolesT).filter(function (id) { return rolesT[id] === 'traitor'; })
+    .forEach(function (tid) {
+      var sec = state.allSecret[tid] || {};
+      if (sec.traitorDetect) return; // once per game
+      if (!actsT[tid] || !actsT[tid].pick || !actsT[tid].locked) return;
+      var target = actsT[tid].pick;
+      if (target === tid || !state.players[target] || !state.players[target].alive) return;
+      roomRef.child('secret/' + tid + '/traitorDetect').set({
+        target: target, name: nickOf(target),
+        result: rolesT[target] === 'mafia' ? 'mafia' : 'citizen', night: state.meta.day
+      });
+    });
     var roles = rolesMap(), acts = nightActions(), day = state.meta.day;
     Object.keys(roles).filter(function (id) { return roles[id] === 'police'; })
     .forEach(function (policeId) {
@@ -1265,7 +1283,7 @@
     else {
       G.rolesForCount(playersList().length).forEach(function (r) { counts[r] = (counts[r] || 0) + 1; });
     }
-    var order = ['mafia', 'police', 'doctor', 'medium', 'politician', 'loverA', 'soldier', 'citizen'];
+    var order = ['mafia', 'traitor', 'police', 'doctor', 'medium', 'politician', 'loverA', 'soldier', 'citizen'];
     var rows = order.filter(function (r) { return counts[r]; }).map(function (r) {
       var info = G.ROLE_INFO[r];
       var label = r === 'loverA' ? t('lovers') : (info[lang] || info.en);
@@ -1451,6 +1469,7 @@
     // --- first night ---
     if (m.day === 1) {
       if (role === 'police') return renderPolice(head, mine, alive);
+      if (role === 'traitor') return renderTraitor(head, mine, alive);
       if (role === 'mafia' || role === 'loverA' || role === 'loverB') {
         var names = role === 'mafia'
           ? (state.secret.teammates || [])
@@ -1552,6 +1571,7 @@
       bindHoldRole(); return;
     }
     if (role === 'police') return renderPolice(head, mine, alive);
+    if (role === 'traitor') return renderTraitor(head, mine, alive);
     if (role === 'doctor') {
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoSave') + '</div>' +
         '<p class="mk-sub">' + t('doctorDesc') + '</p><div style="height:16px"></div>' +
@@ -1601,6 +1621,37 @@
       return;
     }
     return renderDummy(head, mine, alive, role);
+  }
+
+  function renderTraitor(head, mine, alive) {
+    var det = state.secret && state.secret.traitorDetect;
+    if (det) {
+      app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('traitorTitle') + '</div>' +
+        '<div style="height:18px"></div><div class="mk-result ' +
+        (det.result === 'mafia' ? 'bad' : 'good') + '">' +
+        esc(t(det.result === 'mafia' ? 'traitorIsMafia' : 'traitorNotMafia', { name: det.name })) +
+        '</div><p class="mk-note" style="margin-top:12px">' + t('traitorUsed') + '</p>' +
+        '<div class="mk-spacer"></div>' + gotItBtn('btn-done', mine.done);
+      document.getElementById('btn-done').onclick = function () { setNightAction({ done: true }); };
+      bindHoldRole(); return;
+    }
+    var disabled = {};
+    alive.forEach(function (p) { if (p.id === uid || mine.locked) disabled[p.id] = true; });
+    app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('traitorTitle') + '</div>' +
+      '<p class="mk-sub">' + t('traitorDesc') + '</p><div style="height:16px"></div>' +
+      targetGrid(alive, { selected: mine.pick, disabled: disabled }) +
+      '<div style="height:14px"></div><button class="mk-btn ghost" id="btn-skip">' +
+      t('traitorSkip') + '</button>' +
+      '<div class="mk-spacer"></div><p class="mk-note">' +
+      t(mine.done ? 'doneWaitMorning' : 'pickToContinue') + '</p>' + holdRoleBtn();
+    bindTargets(function (id) {
+      if (mine.locked || id === uid) return;
+      confirmPick(nickOf(id), function () {
+        setNightAction({ pick: id, locked: true, done: true });
+      });
+    });
+    document.getElementById('btn-skip').onclick = function () { setNightAction({ done: true }); };
+    bindHoldRole();
   }
 
   function renderDummy(head, mine, alive, role) {

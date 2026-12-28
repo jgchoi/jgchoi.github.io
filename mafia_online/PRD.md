@@ -60,3 +60,10 @@
 ## Version
 
 - `APP_VERSION` in app.js, starting at 1.0.0. Bump the patch number on every release so the user can confirm deployment from the settings sheet / lobby footer.
+
+## 배신자 (Traitor) v1.1.0
+- 마피아팀 소속이나 마피아 정체를 모르고, 마피아도 배신자를 모른다. 밤 회의/공격 참여 불가, 마피아 공격 대상이 될 수 있다.
+- 밤에 게임 중 1회, 생존자 1명(본인 제외)을 조사해 마피아 여부만 본인에게 공개. 사용 안 해도 밤 진행을 막지 않는다(선택 행동).
+- 승리 판정: 마피아팀 생존 = 마피아+배신자. 0이면 시민 승리, 시민 쪽 이상이면 마피아팀 승리.
+- 경찰 조사/영매 판정에서 배신자는 시민으로 표시(is_mafia=false).
+- 로비 구성에서 방장이 0~1명 조절, 기본값 0(기존 밸런스 유지), 시민 수로 상쇄. 시작 시 마피아+배신자 < 시민 쪽 강제.

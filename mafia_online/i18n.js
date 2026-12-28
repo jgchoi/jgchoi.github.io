@@ -127,7 +127,11 @@
       roleDescMedium: '밤마다 처형된 사람이 마피아였는지 확인하세요.',
       roleDescPolitician: '처형 면역. 당신의 투표는 2표예요.',
       roleDescLover: '연인과 서로를 알아요. 확실한 시민 편이에요.',
-      roleDescSoldier: '첫 습격을 한 번 막아요. 경찰이 조사하면 그 경찰을 알아요.'
+      roleDescSoldier: '첫 습격을 한 번 막아요. 경찰이 조사하면 그 경찰을 알아요.',
+      roleDescTraitor: '마피아팀이지만 마피아가 누구인지 몰라요. 마피아도 당신을 몰라요. 밤에 단 한 번, 한 명을 조사해 마피아인지 확인할 수 있어요.',
+      traitorTitle: '마피아 감지', traitorDesc: '게임 중 단 한 번, 한 명을 골라 마피아인지 확인할 수 있어요. 안 써도 돼요.',
+      traitorUsed: '마피아 감지를 이미 사용했어요.', traitorSkip: '오늘은 안 쓸래요',
+      traitorIsMafia: '{name} 님은 마피아입니다.', traitorNotMafia: '{name} 님은 마피아가 아닙니다.'
     },
     en: {
       hostRoom: 'Host a game', joinGame: 'Join the game',
@@ -254,7 +258,11 @@
       roleDescMedium: 'Each night, learn whether the executed player was mafia.',
       roleDescPolitician: 'Immune to execution. Your vote counts as two.',
       roleDescLover: 'You know your lover. You are definitely on the citizen side.',
-      roleDescSoldier: 'Block the first mafia attack. If police investigate you, you learn who they are.'
+      roleDescSoldier: 'Block the first mafia attack. If police investigate you, you learn who they are.',
+      roleDescTraitor: 'You are on the mafia team but do not know who the mafia are. They do not know you either. Once per game at night, check one player to see if they are mafia.',
+      traitorTitle: 'Detect mafia', traitorDesc: 'Once per game, pick one player to check if they are mafia. You may skip.',
+      traitorUsed: 'You already used your detection.', traitorSkip: 'Skip tonight',
+      traitorIsMafia: '{name} is mafia.', traitorNotMafia: '{name} is not mafia.'
     }
   };
   function makeT(lang) {

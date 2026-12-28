@@ -11,7 +11,8 @@
     politician: { team: 'citizens', ko: '정치인',  en: 'Politician' },
     loverA:     { team: 'citizens', ko: '연인',  en: 'Lover' },
     loverB:     { team: 'citizens', ko: '연인',  en: 'Lover' },
-    soldier:    { team: 'citizens', ko: '군인',    en: 'Soldier' }
+    soldier:    { team: 'citizens', ko: '군인',    en: 'Soldier' },
+    traitor:    { team: 'mafia',    ko: '배신자',  en: 'Traitor' }
   };
 
   // Role composition by player count (3-13), per PRD 2.1
@@ -46,10 +47,12 @@
   // players: [{id, alive, role}] -> 'citizens' | 'mafia' | null
   function checkWin(players) {
     var alive = players.filter(function (p) { return p.alive; });
-    var mafia = alive.filter(function (p) { return p.role === 'mafia'; }).length;
-    var citizens = alive.length - mafia;
-    if (mafia === 0) return 'citizens';
-    if (mafia >= citizens) return 'mafia';
+    var mafiaTeam = alive.filter(function (p) {
+      return p.role === 'mafia' || p.role === 'traitor';
+    }).length;
+    var citizens = alive.length - mafiaTeam;
+    if (mafiaTeam === 0) return 'citizens';
+    if (mafiaTeam >= citizens) return 'mafia';
     return null;
   }
 
