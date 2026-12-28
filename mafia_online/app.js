@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.4';
+  var APP_VERSION = '1.1.5';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -431,6 +431,28 @@
       esc(t(side === 'mafia' ? 'mafiaSide' : 'citizenSideGroup')) + '</span>' +
       '<span class="mk-side-total">' + total + '</span></div>';
   }
+  // Gold line icons per role (approved mockup). Single source: lobby, rulebook,
+  // help sheet and role card all render from this map.
+  var ROLE_ICONS = {
+    mafia: '<path d="M15 31 L18.5 15 Q24 11.5 29.5 15 L33 31"/><path d="M16.4 25 Q24 27.6 31.6 25"/><path d="M4 32.5 Q24 26.5 44 32.5 Q37 38 24 38 Q11 38 4 32.5 Z"/>',
+    traitor: '<path d="M10 8 Q24 4 38 8 V22 Q38 35 24 42 Q10 35 10 22 Z"/><path d="M24 6 L21.5 14 L26 21 L22.5 29 L24 42" stroke-dasharray="3 3"/><path d="M14.5 19 Q17.5 16 20.5 19"/><path d="M27.5 19 Q30.5 16 33.5 19"/><path d="M17 31.5 Q24 35 31 30.5"/>',
+    police: '<path d="M24 5 L38 10 V22 Q38 35 24 43 Q10 35 10 22 V10 Z"/><path d="M24 15.5 L26.1 20.8 L31.8 21.1 L27.4 24.7 L28.8 30.2 L24 27.1 L19.2 30.2 L20.6 24.7 L16.2 21.1 L21.9 20.8 Z"/>',
+    doctor: '<circle cx="24" cy="24" r="17"/><path d="M24 15.5 V32.5 M15.5 24 H32.5" stroke-width="3.6"/>',
+    medium: '<circle cx="24" cy="20" r="12"/><path d="M29 12.5 A8.5 8.5 0 1 0 29 27.5 A6.8 6.8 0 1 1 29 12.5 Z"/><path d="M17 34 L15 39 M31 34 L33 39 M12 42 H36 M16 39 H32"/>',
+    politician: '<path d="M11 21 L32 11 V37 L11 27 Z"/><path d="M6 20.5 H11 V27.5 H6 Z"/><path d="M15 28.5 L18 39.5 H23 L21 30"/><path d="M37 17 Q41.5 24 37 31"/>',
+    lovers: '<g transform="translate(15.5,10) scale(0.95)" opacity="0.55"><path d="M0 6 C-1 2 -6 -2 -10 1 C-14 4 -12 11 0 18 C12 11 14 4 10 1 C6 -2 1 2 0 6 Z"/></g><g transform="translate(32,16) scale(0.95)"><path d="M0 6 C-1 2 -6 -2 -10 1 C-14 4 -12 11 0 18 C12 11 14 4 10 1 C6 -2 1 2 0 6 Z"/></g>',
+    soldier: '<path d="M10 31 A14 15 0 0 1 38 31"/><path d="M5 31 H43" stroke-width="3.4"/><path d="M18 25 L24 20 L30 25"/><path d="M18 29.5 L24 24.5 L30 29.5" opacity="0.6"/><path d="M14 36 Q24 43 34 36"/>',
+    citizen: '<circle cx="24" cy="15" r="6.5"/><path d="M9 41 Q11 28 24 28 Q37 28 39 41"/><path d="M20 29 L24 34.5 L28 29"/>'
+  };
+  function roleIconKey(r) {
+    return (r === 'loverA' || r === 'loverB') ? 'lovers' : r;
+  }
+  function roleIcon(r, size) {
+    var paths = ROLE_ICONS[roleIconKey(r)] || ROLE_ICONS.citizen;
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 48 48" fill="none" ' +
+      'stroke="#e8b34b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" ' +
+      'style="flex:none" aria-hidden="true">' + paths + '</svg>';
+  }
   function roleDescKey(r) {
     var base = (r === 'lovers' || r === 'loverA' || r === 'loverB') ? 'lover' : r;
     return 'roleDesc' + base.charAt(0).toUpperCase() + base.slice(1);
@@ -440,14 +462,18 @@
     return G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en;
   }
   function helpBtn(r) {
-    return '<button class="mk-qbtn" data-help="' + r + '" aria-label="' +
-      esc(roleName(r)) + ' ?">?</button>';
+    var side = (r === 'mafia' || r === 'traitor') ? ' mafia' : ' citizen';
+    return '<button class="mk-ric' + side + '" data-help="' + r + '" aria-label="' +
+      esc(roleName(r)) + ' ?">' + roleIcon(r, 17) +
+      '<span class="mk-qbadge">?</span></button>';
   }
   function showRoleHelp(r) {
     var el = document.createElement('div'); el.className = 'mk-menu mk-help-menu';
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
-      '<div style="font-weight:900;font-size:18px;margin-bottom:6px">' + esc(roleName(r)) + '</div>' +
+      '<div class="mk-help-head"><span class="mk-ric big' +
+      ((r === 'mafia' || r === 'traitor') ? ' mafia' : ' citizen') + '">' + roleIcon(r, 30) +
+      '</span><span style="font-weight:900;font-size:18px">' + esc(roleName(r)) + '</span></div>' +
       '<p class="mk-sub" style="line-height:1.6">' + esc(t(roleDescKey(r))) + '</p>' +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
     document.body.appendChild(el);
@@ -456,7 +482,7 @@
     el.onclick = function (e) { if (e.target === el) close(); };
   }
   function bindRoleHelp(root) {
-    (root || document).querySelectorAll('.mk-qbtn').forEach(function (b) {
+    (root || document).querySelectorAll('.mk-ric[data-help]').forEach(function (b) {
       b.onclick = function (e) { e.stopPropagation(); showRoleHelp(b.dataset.help); };
     });
   }
@@ -474,8 +500,8 @@
       } else {
         btns = '<b class="mk-role-count">' + c[r] + '</b>';
       }
-      return '<div class="mk-role-row"><span class="mk-role-name">' + esc(roleName(r)) +
-        helpBtn(r) + '</span>' + btns + '</div>';
+      return '<div class="mk-role-row"><span class="mk-role-name">' + helpBtn(r) +
+        '<span>' + esc(roleName(r)) + '</span></span>' + btns + '</div>';
     };
     var sideTotal = function (roles) {
       return roles.reduce(function (sum, r) { return sum + c[r]; }, 0);
@@ -1049,7 +1075,9 @@
     if ((role === 'loverA' || role === 'loverB') && state.secret && state.secret.loverName) {
       extra = '<br><br>' + t('yourLover') + ': ' + esc(state.secret.loverName);
     }
-    return '<div class="rt">' + t(info.team === 'mafia' ? 'evilSide' : 'citizenSide') + '</div>' +
+    return '<div class="mk-role-ring ' + (info.team === 'mafia' ? 'mafia' : 'citizen') + '">' +
+      roleIcon(role, 54) + '</div>' +
+      '<div class="rt">' + t(info.team === 'mafia' ? 'evilSide' : 'citizenSide') + '</div>' +
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
       '<p class="rd">' + esc(t(descKey)) + extra + '</p>';
   }
@@ -1386,8 +1414,8 @@
       var info = G.ROLE_INFO[r];
       var label = r === 'loverA' ? t('lovers') : (info[lang] || info.en);
       var n = r === 'loverA' ? (counts.loverA || 0) + (counts.loverB || 0) : counts[r];
-      return '<div class="mk-role-row"><span class="mk-role-name">' + esc(label) + helpBtn(r) +
-        '</span><b class="mk-role-count">' + n + '</b></div>';
+      return '<div class="mk-role-row"><span class="mk-role-name">' + helpBtn(r) +
+        '<span>' + esc(label) + '</span></span><b class="mk-role-count">' + n + '</b></div>';
     };
     var bookGroup = function (side, roles) {
       var present = roles.filter(function (r) { return counts[r]; });
