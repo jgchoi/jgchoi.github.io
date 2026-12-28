@@ -9,8 +9,8 @@
     citizen:    { team: 'citizens', ko: '시민',    en: 'Citizen' },
     medium:     { team: 'citizens', ko: '영매',    en: 'Medium' },
     politician: { team: 'citizens', ko: '정치인',  en: 'Politician' },
-    loverA:     { team: 'citizens', ko: '연인 A',  en: 'Lover A' },
-    loverB:     { team: 'citizens', ko: '연인 B',  en: 'Lover B' },
+    loverA:     { team: 'citizens', ko: '마니또',  en: 'Manitto' },
+    loverB:     { team: 'citizens', ko: '마니또',  en: 'Manitto' },
     soldier:    { team: 'citizens', ko: '군인',    en: 'Soldier' }
   };
 
