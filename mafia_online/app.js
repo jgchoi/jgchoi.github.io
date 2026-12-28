@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.21';
+  var APP_VERSION = '1.1.22';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1404,6 +1404,16 @@
       '<div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + pct + '%"></i></div>';
   }
 
+  // Nickname labels never truncate: widen the label slot when there is
+  // room (few players) and shrink only the font to fit the full name.
+  function nameWeight(s) {
+    var w = 0;
+    for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) > 0x1100 ? 1 : 0.58;
+    return Math.max(w, 1);
+  }
+  function fitNameFont(label, widthUnits, base) {
+    return Math.min(base, widthUnits / nameWeight(label) * 0.96);
+  }
   function voteArenaHtml(head, spectating) {
     var m = state.meta, isResult = m.phase === 'voteResult';
     var isDiscuss = m.phase === 'discuss';
@@ -1413,7 +1423,11 @@
     var alive = alivePlayers();
     var counts = {};
     Object.keys(votes).forEach(function (v) { if (state.players[v]) counts[votes[v]] = (counts[votes[v]] || 0) + 1; });
-    var cx = 181, cy = 196, R = alive.length <= 5 ? 122 : 148;
+    var cx = 181, cy = 196, R = alive.length <= 3 ? 128 : alive.length <= 5 ? 134 : 148;
+    var chord = alive.length > 1 ? 2 * R * Math.sin(Math.PI / alive.length) : 300;
+    var labelW = Math.min(chord * 0.98, 190); // arena units (362 wide)
+    var avSize = alive.length <= 4 ? 17 : alive.length <= 6 ? 15 : alive.length <= 9 ? 13.2 : 12.2; // cqw
+    var nameBase = alive.length <= 5 ? 4.7 : alive.length <= 8 ? 3.9 : 3.15; // cqw
     var pos = {};
     alive.forEach(function (pl, i) {
       var a = -Math.PI / 2 + i * 2 * Math.PI / alive.length;
@@ -1444,7 +1458,9 @@
         '<div class="av">' + emoji +
         (votes[id] === 'skip' ? '<span class="skipmark">\uD83D\uDEAB</span>' : '') +
         (c ? '<span class="cnt">' + c + '</span>' : '') + '</div>' +
-        '<div class="nm">' + esc(label) + (id === uid ? ' (' + t('me') + ')' : '') + '</div></button>';
+        '<div class="nm" style="font-size:' +
+        fitNameFont(label + (id === uid ? ' (' + t('me') + ')' : ''), labelW / 362 * 100, nameBase).toFixed(2) +
+        'cqw">' + esc(label) + (id === uid ? ' (' + t('me') + ')' : '') + '</div></button>';
     };
     var leadId = null, leadN = 0;
     alive.forEach(function (pl) { if ((counts[pl.id] || 0) > leadN) { leadN = counts[pl.id]; leadId = pl.id; } });
@@ -1477,7 +1493,8 @@
         (canVote && !myVote ? ' · ' + t('tapToVote') : '') + '</div>';
     }
     return head +
-      '<div class="mk-arena' + (isDiscuss ? ' discuss' : isResult ? ' result' : '') + '">' +
+      '<div class="mk-arena' + (isDiscuss ? ' discuss' : isResult ? ' result' : '') +
+      '" style="--vpw:' + (labelW / 362 * 100).toFixed(1) + 'cqw;--av:' + avSize + 'cqw">' +
       (isDiscuss || isResult ? '' :
         '<button class="mk-skipbtn' +
         (myVote === 'skip' ? ' mine' : '') + (canVote && !myVote ? ' glow' : '') +
@@ -1736,14 +1753,18 @@
       slot = '<div class="mk-defslot mk-defstatus"><div class="t">' + t('voteStatusBox') + '</div>' + sub + '</div>';
     }
     // Defender shows only in the top highlight, not in the lower grid.
+    var defW = voters.length <= 4 ? 118 : voters.length <= 8 ? 88 : 64;
+    var defBase = voters.length <= 4 ? 16 : voters.length <= 8 ? 14 : 11.5;
     var grid = '<div class="mk-defgrid">' + voters.map(function (p) {
       var mark = phase === 'defense' ? ''
         : yn[p.id] === 'yes' ? '\uD83D\uDC4E'
         : yn[p.id] === 'no' ? '\uD83D\uDC4D' : '\u2753';
+      var fullName = p.nick + (p.id === uid ? ' (' + t('me') + ')' : '');
       return '<div class="mk-defp' +
-        (p.id === uid ? ' me' : '') + '"><div class="av">\uD83D\uDC64' +
+        (p.id === uid ? ' me' : '') + '" style="width:' + defW + 'px"><div class="av">\uD83D\uDC64' +
         (mark ? '<span class="mk-defmark">' + mark + '</span>' : '') + '</div>' +
-        '<div class="nm">' + esc(p.nick) + (p.id === uid ? ' (' + t('me') + ')' : '') + '</div></div>';
+        '<div class="nm" style="font-size:' +
+        fitNameFont(fullName, defW, defBase).toFixed(1) + 'px">' + esc(fullName) + '</div></div>';
     }).join('') + '</div>';
     var mine = yn[uid];
     var canVote = phase === 'yesno' && !spectating && myPlayer().alive && uid !== target;
