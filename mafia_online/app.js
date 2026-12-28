@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.27';
+  var APP_VERSION = '1.1.28';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2213,13 +2213,19 @@
       if (aliveMafiaCount === 1 && mine.locked) {
         alive.forEach(function (p) { disabled[p.id] = true; });
       }
+      var targets = alive.filter(function (p) {
+        return p.id !== uid && mateIds.indexOf(p.id) < 0;
+      });
       app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoEliminate') + '</div>' +
         '<p class="mk-sub">' + t(aliveMafiaCount === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc') +
         '</p><div style="height:16px"></div>' +
-        targetGrid(alive, { selected: picks[uid], tags: tags, disabled: disabled }) +
-        '<div style="height:14px"></div><div class="mk-result ' + (agreed ? 'good' : 'info') +
-        '" style="font-size:13.5px;padding:12px">' + esc(agreeLine) + '</div>' +
-        '<div class="mk-spacer"></div>' + holdRoleBtn();
+        targetGrid(targets, { selected: picks[uid], tags: tags,
+          disabled: (aliveMafiaCount === 1 && mine.locked)
+            ? targets.reduce(function (o, p) { o[p.id] = true; return o; }, {}) : {} }) +
+        '<div class="mk-fixed-pad"></div>' + holdRoleBtn() +
+        '<div class="mk-vbox" style="font-size:14px;font-weight:800;' +
+        (agreed ? 'border-color:rgba(94,214,141,.65);color:#8fe6ae' : '') + '">' +
+        esc(agreeLine) + '</div>';
       bindTargets(function (id) {
         if (disabled[id]) return;
         if (aliveMafiaCount === 1 && mine.locked) return;
