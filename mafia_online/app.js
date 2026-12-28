@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.13';
+  var APP_VERSION = '1.1.14';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1150,10 +1150,15 @@
     if (!el) return;
     var remainMs = Math.max(0, m.phaseEndsAt - Date.now());
     var remain = remainMs / 1000;
-    el.textContent = String(Math.floor(remain / 60)).padStart(2, '0') + ':' +
-      String(Math.floor(remain % 60)).padStart(2, '0') +
-      (m.phase === 'defense'
-        ? '.' + String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0') : '');
+    if (m.phase === 'defense') {
+      el.textContent = String(Math.floor(remain)).padStart(2, '0') + '.' +
+        String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0');
+      var slot = document.querySelector('.mk-defslot');
+      if (slot) slot.classList.toggle('low', remainMs < 10000);
+    } else {
+      el.textContent = String(Math.floor(remain / 60)).padStart(2, '0') + ':' +
+        String(Math.floor(remain % 60)).padStart(2, '0');
+    }
     var bar = document.querySelector('.mk-bar i');
     if (bar) {
       var total = m.phase === 'discuss' ? DISCUSS_SEC : DEFENSE_SEC;
@@ -1570,7 +1575,7 @@
       return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
     }).join('');
     var mine = myStatus();
-    var selecting = ['night', 'vote', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
+    var selecting = ['night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
@@ -1664,6 +1669,90 @@
     document.body.appendChild(el);
     setTimeout(function () { el.classList.add('out'); }, 1000);
     setTimeout(function () { el.remove(); }, 1300);
+  }
+
+
+  // Unified final-defense page: defense countdown -> 찬반 vote -> result,
+  // one layout throughout (timer slot swaps to status box, same height).
+  function defensePageHtml(head, spectating) {
+    var m = state.meta, phase = m.phase;
+    var yn = (state.pub || {}).yesno || {};
+    var target = m.defenseTarget;
+    var alive = alivePlayers();
+    var voters = alive.filter(function (p) { return p.id !== target; });
+    var yesN = voters.filter(function (p) { return yn[p.id] === 'yes'; }).length;
+    var noN = voters.filter(function (p) { return yn[p.id] === 'no'; }).length;
+    var waitN = voters.length - yesN - noN;
+    var slot;
+    if (phase === 'defense') {
+      var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+      var pct = Math.min(100, remainMs / (DEFENSE_SEC * 1000) * 100);
+      slot = '<div class="mk-defslot' + (remainMs < 10000 ? ' low' : '') + '">' +
+        '<div class="mk-timer urgent mk-deftimer">' +
+        String(Math.floor(remainMs / 1000)).padStart(2, '0') + '.' +
+        String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0') + '</div>' +
+        '<div class="mk-bar mk-defbar"><i style="width:' + pct + '%"></i></div></div>';
+    } else {
+      var statusLine = '\uD83D\uDC4E ' + yesN + ' &nbsp;\u00B7&nbsp; \uD83D\uDC4D ' + noN +
+        (phase === 'yesno' ? ' &nbsp;\u00B7&nbsp; \u2753 ' + waitN : '');
+      var sub;
+      if (phase === 'result') {
+        var waiting = (state.pub || {}).waiting || [];
+        var ackMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+        var ackPct = Math.min(100, ackMs / (RESULT_SEC * 1000) * 100);
+        sub = '<div class="r">' + esc(resultHtml()) + '</div>' +
+          '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
+          Math.ceil(ackMs / 1000) + '</b>s' +
+          (waiting.length ? ' \u00B7 ' + esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) : '') +
+          '</div><div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + ackPct + '%"></i></div>';
+      } else {
+        sub = '<div class="r">' + statusLine + '</div>' +
+          '<div class="s">' + esc(t('votedProgress', { n: yesN + noN, total: voters.length })) + '</div>';
+      }
+      slot = '<div class="mk-defslot mk-defstatus"><div class="t">' + t('voteStatusBox') + '</div>' + sub + '</div>';
+    }
+    var grid = '<div class="mk-defgrid">' + alive.map(function (p) {
+      var mark = p.id === target ? '\u2696\uFE0F'
+        : phase === 'defense' ? ''
+        : yn[p.id] === 'yes' ? '\uD83D\uDC4E'
+        : yn[p.id] === 'no' ? '\uD83D\uDC4D' : '\u2753';
+      return '<div class="mk-defp' + (p.id === target ? ' target' : '') +
+        (p.id === uid ? ' me' : '') + '"><div class="av">\uD83D\uDC64' +
+        (mark ? '<span class="mk-defmark">' + mark + '</span>' : '') + '</div>' +
+        '<div class="nm">' + esc(p.nick) + (p.id === uid ? ' (' + t('me') + ')' : '') + '</div></div>';
+    }).join('') + '</div>';
+    var mine = yn[uid];
+    var canVote = phase === 'yesno' && !spectating && myPlayer().alive && uid !== target;
+    var bottom;
+    if (phase === 'result') {
+      var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
+      var acked = !!(acks[uid] && acks[uid].done);
+      bottom = myPlayer().alive
+        ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack"' +
+          (acked ? ' disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button>'
+        : '<p class="mk-note" style="text-align:center">' + t('spectateDesc') + '</p>';
+    } else {
+      var dis = canVote ? '' : ' disabled';
+      bottom = '<div class="mk-defbtns">' +
+        '<button class="mk-btn danger' + (canVote && !mine ? ' glow-btn' : '') + '" id="btn-yes"' + dis +
+        (mine === 'yes' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
+        '<button class="mk-btn ghost' + (canVote && !mine ? ' glow-btn' : '') + '" id="btn-no"' + dis +
+        (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
+    }
+    return head +
+      '<div class="mk-defender"><div class="mk-defender-av">\uD83D\uDC64</div>' +
+      '<div class="mk-defender-label">\u2696\uFE0F ' + t('defending') + '</div>' +
+      '<div class="mk-defender-name">' + esc(nickOf(target)) + '</div></div>' +
+      slot + grid +
+      '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' + bottom + '</div>';
+  }
+  function bindDefensePage(spectating) {
+    var m = state.meta;
+    if (m.phase === 'result') { bindAck(); return; }
+    if (m.phase !== 'yesno' || spectating || !myPlayer().alive || uid === m.defenseTarget) return;
+    var by = document.getElementById('btn-yes'), bn = document.getElementById('btn-no');
+    if (by) by.onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
+    if (bn) bn.onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
   }
 
   var roleFlyDone = false;
@@ -1773,45 +1862,9 @@
       app.innerHTML = voteArenaHtml(head, spectating);
       bindVoteArena(spectating); bindHoldRole(); return;
     }
-    if (m.phase === 'defense') {
-      app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' +
-        '<div class="mk-defender"><div class="mk-defender-label">\u2696\uFE0F ' + t('defending') + '</div>' +
-        '<div class="mk-defender-name">' + esc(nickOf(m.defenseTarget)) + '</div></div>' +
-        timerHtml() +
-        '<div class="mk-spacer"></div><div class="mk-card" style="text-align:center"><b>' +
-        esc(t('defenseAsk', { name: nickOf(m.defenseTarget) })) + '</b>' +
-        '<div class="mk-note" style="margin-top:6px">' + t('defenseThen') + '</div></div>' +
-        holdRoleBtn();
-      bindHoldRole(); return;
-    }
-    if (m.phase === 'yesno') {
-      var yn = (state.pub || {}).yesno || {};
-      var mine = yn[uid];
-      if (uid === m.defenseTarget || spectating) {
-        app.innerHTML = head +
-          '<div class="mk-h" style="text-align:center;margin-top:30px">' + t('finalDefense') + '</div>' +
-          '<p class="mk-sub" style="text-align:center">' + t('youAreOnTrial') + '</p>' + yesnoChips() +
-          '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
-          Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
-        bindHoldRole(); return;
-      }
-      app.innerHTML = head +
-        '<div class="mk-h" style="text-align:center;margin-top:30px">' +
-        esc(t('executeAsk', { name: nickOf(m.defenseTarget) })) + '</div>' +
-        '<p class="mk-sub" style="text-align:center">' + t('executeRule') + '</p>' + yesnoChips() +
-        '<div style="height:20px"></div>' +
-        '<button class="mk-btn danger' + (mine ? '' : ' glow-btn') + '" id="btn-yes" ' + (mine === 'yes' ? 'style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
-        '<div style="height:12px"></div>' +
-        '<button class="mk-btn ghost' + (mine ? '' : ' glow-btn') + '" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button>' +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
-        Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
-      document.getElementById('btn-yes').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
-      document.getElementById('btn-no').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
-      bindHoldRole(); return;
-    }
-    if (m.phase === 'result') {
-      app.innerHTML = ackScreenHtml(head, yesnoRowsHtml());
-      bindAck(); bindHoldRole(); return;
+    if (m.phase === 'defense' || m.phase === 'yesno' || m.phase === 'result') {
+      app.innerHTML = defensePageHtml(head, spectating);
+      bindDefensePage(spectating); bindHoldRole(); return;
     }
     app.innerHTML = head + '<p class="mk-sub">…</p>';
   }
