@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.9';
+  var APP_VERSION = '1.1.10';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1378,6 +1378,90 @@
       ' <b class="mk-ack-sec">' + Math.ceil(remainMs / 1000) + '</b>s</p>' +
       '<div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + pct + '%"></i></div>';
   }
+
+  function voteArenaHtml(head, spectating) {
+    var m = state.meta, isResult = m.phase === 'voteResult';
+    var votes = (state.pub || {}).votes || {};
+    var alive = alivePlayers();
+    var counts = {};
+    Object.keys(votes).forEach(function (v) { if (state.players[v]) counts[votes[v]] = (counts[votes[v]] || 0) + 1; });
+    var cx = 181, cy = 196, R = alive.length <= 5 ? 122 : 148;
+    var pos = {};
+    alive.forEach(function (pl, i) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / alive.length;
+      pos[pl.id] = [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+    });
+    pos.skip = [cx, cy];
+    var myVote = votes[uid];
+    var canVote = !isResult && !spectating && myPlayer().alive;
+    var arrows = Object.keys(votes).filter(function (v) { return pos[v] && pos[votes[v]]; }).map(function (v) {
+      var from = pos[v], to = pos[votes[v]], cls = 'mk-arrow' + (v === uid ? ' me' : '');
+      if (v === votes[v]) {
+        return '<circle class="' + cls + '" cx="' + from[0] + '" cy="' + (from[1] - 30) +
+          '" r="13" fill="none"/>';
+      }
+      var dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy) || 1;
+      var s0 = 30 / d, e0 = 36 / d;
+      return '<line class="' + cls + '" x1="' + (from[0] + dx * s0) + '" y1="' + (from[1] + dy * s0) +
+        '" x2="' + (to[0] - dx * e0) + '" y2="' + (to[1] - dy * e0) +
+        '" marker-end="url(#mk-ah' + (v === uid ? '-me' : '') + ')"/>';
+    }).join('');
+    var node = function (id, label, emoji, extra) {
+      var xy = pos[id], c = counts[id] || 0;
+      var cls = 'mk-vp' + (extra || '') +
+        (id === uid ? ' me' : '') + (myVote === id ? ' mine' : '') +
+        (isResult && m.defenseTarget === id ? ' lead' : '') +
+        (canVote && !myVote ? ' glow' : '');
+      return '<button class="' + cls + '" data-id="' + id + '" style="left:' +
+        (xy[0] / 362 * 100) + '%;top:' + (xy[1] / 392 * 100) + '%">' +
+        '<div class="av">' + emoji +
+        (c ? '<span class="cnt">' + c + '</span>' : '') + '</div>' +
+        '<div class="nm">' + esc(label) + (id === uid ? ' (' + t('me') + ')' : '') + '</div></button>';
+    };
+    var leadId = null, leadN = 0;
+    alive.forEach(function (pl) { if ((counts[pl.id] || 0) > leadN) { leadN = counts[pl.id]; leadId = pl.id; } });
+    var votedN = alive.filter(function (pl) { return votes[pl.id]; }).length;
+    var box;
+    if (isResult) {
+      var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
+      var acked = !!(acks[uid] && acks[uid].done);
+      var waiting = (state.pub || {}).waiting || [];
+      var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+      var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
+      box = '<div class="r">' + esc(resultHtml()) + '</div>' +
+        '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
+        Math.ceil(remainMs / 1000) + '</b>s' +
+        (waiting.length ? ' · ' + esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) : '') +
+        '</div><div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
+        '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px"' + (acked ? ' disabled style="margin-top:10px;padding:12px;opacity:.45"' : '') + '>' + t('gotIt') + '</button>';
+    } else {
+      box = '<div class="r">' + (leadId
+          ? esc(t('topVotes', { name: nickOf(leadId), n: leadN })) : t('votingNow')) + '</div>' +
+        '<div class="s">' + esc(t('votedProgress', { n: votedN, total: alive.length })) +
+        (canVote && !myVote ? ' · ' + t('tapToVote') : '') + '</div>';
+    }
+    return head +
+      '<div class="mk-h" style="font-size:23px;text-align:center;margin:4px 0 2px">' + t('whoExecute') + '</div>' +
+      '<p class="mk-sub" style="text-align:center;font-size:12.5px">' + t('publicVote') + '</p>' +
+      '<div class="mk-arena"><svg viewBox="0 0 362 392" preserveAspectRatio="none">' +
+      '<defs><marker id="mk-ah" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">' +
+      '<path d="M0,0 L7,3.5 L0,7 z" fill="#e8b34b"/></marker>' +
+      '<marker id="mk-ah-me" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">' +
+      '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
+      alive.map(function (pl) { return node(pl.id, pl.nick, '\uD83D\uDC64', ''); }).join('') +
+      node('skip', t('skip'), '\uD83D\uDEAB', ' skip') +
+      '</div><div class="mk-vbox"><div class="t">' + t('voteStatusBox') + '</div>' + box + '</div>';
+  }
+  function bindVoteArena(spectating) {
+    if (state.meta.phase === 'voteResult') { bindAck(); return; }
+    if (spectating || !myPlayer().alive) return;
+    app.querySelectorAll('.mk-vp').forEach(function (b) {
+      b.onpointerdown = function (e) {
+        e.preventDefault();
+        roomRef.child('pub/votes/' + uid).set(b.dataset.id);
+      };
+    });
+  }
   function ackScreenHtml(head, bodyHtml) {
     var m = state.meta;
     var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
@@ -1678,25 +1762,9 @@
         '<p class="mk-note">' + t('voteAutoStart') + '</p>' + holdRoleBtn();
       bindHoldRole(); return;
     }
-    if (m.phase === 'vote') {
-      var votes = (state.pub || {}).votes || {};
-      var myVote = votes[uid];
-      var counts = {};
-      Object.keys(votes).forEach(function (v) { counts[votes[v]] = (counts[votes[v]] || 0) + 1; });
-      var list = alivePlayers().concat([{ id: 'skip', nick: t('skip'), alive: true }]);
-      var tags = {};
-      list.forEach(function (p) {
-        var parts = [];
-        if (counts[p.id]) parts.push(counts[p.id] + ' ' + t('votes'));
-        if (myVote === p.id) parts.push(t('myVote'));
-        if (parts.length) tags[p.id] = '<small>' + esc(parts.join(' · ')) + '</small>';
-      });
-      app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('whoExecute') + '</div>' +
-        '<p class="mk-sub">' + t('publicVote') + '</p><div style="height:16px"></div>' +
-        targetGrid(list, { selected: myVote, tags: tags }) +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('voteChangeable') + '</p>' + holdRoleBtn();
-      if (!spectating) bindTargets(function (id) { roomRef.child('pub/votes/' + uid).set(id); });
-      bindHoldRole(); return;
+    if (m.phase === 'vote' || m.phase === 'voteResult') {
+      app.innerHTML = voteArenaHtml(head, spectating);
+      bindVoteArena(spectating); bindHoldRole(); return;
     }
     if (m.phase === 'defense') {
       app.innerHTML = head + '<div class="mk-h">' + t('finalDefense') + '</div>' +
@@ -1733,10 +1801,6 @@
       document.getElementById('btn-yes').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
       document.getElementById('btn-no').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
       bindHoldRole(); return;
-    }
-    if (m.phase === 'voteResult') {
-      app.innerHTML = ackScreenHtml(head, voteRowsHtml());
-      bindAck(); bindHoldRole(); return;
     }
     if (m.phase === 'result') {
       app.innerHTML = ackScreenHtml(head, yesnoRowsHtml());

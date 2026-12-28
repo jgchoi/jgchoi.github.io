@@ -203,3 +203,23 @@ button{font-family:inherit}
   .mk-reveal-nick{font-weight:800;font-size:1em;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .mk-reveal-row .mk-tag{flex:none;font-size:.82em;padding:2px 7px}
   .mk-reveal-dead{flex:none;font-size:.82em;font-weight:900;color:#ff8a8a}
+  .mk-arena{position:relative;width:100%;max-width:400px;aspect-ratio:362/392;margin:2px auto 0}
+  .mk-arena svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .mk-arrow{stroke:#e8b34b;stroke-width:2;stroke-dasharray:6 5;opacity:.85;animation:mkflow .7s linear infinite}
+  .mk-arrow.me{stroke:#ff5a5a;stroke-width:2.8}
+  @keyframes mkflow{to{stroke-dashoffset:-11}}
+  .mk-vp{position:absolute;width:64px;margin:-32px 0 0 -32px;text-align:center;cursor:pointer;background:none;border:0;color:inherit;font:inherit;padding:0;z-index:2}
+  .mk-vp .av{position:relative;width:44px;height:44px;margin:0 auto;border-radius:50%;background:#1a1f3d;border:2px solid #4a5288;display:flex;align-items:center;justify-content:center;font-size:23px}
+  .mk-vp.me .av{border-color:#f5c86b;background:#3a2c10}
+  .mk-vp.mine .av{border-color:#ff5a5a}
+  .mk-vp.lead .av{border-color:#ff5a5a;box-shadow:0 0 0 3px rgba(255,90,90,.35),0 0 18px rgba(255,90,90,.7);animation:mklead 1.1s ease-in-out infinite}
+  @keyframes mklead{50%{box-shadow:0 0 0 6px rgba(255,90,90,.2),0 0 24px rgba(255,90,90,.9)}}
+  .mk-vp.glow .av{animation:mkglow 1.1s ease-in-out infinite}
+  @keyframes mkglow{0%,100%{box-shadow:0 0 0 0 rgba(245,200,107,0)}50%{box-shadow:0 0 0 5px rgba(245,200,107,.45),0 0 16px rgba(245,200,107,.8)}}
+  .mk-vp .nm{font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
+  .mk-vp .cnt{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;border-radius:10px;background:#d33;color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;z-index:3}
+  .mk-vp.skip .av{width:38px;height:38px;font-size:17px;border-style:dashed}
+  .mk-vbox{margin-top:6px;background:rgba(20,24,48,.85);border:1px solid rgba(232,179,75,.35);border-radius:16px;padding:11px 13px;text-align:center;backdrop-filter:blur(6px)}
+  .mk-vbox .t{font-size:11px;letter-spacing:.12em;color:#f5c86b;font-weight:800}
+  .mk-vbox .r{font-size:16.5px;font-weight:800;margin-top:3px;line-height:1.4}
+  .mk-vbox .s{font-size:12.5px;color:#aab2d6;margin-top:2px;line-height:1.5}
