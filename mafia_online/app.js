@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.14';
+  var APP_VERSION = '1.1.15';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1711,12 +1711,12 @@
       }
       slot = '<div class="mk-defslot mk-defstatus"><div class="t">' + t('voteStatusBox') + '</div>' + sub + '</div>';
     }
-    var grid = '<div class="mk-defgrid">' + alive.map(function (p) {
-      var mark = p.id === target ? '\u2696\uFE0F'
-        : phase === 'defense' ? ''
+    // Defender shows only in the top highlight, not in the lower grid.
+    var grid = '<div class="mk-defgrid">' + voters.map(function (p) {
+      var mark = phase === 'defense' ? ''
         : yn[p.id] === 'yes' ? '\uD83D\uDC4E'
         : yn[p.id] === 'no' ? '\uD83D\uDC4D' : '\u2753';
-      return '<div class="mk-defp' + (p.id === target ? ' target' : '') +
+      return '<div class="mk-defp' +
         (p.id === uid ? ' me' : '') + '"><div class="av">\uD83D\uDC64' +
         (mark ? '<span class="mk-defmark">' + mark + '</span>' : '') + '</div>' +
         '<div class="nm">' + esc(p.nick) + (p.id === uid ? ' (' + t('me') + ')' : '') + '</div></div>';
