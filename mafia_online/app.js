@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.18';
+  var APP_VERSION = '1.1.19';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -440,12 +440,15 @@
   }
   var MAFIA_SIDE_ROLES = ['mafia', 'traitor'];
   var CITIZEN_SIDE_ROLES = ['police', 'doctor', 'medium', 'politician', 'lovers', 'soldier', 'citizen'];
-  function sideHeadHtml(side, total) {
-    var icon = side === 'mafia'
+  function sideIcon(side) {
+    return side === 'mafia'
       ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 L23 12 L12 23 L1 12 Z"/></svg>'
       : '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 L21 5 V11 C21 17 17 21 12 23 C7 21 3 17 3 11 V5 Z"/></svg>';
-    return '<div class="mk-side-head ' + side + '">' + icon + '<span>' +
-      esc(t(side === 'mafia' ? 'mafiaSide' : 'citizenSideGroup')) + '</span>' +
+  }
+  function sideLabel(side) { return t(side === 'mafia' ? 'mafiaSide' : 'citizenSideGroup'); }
+  function sideHeadHtml(side, total) {
+    return '<div class="mk-side-head ' + side + '">' + sideIcon(side) + '<span>' +
+      esc(sideLabel(side)) + '</span>' +
       '<span class="mk-side-total">' + total + '</span></div>';
   }
   function roleDescKey(r) {
@@ -1093,7 +1096,8 @@
     if ((role === 'loverA' || role === 'loverB') && state.secret && state.secret.loverName) {
       extra = '<br><br>' + t('yourLover') + ': ' + esc(state.secret.loverName);
     }
-    return '<div class="rt">' + t(info.team === 'mafia' ? 'evilSide' : 'citizenSide') + '</div>' +
+    var side = info.team === 'mafia' ? 'mafia' : 'citizen';
+    return '<div class="rt ' + side + '">' + sideIcon(side) + '<span>' + esc(sideLabel(side)) + '</span></div>' +
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
       '<p class="rd">' + esc(t(descKey)) + extra + '</p>';
   }

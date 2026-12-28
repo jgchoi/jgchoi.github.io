@@ -36,7 +36,10 @@ button{font-family:inherit}
     background:linear-gradient(160deg,#232c52,#11162e 60%,#0b0e1f);border:1.5px solid rgba(232,179,75,.55);box-shadow:0 24px 50px rgba(0,0,0,.5),inset 0 0 0 6px rgba(232,179,75,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
   .mk-rolecard .q{font-family:'Noto Serif KR',serif;font-size:74px;font-weight:900;color:#e8b34b;line-height:1}
   .mk-rolecard .rn{font-family:'Noto Serif KR',serif;font-size:42px;font-weight:900;margin:6px 0}
-  .mk-rolecard .rt{color:#e35d5d;font-weight:900;letter-spacing:.24em;font-size:12px}
+  .mk-rolecard .rt{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:900;letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+  .mk-rolecard .rt.mafia{color:#ff8a8a}
+  .mk-rolecard .rt.citizen{color:#53d98a}
+  .mk-rolecard .rt svg{flex:none}
   .mk-rolecard .rd{color:#aab2d6;font-size:13px;line-height:1.6}
   .mk-input{width:100%;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;outline:none}
   .mk-input::placeholder{color:#7d86ad}
