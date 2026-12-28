@@ -1250,6 +1250,28 @@
     }
   }
 
+  function revealColsHtml(reveal) {
+    var order = { mafia: 0, traitor: 1, police: 2, doctor: 3, medium: 4, politician: 5,
+      loverA: 6, loverB: 6, soldier: 7, citizen: 8 };
+    var sorted = reveal.slice().sort(function (a, b) {
+      return (order[a.role] || 9) - (order[b.role] || 9);
+    });
+    var row = function (r) {
+      var info = G.ROLE_INFO[r.role] || G.ROLE_INFO.citizen;
+      var cls = info.team === 'mafia' ? 'mk-tag m' : (r.role === 'citizen' ? 'mk-tag' : 'mk-tag s');
+      return '<div class="mk-reveal-row' + (r.alive ? '' : ' dim') + '"><span class="mk-reveal-nick">' +
+        esc(r.nick) + '</span><span class="' + cls + '">' +
+        esc(info[lang] || info.en) + (r.alive ? '' : ' \u00B7 ' + t('dead')) + '</span></div>';
+    };
+    var col = function (side) {
+      var list = sorted.filter(function (r) {
+        return ((G.ROLE_INFO[r.role] || {}).team === 'mafia') === (side === 'mafia');
+      });
+      return '<div class="mk-role-col ' + side + '">' + sideHeadHtml(side, list.length) +
+        list.map(row).join('') + '</div>';
+    };
+    return '<div class="mk-role-cols">' + col('mafia') + col('citizen') + '</div>';
+  }
   function renderEnded() {
     var reveal = (state.pub || {}).reveal || [];
     var winner = ((state.pub || {}).result || {}).winner;
@@ -1257,13 +1279,8 @@
       '<div class="mk-h" style="text-align:center;margin-top:20px">' +
       t(winner === 'mafia' ? 'mafiaWin' : 'citizensWin') + '</div>' +
       '<p class="mk-sub" style="text-align:center">' + t(winner === 'mafia' ? 'mafiaTookOver' : 'allMafiaGone') + '</p>' +
-      '<div style="height:18px"></div><div class="mk-recap">' +
-      reveal.map(function (r) {
-        var info = G.ROLE_INFO[r.role] || G.ROLE_INFO.citizen;
-        var cls = r.role === 'mafia' ? 'mk-tag m' : (r.role === 'citizen' ? 'mk-tag' : 'mk-tag s');
-        return '<div class="mk-rrow"><span>' + esc(r.nick) + '</span><span class="' + cls + '">' +
-          esc(info[lang] || info.en) + (r.alive ? '' : ' · ' + t('dead')) + '</span></div>';
-      }).join('') + '</div><div class="mk-spacer"></div>' +
+      '<div style="height:18px"></div>' + revealColsHtml(reveal) +
+      '<div class="mk-spacer"></div>' +
       (mode === 'host'
         ? '<button class="mk-btn" id="btn-again">' + t('playAgain') + '</button>' +
           '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-lobby">' + t('backLobby') + '</button>'
