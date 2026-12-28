@@ -5,7 +5,8 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.1'; // bump patch on every release
+  var APP_VERSION = '1.1.2';
+  var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -155,14 +156,14 @@
     var inp = el.querySelector('#in-hostpass');
     inp.focus();
     function submit() {
-      if (inp.value === '0078') { close(); createRoom(nick); }
+      if (inp.value === HOST_PASS) { close(); createRoom(nick); }
       else { el.querySelector('#hostpass-err').textContent = t('hostPassWrong'); inp.value = ''; inp.focus(); }
     }
     el.querySelector('#btn-hostpass').onclick = submit;
     inp.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
   }
 
-  function createRoom(nick) {
+  function createRoom(nick, retried) {
     mode = 'host'; code = FIXED_CODE; myNick = nick;
     localStorage.setItem('mafia-nick', nick);
     roomRef = db.ref('rooms/' + code);
@@ -172,15 +173,14 @@
         var stale = ['ended', 'stopped', 'deleted'].indexOf(old.status) >= 0 ||
           (old.createdAt && Date.now() - old.createdAt > 24 * 3600 * 1000);
         if (old.hostUid === uid && !stale) {
-          // my room already: resume it as-is
-          return null;
+          return null; // my room already: resume it as-is
         }
-        // password verified: taking over/resetting an existing room is allowed
       }
       var players = {};
       players[uid] = { nick: nick, alive: true, joinedAt: Date.now(), connected: true };
       return roomRef.set({
         meta: { hostUid: uid, hostLang: lang, status: 'lobby', phase: 'lobby', day: 1, version: 2,
+                hostProof: HOST_PASS,
                 phaseEndsAt: null, announcement: null, defenseTarget: null, createdAt: Date.now() },
         players: players, pub: { waiting: [] }
       });
@@ -189,7 +189,31 @@
       localStorage.setItem('mafia-host-room', code);
       localStorage.setItem('mafia-session', JSON.stringify({ mode: 'host', code: code }));
       requestWakeLock(); listenRoom(); render();
-    }).catch(function (e) { if (e.message !== 'room-in-use') alert(e.message); });
+      // proof was only for the rules check during takeover; don't leave it in meta
+      setTimeout(function () { roomRef.child('meta/hostProof').remove(); }, 1500);
+    }).catch(function (e) {
+      if (!retried && /permission/i.test(e.message || '')) {
+        // Existing host still connected: rules block direct overwrite.
+        // Ask that host device (via claims) to reset the room, then retry.
+        roomRef.child('claims/' + uid).set({ nick: nick, at: Date.now(), takeover: true, pass: HOST_PASS })
+          .then(function () {
+            var tries = 0;
+            var iv = setInterval(function () {
+              tries++;
+              roomRef.child('meta').once('value').then(function (snap) {
+                var m = snap.val() || {};
+                if (!snap.exists() || m.status === 'deleted' || m.hostUid === uid) {
+                  clearInterval(iv); createRoom(nick, true);
+                } else if (tries >= 15) {
+                  clearInterval(iv); alert(t('takeoverFailed'));
+                }
+              });
+            }, 1000);
+          }).catch(function () { alert(t('takeoverFailed')); });
+        return;
+      }
+      if (e.message !== 'room-in-use') alert(e.message);
+    });
   }
 
   function joinRoom(c, nick, errEl) {
@@ -768,7 +792,18 @@
   function handleClaims(claims) {
     if (mode !== 'host') return;
     Object.keys(claims).forEach(function (newUid) {
-      var nick = claims[newUid].nick;
+      var claim = claims[newUid] || {};
+      if (claim.takeover && claim.pass === HOST_PASS && newUid !== uid) {
+        // Password-knower on another device is resetting the room: yield.
+        var ref = roomRef;
+        ref.child('meta').update({ status: 'deleted', phase: 'deleted' }).then(function () {
+          setTimeout(function () { ref.remove(); }, 3000);
+        });
+        leaveRoom();
+        alert(t('roomTakenOver'));
+        return;
+      }
+      var nick = claim.nick;
       var oldId = Object.keys(state.players).find(function (id) {
         return state.players[id].nick === nick && id !== newUid;
       });
