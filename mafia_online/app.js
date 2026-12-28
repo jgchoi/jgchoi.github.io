@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.0'; // bump patch on every release
+  var APP_VERSION = '1.1.1'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -387,11 +387,21 @@
     c.citizen -= delta * step;
     roomRef.child('meta/roleConfig').set({ count: n, counts: c });
   }
+  var MAFIA_SIDE_ROLES = ['mafia', 'traitor'];
+  var CITIZEN_SIDE_ROLES = ['police', 'doctor', 'medium', 'politician', 'lovers', 'soldier', 'citizen'];
+  function sideHeadHtml(side, total) {
+    var icon = side === 'mafia'
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 L23 12 L12 23 L1 12 Z"/></svg>'
+      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 L21 5 V11 C21 17 17 21 12 23 C7 21 3 17 3 11 V5 Z"/></svg>';
+    return '<div class="mk-side-head ' + side + '">' + icon + '<span>' +
+      esc(t(side === 'mafia' ? 'mafiaSide' : 'citizenSideGroup')) + '</span>' +
+      '<span class="mk-side-total">' + total + '</span></div>';
+  }
   function roleConfigHtml(editable) {
     var n = playersList().length;
     if (n < 3) return '';
     var c = currentCounts(n);
-    var rows = CONFIG_ROLES.concat(['citizen']).map(function (r) {
+    var rowHtml = function (r) {
       var name = r === 'lovers' ? t('lovers') : (G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en);
       var btns = '';
       if (editable && r !== 'citizen') {
@@ -404,7 +414,14 @@
       }
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 2px">' +
         '<span>' + esc(name) + '</span>' + btns + '</div>';
-    }).join('');
+    };
+    var sideTotal = function (roles) {
+      return roles.reduce(function (sum, r) { return sum + c[r]; }, 0);
+    };
+    var rows = sideHeadHtml('mafia', sideTotal(MAFIA_SIDE_ROLES)) +
+      MAFIA_SIDE_ROLES.map(rowHtml).join('') +
+      sideHeadHtml('citizen', sideTotal(CITIZEN_SIDE_ROLES)) +
+      CITIZEN_SIDE_ROLES.map(rowHtml).join('');
     return '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
       t('roleConfig') + '</div><div class="mk-card" style="padding:12px 16px">' + rows + '</div>';
   }
@@ -1283,13 +1300,22 @@
     else {
       G.rolesForCount(playersList().length).forEach(function (r) { counts[r] = (counts[r] || 0) + 1; });
     }
-    var order = ['mafia', 'traitor', 'police', 'doctor', 'medium', 'politician', 'loverA', 'soldier', 'citizen'];
-    var rows = order.filter(function (r) { return counts[r]; }).map(function (r) {
+    var bookRow = function (r) {
       var info = G.ROLE_INFO[r];
       var label = r === 'loverA' ? t('lovers') : (info[lang] || info.en);
       var n = r === 'loverA' ? (counts.loverA || 0) + (counts.loverB || 0) : counts[r];
       return '<div class="mk-rrow"><span>' + esc(label) + '</span><span class="mk-tag">' + n + '</span></div>';
-    }).join('');
+    };
+    var bookGroup = function (side, roles) {
+      var present = roles.filter(function (r) { return counts[r]; });
+      if (!present.length) return '';
+      var total = present.reduce(function (sum, r) {
+        return sum + (r === 'loverA' ? (counts.loverA || 0) + (counts.loverB || 0) : counts[r]);
+      }, 0);
+      return sideHeadHtml(side, total) + present.map(bookRow).join('');
+    };
+    var rows = bookGroup('mafia', ['mafia', 'traitor']) +
+      bookGroup('citizen', ['police', 'doctor', 'medium', 'politician', 'loverA', 'soldier', 'citizen']);
     var el = document.createElement('div'); el.className = 'mk-menu';
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +

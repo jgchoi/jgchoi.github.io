@@ -67,6 +67,14 @@ button{font-family:inherit}
   .mk-big-ico{font-family:'Noto Serif KR',serif;font-size:64px;text-align:center;line-height:1.1}
   .mk-recap{display:flex;flex-direction:column;gap:8px}
   .mk-rrow{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:11px 14px;font-size:14px;font-weight:700}
+  .mk-side-head{display:flex;align-items:center;gap:7px;margin:14px 2px 7px;font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+  .mk-side-head:first-child{margin-top:2px}
+  .mk-side-head.mafia{color:#ff8a8a}
+  .mk-side-head.citizen{color:#53d98a}
+  .mk-side-head svg{flex:none}
+  .mk-side-total{margin-left:auto;letter-spacing:0;font-size:12px;font-weight:900;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#eef0ff}
+  .mk-recap .mk-side-head{margin:8px 2px 0}
+  .mk-recap .mk-side-head:first-child{margin-top:0}
   .mk-tag{font-size:11.5px;font-weight:900;padding:4px 10px;border-radius:999px;background:rgba(83,217,138,.16);color:#53d98a}
   .mk-tag.m{background:rgba(227,93,93,.18);color:#ff8a8a}.mk-tag.s{background:rgba(120,140,255,.18);color:#a9baff}
   .mk-common{margin-top:14px;background:rgba(10,13,28,.55);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:13px 14px}
