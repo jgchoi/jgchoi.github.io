@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.0.14'; // bump patch on every release
+  var APP_VERSION = '1.0.15'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
@@ -513,6 +513,7 @@
       var agreed = day > 1 ? G.mafiaAgreement(picks, aliveMafia) : 'night1';
       if (agreed && agreed !== 'night1' && roles[agreed] === 'mafia') agreed = null;
       var waitingN = alive.filter(function (id) {
+        if (roles[id] === 'citizen') return false; // dummy pick is optional (pass)
         if (roles[id] === 'mafia' && day > 1) return !agreed;
         return !(acts[id] && acts[id].done);
       });
@@ -753,6 +754,29 @@
         updates['secret/' + newUid] = state.allSecret[oldId];
         updates['secret/' + oldId] = null;
       }
+      var pub = state.pub || {};
+      if (pub.votes && pub.votes[oldId]) { updates['pub/votes/' + newUid] = pub.votes[oldId]; updates['pub/votes/' + oldId] = null; }
+      if (pub.yesno && pub.yesno[oldId]) { updates['pub/yesno/' + newUid] = pub.yesno[oldId]; updates['pub/yesno/' + oldId] = null; }
+      Object.keys(state.allActions || {}).forEach(function (k) {
+        var a = state.allActions[k];
+        if (a && typeof a === 'object' && a[oldId] !== undefined) {
+          updates['actions/' + k + '/' + newUid] = a[oldId];
+          updates['actions/' + k + '/' + oldId] = null;
+        }
+      });
+      Object.keys(state.mafiaPicks || {}).forEach(function (k) {
+        var p = state.mafiaPicks[k];
+        if (p && p[oldId]) { updates['mafiaPicks/' + k + '/' + newUid] = p[oldId]; updates['mafiaPicks/' + k + '/' + oldId] = null; }
+      });
+      if (state.meta && state.meta.defenseTarget === oldId) updates['meta/defenseTarget'] = newUid;
+      Object.keys(state.allSecret || {}).forEach(function (pid) {
+        var sec = state.allSecret[pid];
+        if (sec && sec.teammateIds && sec.teammateIds.indexOf(oldId) >= 0) {
+          var target = pid === oldId ? newUid : pid;
+          updates['secret/' + target + '/teammateIds'] =
+            sec.teammateIds.map(function (x) { return x === oldId ? newUid : x; });
+        }
+      });
       updates['claims/' + newUid] = null;
       roomRef.update(updates);
       roomRef.child('players/' + newUid + '/connected').onDisconnect().set(false);
@@ -870,6 +894,8 @@
     var ref = roomRef, m = state.meta || {};
     if (ref && m.phase === 'lobby') {
       ref.child('players/' + uid).remove();
+    } else if (ref) {
+      ref.child('players/' + uid + '/connected').set(false);
     }
     leaveRoom();
   }
@@ -978,8 +1004,10 @@
     }
   }, 30);
 
+  var roleCardHeld = false;
   function render() {
     if (document.querySelector('.mk-menu')) return;
+    if (roleCardHeld && state.meta && state.meta.phase === 'roleCheck') return;
     if (!mode) { renderHome(); return; }
     if (!state.meta) { app.innerHTML = brand() + '<p class="mk-sub">…</p>'; return; }
     var m = state.meta;
@@ -1288,12 +1316,15 @@
     var m = state.meta, me = myPlayer();
     var head = commonSection();
 
-    if (!me.alive && m.phase !== 'roleCheck') {
-      app.innerHTML = head +
-        '<div class="mk-h" style="text-align:center;margin-top:26px">' + t('youDied') + '</div>' +
-        '<p class="mk-sub" style="text-align:center">' + t('spectateDesc') + '</p>' +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('rolesRevealedEnd') + '</p>';
-      return;
+    var spectating = !me.alive && m.phase !== 'roleCheck';
+    if (spectating) {
+      head += '<p class="mk-note" style="text-align:center">' + t('spectateDesc') + '</p>';
+      if (m.phase === 'night') {
+        app.innerHTML = head +
+          '<div class="mk-h" style="text-align:center;margin-top:26px">' + t('youDied') + '</div>' +
+          '<div class="mk-spacer"></div><p class="mk-note">' + t('rolesRevealedEnd') + '</p>';
+        bindHoldRole(); return;
+      }
     }
     if (m.phase === 'roleCheck') {
       var ready = ((state.allActions || {}).ready || {})[uid];
@@ -1307,7 +1338,15 @@
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
       var show = function () {
-        if (!state.secret) return;
+        roleCardHeld = true;
+        if (!state.secret) {
+          inner.innerHTML = '<div class="q">?</div><p class="rd" style="margin-top:14px">' + t('loadingRole') + '</p>';
+          var iv = setInterval(function () {
+            if (!roleCardHeld) { clearInterval(iv); return; }
+            if (state.secret) { clearInterval(iv); show(); }
+          }, 200);
+          return;
+        }
         inner.innerHTML = roleCardHtml(state.secret.role);
         if (!roleViewed) {
           roleViewed = true;
@@ -1316,7 +1355,7 @@
           if (b && !ready) { b.disabled = false; b.style.opacity = ''; b.classList.add('glow-btn'); }
         }
       };
-      var hide = function () { inner.innerHTML = orig; };
+      var hide = function () { roleCardHeld = false; inner.innerHTML = orig; render(); };
       card.addEventListener('pointerdown', show);
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) { card.addEventListener(e, hide); });
       document.getElementById('btn-ready').onclick = function () {
@@ -1357,7 +1396,7 @@
         '<p class="mk-sub">' + t('publicVote') + '</p><div style="height:16px"></div>' +
         targetGrid(list, { selected: myVote, tags: tags }) +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('voteChangeable') + '</p>' + holdRoleBtn();
-      bindTargets(function (id) { roomRef.child('pub/votes/' + uid).set(id); });
+      if (!spectating) bindTargets(function (id) { roomRef.child('pub/votes/' + uid).set(id); });
       bindHoldRole(); return;
     }
     if (m.phase === 'defense') {
@@ -1371,7 +1410,7 @@
     if (m.phase === 'yesno') {
       var yn = (state.pub || {}).yesno || {};
       var mine = yn[uid];
-      if (uid === m.defenseTarget) {
+      if (uid === m.defenseTarget || spectating) {
         app.innerHTML = head +
           '<div class="mk-h" style="text-align:center;margin-top:30px">' + t('finalDefense') + '</div>' +
           '<p class="mk-sub" style="text-align:center">' + t('youAreOnTrial') + '</p>' +
