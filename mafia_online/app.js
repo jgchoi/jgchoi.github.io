@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.3';
+  var APP_VERSION = '1.1.4';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -431,38 +431,68 @@
       esc(t(side === 'mafia' ? 'mafiaSide' : 'citizenSideGroup')) + '</span>' +
       '<span class="mk-side-total">' + total + '</span></div>';
   }
+  function roleDescKey(r) {
+    var base = (r === 'lovers' || r === 'loverA' || r === 'loverB') ? 'lover' : r;
+    return 'roleDesc' + base.charAt(0).toUpperCase() + base.slice(1);
+  }
+  function roleName(r) {
+    if (r === 'lovers' || r === 'loverA' || r === 'loverB') return t('lovers');
+    return G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en;
+  }
+  function helpBtn(r) {
+    return '<button class="mk-qbtn" data-help="' + r + '" aria-label="' +
+      esc(roleName(r)) + ' ?">?</button>';
+  }
+  function showRoleHelp(r) {
+    var el = document.createElement('div'); el.className = 'mk-menu mk-help-menu';
+    el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:6px">' + esc(roleName(r)) + '</div>' +
+      '<p class="mk-sub" style="line-height:1.6">' + esc(t(roleDescKey(r))) + '</p>' +
+      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); if (!document.querySelector('.mk-menu')) render(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
+  }
+  function bindRoleHelp(root) {
+    (root || document).querySelectorAll('.mk-qbtn').forEach(function (b) {
+      b.onclick = function (e) { e.stopPropagation(); showRoleHelp(b.dataset.help); };
+    });
+  }
   function roleConfigHtml(editable) {
     var n = playersList().length;
     if (n < 3) return '';
     var c = currentCounts(n);
     var rowHtml = function (r) {
-      var name = r === 'lovers' ? t('lovers') : (G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en);
       var btns = '';
       if (editable && r !== 'citizen') {
-        btns = '<span style="display:flex;gap:6px;align-items:center">' +
+        btns = '<span class="mk-stepper">' +
           '<button class="mk-step" data-role="' + r + '" data-d="-1">\u2212</button>' +
-          '<b style="min-width:18px;text-align:center">' + c[r] + '</b>' +
+          '<b>' + c[r] + '</b>' +
           '<button class="mk-step" data-role="' + r + '" data-d="1">+</button></span>';
       } else {
-        btns = '<b>' + c[r] + '</b>';
+        btns = '<b class="mk-role-count">' + c[r] + '</b>';
       }
-      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 2px">' +
-        '<span>' + esc(name) + '</span>' + btns + '</div>';
+      return '<div class="mk-role-row"><span class="mk-role-name">' + esc(roleName(r)) +
+        helpBtn(r) + '</span>' + btns + '</div>';
     };
     var sideTotal = function (roles) {
       return roles.reduce(function (sum, r) { return sum + c[r]; }, 0);
     };
-    var rows = sideHeadHtml('mafia', sideTotal(MAFIA_SIDE_ROLES)) +
-      MAFIA_SIDE_ROLES.map(rowHtml).join('') +
-      sideHeadHtml('citizen', sideTotal(CITIZEN_SIDE_ROLES)) +
-      CITIZEN_SIDE_ROLES.map(rowHtml).join('');
+    var col = function (side, roles) {
+      return '<div class="mk-role-col ' + side + '">' + sideHeadHtml(side, sideTotal(roles)) +
+        roles.map(rowHtml).join('') + '</div>';
+    };
     return '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
-      t('roleConfig') + '</div><div class="mk-card" style="padding:12px 16px">' + rows + '</div>';
+      t('roleConfig') + '</div><div class="mk-role-cols">' +
+      col('mafia', MAFIA_SIDE_ROLES) + col('citizen', CITIZEN_SIDE_ROLES) + '</div>';
   }
   function bindRoleConfig() {
     document.querySelectorAll('.mk-step').forEach(function (b) {
       b.onclick = function () { adjustRole(b.dataset.role, parseInt(b.dataset.d, 10)); };
     });
+    bindRoleHelp(document);
   }
 
   function startGame() {
@@ -1137,13 +1167,19 @@
     if (b) b.onclick = leaveRoom;
   }
 
+  function qrCardHtml() {
+    return '<div style="height:16px"></div><div class="mk-card"><div id="qr" style="width:176px;height:176px;margin:6px auto;background:#fff;border-radius:18px;padding:14px"></div></div>';
+  }
+  function drawQr() {
+    var joinUrl = location.origin + location.pathname;
+    try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
+  }
   function renderLobby() {
     var list = playersList();
     if (mode === 'host') {
-      var joinUrl = location.origin + location.pathname;
       app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div><p class="mk-sub">' + t('scanOrCode') + '</p>' +
-        '<div style="height:16px"></div><div class="mk-card"><div id="qr" style="width:176px;height:176px;margin:6px auto;background:#fff;border-radius:18px;padding:14px"></div></div>' +
+        qrCardHtml() +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + ' · ' + t('kickHint') + '</div>' + plist(list, null, true) +
         roleConfigHtml(true) +
@@ -1152,7 +1188,7 @@
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
         '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn() + versionFooter();
       bindGear();
-      try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
+      drawQr();
       document.getElementById('btn-start').onclick = startGame;
       bindRoleConfig();
       bindKick();
@@ -1167,11 +1203,12 @@
     } else {
       app.innerHTML = brand() + gearRow() +
         '<div class="mk-h">' + t('roomOpen') + '</div>' +
-        '<p class="mk-sub">' + esc(myNick) + '</p>' +
+        '<p class="mk-sub">' + esc(myNick) + ' · ' + t('scanOrCode') + '</p>' +
+        qrCardHtml() +
         '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) + roleConfigHtml(false) +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn() + versionFooter();
-      bindGear(); bindLeave();
+      bindGear(); bindLeave(); drawQr(); bindRoleHelp(document);
     }
   }
 
@@ -1349,7 +1386,8 @@
       var info = G.ROLE_INFO[r];
       var label = r === 'loverA' ? t('lovers') : (info[lang] || info.en);
       var n = r === 'loverA' ? (counts.loverA || 0) + (counts.loverB || 0) : counts[r];
-      return '<div class="mk-rrow"><span>' + esc(label) + '</span><span class="mk-tag">' + n + '</span></div>';
+      return '<div class="mk-role-row"><span class="mk-role-name">' + esc(label) + helpBtn(r) +
+        '</span><b class="mk-role-count">' + n + '</b></div>';
     };
     var bookGroup = function (side, roles) {
       var present = roles.filter(function (r) { return counts[r]; });
@@ -1357,7 +1395,8 @@
       var total = present.reduce(function (sum, r) {
         return sum + (r === 'loverA' ? (counts.loverA || 0) + (counts.loverB || 0) : counts[r]);
       }, 0);
-      return sideHeadHtml(side, total) + present.map(bookRow).join('');
+      return '<div class="mk-role-col ' + side + '">' + sideHeadHtml(side, total) +
+        present.map(bookRow).join('') + '</div>';
     };
     var rows = bookGroup('mafia', ['mafia', 'traitor']) +
       bookGroup('citizen', ['police', 'doctor', 'medium', 'politician', 'loverA', 'soldier', 'citizen']);
@@ -1366,12 +1405,13 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('rulebook') + '</div>' +
       '<p class="mk-sub" style="margin-bottom:12px">' + t('setupDesc', { n: playersList().length }) + '</p>' +
-      '<div class="mk-recap">' + rows + '</div>' +
+      '<div class="mk-role-cols">' + rows + '</div>' +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
     el.onclick = function (e) { if (e.target === el) close(); };
+    bindRoleHelp(el);
   }
   function bindCommon() {
     bindGear(); bindHoldRole();
