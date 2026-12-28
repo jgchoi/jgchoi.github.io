@@ -219,7 +219,7 @@ button{font-family:inherit}
   .mk-vp .nm{font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
   .mk-vp .cnt{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;border-radius:10px;background:#d33;color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;z-index:3}
   .mk-vp.skip .av{width:38px;height:38px;font-size:17px;border-style:dashed}
-  .mk-vbox{margin-top:6px;background:rgba(20,24,48,.85);border:1px solid rgba(232,179,75,.35);border-radius:16px;padding:11px 13px;text-align:center;backdrop-filter:blur(6px)}
+  .mk-vbox{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(472px,calc(100vw - 32px));z-index:40;background:rgba(20,24,48,.94);box-shadow:0 14px 36px rgba(0,0,0,.5);border:1px solid rgba(232,179,75,.35);border-radius:16px;padding:11px 13px;text-align:center;backdrop-filter:blur(6px)}
   .mk-vbox .t{font-size:11px;letter-spacing:.12em;color:#f5c86b;font-weight:800}
   .mk-vbox .r{font-size:16.5px;font-weight:800;margin-top:3px;line-height:1.4}
   .mk-vbox .s{font-size:12.5px;color:#aab2d6;margin-top:2px;line-height:1.5}

@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.10';
+  var APP_VERSION = '1.1.11';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1441,8 +1441,6 @@
         (canVote && !myVote ? ' · ' + t('tapToVote') : '') + '</div>';
     }
     return head +
-      '<div class="mk-h" style="font-size:23px;text-align:center;margin:4px 0 2px">' + t('whoExecute') + '</div>' +
-      '<p class="mk-sub" style="text-align:center;font-size:12.5px">' + t('publicVote') + '</p>' +
       '<div class="mk-arena"><svg viewBox="0 0 362 392" preserveAspectRatio="none">' +
       '<defs><marker id="mk-ah" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">' +
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#e8b34b"/></marker>' +
@@ -1450,7 +1448,7 @@
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
       alive.map(function (pl) { return node(pl.id, pl.nick, '\uD83D\uDC64', ''); }).join('') +
       node('skip', t('skip'), '\uD83D\uDEAB', ' skip') +
-      '</div><div class="mk-vbox"><div class="t">' + t('voteStatusBox') + '</div>' + box + '</div>';
+      '</div><div style="height:190px"></div><div class="mk-vbox"><div class="t">' + t('voteStatusBox') + '</div>' + box + '</div>';
   }
   function bindVoteArena(spectating) {
     if (state.meta.phase === 'voteResult') { bindAck(); return; }
