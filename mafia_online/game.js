@@ -151,6 +151,29 @@
     return target;
   }
 
+  // Early close, mafia kill: targetId when the plurality outcome is
+  // mathematically locked, same rule as the execution vote. Cast picks
+  // count as fixed; unpicked mafia are the remaining votes. Unique top
+  // must stay strictly ahead even if every remaining pick goes to the
+  // runner-up (a tie would not be a decision). E.g. 2 of 3 on one
+  // target locks it; 2 of 4 does not (2-2 tie still possible).
+  function mafiaKillDecided(picks, aliveMafiaIds) {
+    if (!aliveMafiaIds || !aliveMafiaIds.length) return null;
+    var counts = {}, remaining = 0;
+    aliveMafiaIds.forEach(function (id) {
+      var pick = (picks || {})[id];
+      if (pick) counts[pick] = (counts[pick] || 0) + 1;
+      else remaining++;
+    });
+    var topId = null, topN = 0, runnerUp = 0;
+    Object.keys(counts).forEach(function (id) {
+      if (counts[id] > topN) { runnerUp = topN; topN = counts[id]; topId = id; }
+      else if (counts[id] > runnerUp) runnerUp = counts[id];
+    });
+    if (!topId) return null;
+    return topN > runnerUp + remaining ? topId : null;
+  }
+
   var api = {
     ROLE_INFO: ROLE_INFO,
     rolesForCount: rolesForCount,
@@ -161,7 +184,8 @@
     tallyYesNo: tallyYesNo,
     voteDecided: voteDecided,
     yesNoDecided: yesNoDecided,
-    mafiaAgreement: mafiaAgreement
+    mafiaAgreement: mafiaAgreement,
+    mafiaKillDecided: mafiaKillDecided
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.MafiaGame = api;

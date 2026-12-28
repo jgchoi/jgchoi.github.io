@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.28';
+  var APP_VERSION = '1.1.29';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -704,8 +704,8 @@
       var roles = rolesMap();
       var aliveMafia = alive.filter(function (id) { return roles[id] === 'mafia'; });
       var picks = ((state.mafiaPicks || {})[nightKey()]) || {};
-      var agreed = day > 1 ? G.mafiaAgreement(picks, aliveMafia) : 'night1';
-      if (agreed && agreed !== 'night1' && roles[agreed] === 'mafia') agreed = null;
+      var agreed = day > 1 ? G.mafiaKillDecided(picks, aliveMafia) : 'night1';
+      if (agreed && agreed !== 'night1' && (roles[agreed] === 'mafia' || alive.indexOf(agreed) < 0)) agreed = null;
       var waitingN = alive.filter(function (id) {
         if (roles[id] === 'citizen' || roles[id] === 'traitor') return false; // optional (pass)
         if (roles[id] === 'mafia' && day > 1) return !agreed;
@@ -2056,8 +2056,7 @@
       var aliveMafia = [uid].concat(mateIds).filter(function (id) {
         return state.players[id] && state.players[id].alive;
       });
-      return aliveMafia.length > 0 && !!picks[aliveMafia[0]] &&
-        aliveMafia.every(function (id) { return picks[id] === picks[aliveMafia[0]]; });
+      return !!G.mafiaKillDecided(picks, aliveMafia);
     }
     return !!mine.done;
   }
@@ -2193,8 +2192,10 @@
       var aliveMafiaCount = 1 + mateIds.filter(function (mid) {
         return state.players[mid] && state.players[mid].alive;
       }).length;
-      var agreed = mafiaIds.length >= aliveMafiaCount &&
-        mafiaIds.every(function (mid) { return picks[mid] === picks[mafiaIds[0]]; });
+      var aliveMafiaIds = [uid].concat(mateIds).filter(function (mid) {
+        return state.players[mid] && state.players[mid].alive;
+      });
+      var agreed = !!G.mafiaKillDecided(picks, aliveMafiaIds);
       var byTarget = {};
       mafiaIds.forEach(function (mid) {
         (byTarget[picks[mid]] = byTarget[picks[mid]] || []).push(mid);
