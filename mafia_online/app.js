@@ -5,12 +5,12 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.6';
+  var APP_VERSION = '1.1.7';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
-  var DISCUSS_SEC = 120, DEFENSE_SEC = 30, MORNING_SEC = 7, RESULT_SEC = 6;
+  var DISCUSS_SEC = 120, DEFENSE_SEC = 30, MORNING_SEC = 7, RESULT_SEC = 10;
 
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth(), db = firebase.database();
@@ -29,7 +29,7 @@
   function bgmTrackFor(phase) {
     if (phase === 'night' || phase === 'roleCheck') return 'night.mp3';
     if (phase === 'morning' || phase === 'discuss' || phase === 'result') return 'day.mp3';
-    if (phase === 'vote') return 'vote.mp3';
+    if (phase === 'vote' || phase === 'voteResult') return 'vote.mp3';
     if (phase === 'defense' || phase === 'yesno') return 'final.mp3';
     return null;
   }
@@ -112,7 +112,7 @@
       discuss: t('day') + ' ' + m.day + ' · ' + t('discussion'),
       vote: t('day') + ' ' + m.day + ' · ' + t('vote'),
       defense: t('finalDefense'), yesno: t('defenseOver'),
-      result: t('voteResults'), ended: t('voteResults') };
+      voteResult: t('voteResults'), result: t('voteResults'), ended: t('voteResults') };
     return names[m.phase] || m.phase || '';
   }
   function requestWakeLock() {
@@ -349,12 +349,13 @@
     var day = state.meta.day;
     if (ownActionDay === day) return;
     ownActionDay = day;
-    roomRef.child('actions/n' + day + '/' + uid).on('value', function (s) {
-      state.allActions = state.allActions || {};
-      var k = 'n' + day;
-      state.allActions[k] = state.allActions[k] || {};
-      state.allActions[k][uid] = s.val() || {};
-      onState();
+    ['n' + day, 'ackV' + day, 'ackR' + day].forEach(function (k) {
+      roomRef.child('actions/' + k + '/' + uid).on('value', function (s) {
+        state.allActions = state.allActions || {};
+        state.allActions[k] = state.allActions[k] || {};
+        state.allActions[k][uid] = s.val() || {};
+        onState();
+      });
     });
   }
   function onState() {
@@ -641,15 +642,14 @@
       syncWaiting(waitingV);
       if (!waitingV.length || G.voteDecided(votes, rolesMap(), aliveIds())) {
         var tally = G.tallyVotes(votes, rolesMap());
-        if (!tally.topId) {
-          pushNotice(tally.tie ? 'tie' : 'noExecution', null);
-          roomRef.update({ 'pub/result': { kind: tally.tie ? 'tie' : 'noExecution' }, 'pub/waiting': [] });
-          setMeta({ phase: 'result', phaseEndsAt: Date.now() + RESULT_SEC * 1000, defenseTarget: null });
-        } else {
-          pushNotice('defense', nickOf(tally.topId));
-          setMeta({ phase: 'defense', defenseTarget: tally.topId,
-                    phaseEndsAt: Date.now() + DEFENSE_SEC * 1000 });
-        }
+        if (!tally.topId) pushNotice(tally.tie ? 'tie' : 'noExecution', null);
+        roomRef.update({
+          'pub/result': tally.topId ? { kind: 'defenseNext', name: nickOf(tally.topId) }
+            : { kind: tally.tie ? 'tie' : 'noExecution' },
+          'pub/waiting': playersList().map(function (p) { return p.id; })
+        });
+        setMeta({ phase: 'voteResult', phaseEndsAt: Date.now() + RESULT_SEC * 1000,
+                  defenseTarget: tally.topId || null });
       }
       return;
     }
@@ -668,12 +668,31 @@
       if (!waitingY.length || G.yesNoDecided(yn, rolesMap(), yesnoVoters())) resolveYesNo(yn);
       return;
     }
-    if (phase === 'result') {
-      scheduleHost((m.phaseEndsAt || 0) - Date.now(), function () {
-        if (state.meta.phase !== 'result') return;
-        if (checkWinAndEnd()) return;
-        beginNight(state.meta.day + 1);
-      });
+    if (phase === 'voteResult' || phase === 'result') {
+      var ackKey = (phase === 'voteResult' ? 'ackV' : 'ackR') + day;
+      var acks = (state.allActions || {})[ackKey] || {};
+      var waitingA = playersList().filter(function (p) {
+        return !(acks[p.id] && acks[p.id].done);
+      }).map(function (p) { return p.id; });
+      syncWaiting(waitingA);
+      var advance = function () {
+        if (state.meta.phase !== phase) return;
+        if (phase === 'voteResult') {
+          if (state.meta.defenseTarget) {
+            pushNotice('defense', nickOf(state.meta.defenseTarget));
+            setMeta({ phase: 'defense',
+                      phaseEndsAt: Date.now() + DEFENSE_SEC * 1000 });
+          } else {
+            if (checkWinAndEnd()) return;
+            beginNight(state.meta.day + 1);
+          }
+        } else {
+          if (checkWinAndEnd()) return;
+          beginNight(state.meta.day + 1);
+        }
+      };
+      if (!waitingA.length) { advance(); return; }
+      scheduleHost((m.phaseEndsAt || 0) - Date.now(), advance);
       return;
     }
   }
@@ -823,7 +842,7 @@
     var m = state.meta, target = m.defenseTarget, roles = rolesMap();
     var votes = Object.assign({}, yn); delete votes[target];
     var tally = G.tallyYesNo(votes, roles);
-    var updates = { 'pub/waiting': [], 'meta/phase': 'result',
+    var updates = { 'pub/waiting': playersList().map(function (p) { return p.id; }), 'meta/phase': 'result',
                     'meta/phaseEndsAt': Date.now() + RESULT_SEC * 1000 };
     if (!tally.execute) {
       updates['pub/result'] = { kind: 'noExecution', yes: tally.yes, no: tally.no };
@@ -1109,7 +1128,15 @@
   // so CSS animations (status badge, glow) are not restarted every second.
   setInterval(function () {
     var m = state.meta;
-    if (!mode || !m || !m.phaseEndsAt || (m.phase !== 'discuss' && m.phase !== 'defense')) return;
+    if (!mode || !m || !m.phaseEndsAt || (['discuss', 'defense', 'voteResult', 'result'].indexOf(m.phase) < 0)) return;
+    var ackEl = document.querySelector('.mk-ack-sec');
+    if (ackEl) {
+      var ackMs = Math.max(0, m.phaseEndsAt - Date.now());
+      ackEl.textContent = Math.ceil(ackMs / 1000);
+      var ackBar = document.querySelector('.mk-ack-bar i');
+      if (ackBar) ackBar.style.width = Math.min(100, ackMs / (RESULT_SEC * 1000) * 100) + '%';
+      return;
+    }
     var el = document.querySelector('.mk-timer');
     if (!el) return;
     var remainMs = Math.max(0, m.phaseEndsAt - Date.now());
@@ -1264,6 +1291,7 @@
     var r = (state.pub || {}).result || {};
     if (r.kind === 'executed') return t('executed', { name: r.name });
     if (r.kind === 'politician') return t('politicianSurvived', { name: r.name });
+    if (r.kind === 'defenseNext') return t('defenseNext', { name: r.name });
     if (r.kind === 'tie') return t('tieNoExecution');
     return t('noExecution');
   }
@@ -1271,6 +1299,7 @@
     var votes = (state.pub || {}).votes || {};
     var byTarget = {};
     Object.keys(votes).forEach(function (voter) {
+      if (!state.players[voter]) return;
       var target = votes[voter];
       (byTarget[target] = byTarget[target] || []).push(nickOf(voter));
     });
@@ -1278,11 +1307,80 @@
       return byTarget[b].length - byTarget[a].length;
     }).map(function (target) {
       var name = target === 'skip' ? t('skip') : nickOf(target);
-      return '<div class="mk-vrow"><div class="mk-vtop"><span>' + esc(name) + '</span><span>' +
+      var top = target === state.meta.defenseTarget;
+      return '<div class="mk-vrow' + (top ? ' top' : '') + '"><div class="mk-vtop"><span>' +
+        (top ? '\u2696\uFE0F ' : '') + esc(name) + '</span><span>' +
         byTarget[target].length + ' ' + t('votes') + '</span></div>' +
-        '<div class="mk-vwho">' + byTarget[target].map(esc).join(' · ') + '</div></div>';
+        '<div class="mk-vwho">' + byTarget[target].map(esc).join(' \u00B7 ') + '</div></div>';
     }).join('');
+    var notVoted = alivePlayers().filter(function (p) { return !votes[p.id]; });
+    if (notVoted.length) {
+      rows += '<div class="mk-vrow dim"><div class="mk-vtop"><span>\u2753 ' + t('notVoted') +
+        '</span><span>' + notVoted.length + '</span></div><div class="mk-vwho">' +
+        notVoted.map(function (p) { return esc(p.nick); }).join(' \u00B7 ') + '</div></div>';
+    }
     return '<div class="mk-vote">' + rows + '</div>';
+  }
+  function yesnoRowsHtml() {
+    var yn = (state.pub || {}).yesno || {};
+    var target = state.meta.defenseTarget;
+    var sides = [
+      { mark: '\uD83D\uDC4E', label: t('yesExecute'), cls: ' top',
+        names: alivePlayers().filter(function (p) { return yn[p.id] === 'yes'; }) },
+      { mark: '\uD83D\uDC4D', label: t('noSpare'), cls: '',
+        names: alivePlayers().filter(function (p) { return yn[p.id] === 'no'; }) },
+      { mark: '\u2753', label: t('notVoted'), cls: ' dim',
+        names: alivePlayers().filter(function (p) {
+          return p.id !== target && !yn[p.id];
+        }) }
+    ];
+    return '<div class="mk-vote">' + sides.filter(function (sd) {
+      return sd.names.length || sd.cls !== ' dim';
+    }).map(function (sd) {
+      return '<div class="mk-vrow' + sd.cls + '"><div class="mk-vtop"><span>' + sd.mark + ' ' +
+        esc(sd.label) + '</span><span>' + sd.names.length + ' ' + t('votes') + '</span></div>' +
+        '<div class="mk-vwho">' +
+        (sd.names.length ? sd.names.map(function (p) { return esc(p.nick); }).join(' \u00B7 ') : '-') +
+        '</div></div>';
+    }).join('') + '</div>';
+  }
+  function ackKeyFor(phase) {
+    return (phase === 'voteResult' ? 'ackV' : 'ackR') + state.meta.day;
+  }
+  function ackTimerHtml() {
+    var m = state.meta;
+    var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+    var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
+    return '<p class="mk-note" style="margin-top:14px">' + t('autoNextIn') +
+      ' <b class="mk-ack-sec">' + Math.ceil(remainMs / 1000) + '</b>s</p>' +
+      '<div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + pct + '%"></i></div>';
+  }
+  function ackScreenHtml(head, bodyHtml) {
+    var m = state.meta;
+    var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
+    var acked = !!(acks[uid] && acks[uid].done);
+    var waiting = (state.pub || {}).waiting || [];
+    return head + '<div class="mk-h" style="text-align:center">' + t('voteResults') + '</div>' +
+      '<div style="height:14px"></div><div class="mk-card" style="text-align:center">' +
+      '<p style="font-size:18px;line-height:1.65;margin:6px 0">' + esc(resultHtml()) + '</p></div>' +
+      '<div style="height:12px"></div>' + bodyHtml + ackTimerHtml() +
+      (waiting.length
+        ? '<p class="mk-note" style="margin-top:10px">' +
+          esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) + '</p>'
+        : '') +
+      '<div class="mk-spacer"></div>' + gotItBtn('btn-ack', acked);
+  }
+  function bindAck() {
+    var b = document.getElementById('btn-ack');
+    if (!b) return;
+    b.onclick = function () {
+      var k = ackKeyFor(state.meta.phase);
+      state.allActions = state.allActions || {};
+      state.allActions[k] = state.allActions[k] || {};
+      state.allActions[k][uid] = { done: true };
+      render();
+      roomRef.child('actions/' + k + '/' + uid).set({ done: true });
+    };
   }
 
   function myPlayer() { return state.players[uid] || {}; }
@@ -1328,7 +1426,7 @@
     var m = state.meta || {};
     var names = { roleCheck: t('roleCheck'), night: t('night'), morning: t('morningShort'),
       discuss: t('discussion'), vote: t('vote'), defense: t('finalDefense'),
-      yesno: t('yesNoVote'), result: t('voteResults'), ended: t('gameOver') };
+      yesno: t('yesNoVote'), voteResult: t('voteResults'), result: t('voteResults'), ended: t('gameOver') };
     return names[m.phase] || m.phase || '';
   }
   function myStatus() {
@@ -1336,7 +1434,7 @@
     if (!me.alive && m.phase !== 'roleCheck') return null;
     var waiting = (state.pub || {}).waiting || [];
     var iWait = waiting.indexOf(uid) >= 0;
-    if (['roleCheck', 'night', 'vote', 'yesno'].indexOf(m.phase) >= 0) {
+    if (['roleCheck', 'night', 'vote', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
       if (m.phase === 'yesno' && uid === m.defenseTarget) return ['done', t('onTrialShort')];
       return iWait ? ['need', t('myTurnNeed')] : ['done', t('myTurnDone')];
     }
@@ -1350,7 +1448,7 @@
     var m = state.meta;
     var waiting = (state.pub || {}).waiting || [];
     var showWaiting = waiting.length &&
-      ['roleCheck', 'night', 'vote', 'yesno'].indexOf(m.phase) >= 0;
+      ['roleCheck', 'night', 'vote', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     var notices = noticeList();
     var latest = notices.length ? notices[notices.length - 1] : null;
     var noticeLine = latest ? noticeText(latest) : t('gameStartedNotice');
@@ -1358,7 +1456,7 @@
       return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
     }).join('');
     var mine = myStatus();
-    var selecting = ['night', 'vote', 'yesno'].indexOf(m.phase) >= 0;
+    var selecting = ['night', 'vote', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
@@ -1374,6 +1472,8 @@
           ? t('checkingNames', { names: waiting.map(nickOf).join(', ') })
           : (m.phase === 'vote' || m.phase === 'yesno')
           ? t('waitingNames', { names: waiting.map(nickOf).join(', ') })
+          : (m.phase === 'voteResult' || m.phase === 'result')
+          ? t('waitingAck', { names: waiting.map(nickOf).join(', ') })
           : (m.phase === 'night' && waiting.length === 1 && mode === 'host'
             ? t('waitingOne', { name: nickOf(waiting[0]) })
             : t('waitingCount', { n: waiting.length })))
@@ -1573,12 +1673,13 @@
       document.getElementById('btn-no').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
       bindHoldRole(); return;
     }
+    if (m.phase === 'voteResult') {
+      app.innerHTML = ackScreenHtml(head, voteRowsHtml());
+      bindAck(); bindHoldRole(); return;
+    }
     if (m.phase === 'result') {
-      app.innerHTML = head + '<div class="mk-h" style="text-align:center">' + t('voteResults') + '</div>' +
-        '<div style="height:16px"></div><div class="mk-card" style="text-align:center">' +
-        '<p style="font-size:18px;line-height:1.65;margin:6px 0">' + esc(resultHtml()) + '</p></div>' +
-        '<div class="mk-spacer"></div>' + holdRoleBtn();
-      bindHoldRole(); return;
+      app.innerHTML = ackScreenHtml(head, yesnoRowsHtml());
+      bindAck(); bindHoldRole(); return;
     }
     app.innerHTML = head + '<p class="mk-sub">…</p>';
   }

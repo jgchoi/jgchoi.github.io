@@ -183,3 +183,7 @@ button{font-family:inherit}
   .mk-stepper b{min-width:16px;text-align:center}
   .mk-role-cols .mk-step{width:26px;height:26px;border-radius:8px;font-size:15px}
   .mk-help-menu{z-index:70}
+
+  .mk-vrow.top{border-color:rgba(232,179,75,.65);background:rgba(232,179,75,.10)}
+  .mk-vrow.dim{opacity:.65}
+  .mk-ack-sec{color:#f2c14e;font-variant-numeric:tabular-nums}
