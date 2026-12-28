@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.17';
+  var APP_VERSION = '1.1.18';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -22,6 +22,8 @@
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
   var histOpen = false, lastBannerKey = '', homeNotice = '', roleViewed = false;
+  var seenRulebookBtn = localStorage.getItem('mafia-seen-rulebook-btn') === '1';
+  var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var nightCovered = false, nightCoverAutoKey = '', nightAckKey = '';
   var nightCoverMine = null, nightCoverRole = null;
   var confirmLock = {}; // local: night picks already confirmed this phase
@@ -1110,7 +1112,7 @@
       var m = document.getElementById('peek-card');
       if (m) { m.remove(); render(); }
     };
-    btn.addEventListener('pointerdown', function (e) { e.preventDefault(); show(); });
+    btn.addEventListener('pointerdown', function (e) { e.preventDefault(); if (!seenRoleBtn) { seenRoleBtn = true; localStorage.setItem('mafia-seen-role-btn', '1'); btn.classList.remove('mk-icon-glow'); } show(); });
     document.addEventListener('pointerup', hide);
     document.addEventListener('touchend', hide);
   }
@@ -1579,9 +1581,9 @@
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
-      '<button class="mk-gear inbar" id="btn-rulebook" aria-label="' + esc(t('rulebook')) + '">' +
+      '<button class="mk-gear inbar' + (seenRulebookBtn ? '' : ' mk-icon-glow') + '" id="btn-rulebook" aria-label="' + esc(t('rulebook')) + '">' +
       BOOK_SVG + '</button>' +
-      (state.secret ? '<button class="mk-gear inbar" id="btn-hold-role" aria-label="' +
+      (state.secret ? '<button class="mk-gear inbar' + (seenRoleBtn ? '' : ' mk-icon-glow') + '" id="btn-hold-role" aria-label="' +
         esc(t('holdRole')) + '">' + CARD_SVG + '</button>' : '') +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
@@ -1646,7 +1648,7 @@
   function bindCommon() {
     bindGear(); bindHoldRole();
     var rb = document.getElementById('btn-rulebook');
-    if (rb) rb.onclick = function (e) { e.stopPropagation(); showRulebook(); };
+    if (rb) rb.onclick = function (e) { e.stopPropagation(); if (!seenRulebookBtn) { seenRulebookBtn = true; localStorage.setItem('mafia-seen-rulebook-btn', '1'); rb.classList.remove('mk-icon-glow'); } showRulebook(); };
     var noticeEl = document.getElementById('sb-notice');
     if (noticeEl) noticeEl.onclick = function () { histOpen = !histOpen; render(); };
     maybeBanner();
@@ -1765,14 +1767,14 @@
     clone.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top +
       'px;width:' + r.width + 'px;height:' + r.height +
       'px;margin:0;z-index:60;pointer-events:none;transform-origin:center center;' +
-      'transition:transform .75s cubic-bezier(.5,-0.1,.3,1),opacity .75s ease';
+      'transition:transform 1.45s cubic-bezier(.45,-0.05,.25,1),opacity 1.45s ease';
     document.body.appendChild(clone);
     var dx = (ir.left + ir.width / 2) - (r.left + r.width / 2);
     var dy = (ir.top + ir.height / 2) - (r.top + r.height / 2);
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         clone.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(0.07) rotate(8deg)';
-        clone.style.opacity = '0.25';
+        clone.style.opacity = '0.92';
       });
     });
     setTimeout(function () {
@@ -1782,7 +1784,7 @@
         ic.classList.add('mk-icon-pulse');
         setTimeout(function () { ic.classList.remove('mk-icon-pulse'); }, 1200);
       }
-    }, 780);
+    }, 1480);
   }
   function renderPlayerPhase() {
     var m = state.meta, me = myPlayer();

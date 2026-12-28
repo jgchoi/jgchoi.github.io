@@ -188,7 +188,9 @@ button{font-family:inherit}
   .mk-vrow.dim{opacity:.65}
   .mk-ack-sec{color:#f2c14e;font-variant-numeric:tabular-nums}
 
-  .mk-fly-card{box-shadow:0 18px 50px rgba(0,0,0,.55)}
+  .mk-fly-card{box-shadow:0 18px 50px rgba(0,0,0,.75),0 0 34px rgba(232,179,75,.65);border:2.5px solid #f2c14e;background:linear-gradient(160deg,#2e3a6e,#141b3d 60%,#0b0e1f)}
+  @keyframes mkIconGlow{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,.25);border-color:rgba(242,193,78,.55);color:#f2c14e}50%{box-shadow:0 0 16px 4px rgba(242,193,78,.85);border-color:#f2c14e;color:#ffe29a}}
+  .mk-gear.inbar.mk-icon-glow{animation:mkIconGlow 1.15s ease-in-out infinite}
   @keyframes mkIconPulse{0%{box-shadow:0 0 0 0 rgba(232,179,75,.85)}100%{box-shadow:0 0 0 14px rgba(232,179,75,0)}}
   .mk-icon-pulse{animation:mkIconPulse .55s ease-out 2;border-radius:10px;color:#f2c14e}
 
