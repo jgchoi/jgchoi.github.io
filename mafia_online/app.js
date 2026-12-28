@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.26';
+  var APP_VERSION = '1.1.27';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -26,7 +26,20 @@
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var nightCovered = false, nightCoverAutoKey = '', nightAckKey = '';
   var nightCoverMine = null, nightCoverRole = null;
-  var confirmLock = {}; // local: night picks already confirmed this phase
+  var attachedRefs = []; // every Firebase ref we .on() while in a room
+  var ownListened = {}; // participant action paths already listened to
+  var lastGameId = null; // detect game change on participant devices too
+  // Device-local per-game state must never leak into the next game.
+  // (Intentional device prefs stay: language, nickname, BGM mute,
+  // seen-button glow flags in localStorage.)
+  function resetLocalGameState() {
+    roleViewed = false; roleFlyDone = false; roleCardHeld = false;
+    histOpen = false; lastBannerKey = ''; lastWaitingJson = '';
+    resolvedNightKey = '';
+    nightCovered = false; nightCoverAutoKey = ''; nightAckKey = '';
+    nightCoverMine = null; nightCoverRole = null;
+    clearTimeout(hostTimer); hostTimer = null;
+  }
   // BGM: host device only, starts after host taps Start (autoplay policy)
   var bgmAudio = null, bgmTrack = null, bgmUnlocked = false;
   var bgmMuted = localStorage.getItem('mafia-bgm-muted') === '1';
@@ -349,23 +362,36 @@
     if (state.meta && state.meta.status === 'lobby') return null;
     return v;
   }
+  function listen(ref, cb, errCb) {
+    attachedRefs.push(ref);
+    ref.on('value', cb, errCb);
+  }
+  function detachRoomListeners() {
+    // roomRef.off() alone does NOT detach child-path listeners, so every
+    // ref we attached is tracked and detached explicitly; otherwise
+    // leave + rejoin stacks duplicate listeners on this device.
+    attachedRefs.forEach(function (r) { r.off(); });
+    attachedRefs = [];
+    ownListened = {};
+    if (waitingHostRef) { waitingHostRef.off(); waitingHostRef = null; }
+  }
   function listenRoom() {
-    roomRef.child('meta').on('value', function (s) { state.meta = s.val(); onState(); });
-    roomRef.child('players').on('value', function (s) { state.players = s.val() || {}; onState(); });
-    roomRef.child('pub').on('value', function (s) { state.pub = s.val() || {}; onState(); });
+    listen(roomRef.child('meta'), function (s) { state.meta = s.val(); onState(); });
+    listen(roomRef.child('players'), function (s) { state.players = s.val() || {}; onState(); });
+    listen(roomRef.child('pub'), function (s) { state.pub = s.val() || {}; onState(); });
     if (mode === 'host') {
-      roomRef.child('secret').on('value', function (s) { state.allSecret = s.val() || {}; onState(); });
-      roomRef.child('actions').on('value', function (s) { state.allActions = s.val() || {}; onState(); });
-      roomRef.child('claims').on('value', function (s) { handleClaims(s.val() || {}); });
-      roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); });
-      roomRef.child('secret/' + uid).on('value', function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
+      listen(roomRef.child('secret'), function (s) { state.allSecret = s.val() || {}; onState(); });
+      listen(roomRef.child('actions'), function (s) { state.allActions = s.val() || {}; onState(); });
+      listen(roomRef.child('claims'), function (s) { handleClaims(s.val() || {}); });
+      listen(roomRef.child('mafiaPicks'), function (s) { state.mafiaPicks = s.val() || {}; onState(); });
+      listen(roomRef.child('secret/' + uid), function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
     } else {
-      roomRef.child('secret/' + uid).on('value', function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
+      listen(roomRef.child('secret/' + uid), function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
       listenOwnActions();
-      roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); },
+      listen(roomRef.child('mafiaPicks'), function (s) { state.mafiaPicks = s.val() || {}; onState(); },
         function () { /* not mafia: no access, fine */ });
     }
-    db.ref('.info/connected').on('value', function (s) {
+    listen(db.ref('.info/connected'), function (s) {
       state.connected = !!s.val(); renderConnBanner();
     });
   }
@@ -380,9 +406,8 @@
       el.textContent = t('reconnecting');
     } else if (el) el.remove();
   }
-  var ownActionDay = null;
   function listenOwnActions() {
-    roomRef.child('actions/ready/' + uid).on('value', function (s) {
+    listen(roomRef.child('actions/ready/' + uid), function (s) {
       state.allActions = state.allActions || {};
       state.allActions.ready = state.allActions.ready || {};
       state.allActions.ready[uid] = s.val();
@@ -392,10 +417,12 @@
   function ensureOwnNightListener() {
     if (mode === 'host' || !roomRef || !state.meta) return;
     var day = state.meta.day;
-    if (ownActionDay === day) return;
-    ownActionDay = day;
+    // Attach once per path while in the room (paths repeat every game,
+    // so day alone must not gate this across restarts).
     ['n' + day, 'ackV' + day, 'ackR' + day].forEach(function (k) {
-      roomRef.child('actions/' + k + '/' + uid).on('value', function (s) {
+      if (ownListened[k]) return;
+      ownListened[k] = true;
+      listen(roomRef.child('actions/' + k + '/' + uid), function (s) {
         state.allActions = state.allActions || {};
         state.allActions[k] = state.allActions[k] || {};
         state.allActions[k][uid] = s.val() || {};
@@ -404,6 +431,18 @@
     });
   }
   function onState() {
+    if (state.meta) {
+      var gid = state.meta.gameId || null;
+      if (gid !== lastGameId) {
+        // New game (or back to lobby): drop every per-game local guard.
+        if (lastGameId !== null || gid !== null) resetLocalGameState();
+        lastGameId = gid;
+      }
+      if (state.meta.status === 'lobby' || state.meta.status === 'ended' ||
+          state.meta.status === 'stopped') {
+        clearTimeout(hostTimer); hostTimer = null;
+      }
+    }
     if (state.rawSecret !== undefined) state.secret = freshSecret(state.rawSecret);
     ensureOwnNightListener();
     if (!state.meta) return;
@@ -578,7 +617,7 @@
       }
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
     });
-    confirmLock = {}; roleViewed = false; roleFlyDone = false;
+    resetLocalGameState();
     var gameId = Date.now();
     Object.keys(secret).forEach(function (id) { secret[id].gameId = gameId; });
     var upd = {
@@ -604,6 +643,7 @@
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
     });
     state.secret = null; state.allSecret = {}; state.mafiaPicks = {}; state.allActions = {};
+    resetLocalGameState();
     roomRef.update({
       players: players, secret: null, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: [], notices: {} },
@@ -629,7 +669,15 @@
   }
   function scheduleHost(ms, fn) {
     clearTimeout(hostTimer);
-    hostTimer = setTimeout(fn, Math.max(0, ms));
+    var m = state.meta || {};
+    var gid = m.gameId || null, phase = m.phase, day = m.day;
+    hostTimer = setTimeout(function () {
+      // A timer from a previous game must never fire into a restarted
+      // game that happens to reach the same phase name.
+      var cur = state.meta || {};
+      if ((cur.gameId || null) !== gid || cur.phase !== phase || cur.day !== day) return;
+      fn();
+    }, Math.max(0, ms));
   }
 
   function hostDrive() {
@@ -764,7 +812,9 @@
   }
   var lastWaitingJson = '';
   function syncWaiting(ids) {
-    var j = JSON.stringify(ids.slice().sort());
+    var m = state.meta || {};
+    var j = (m.gameId || '') + ':' + m.phase + ':' + m.day + ':' +
+      JSON.stringify(ids.slice().sort());
     if (j === lastWaitingJson) return;
     lastWaitingJson = j;
     roomRef.child('pub/waiting').set(ids);
@@ -796,6 +846,14 @@
       'meta/announcement': null, 'meta/defenseTarget': null,
       'pub/waiting': aliveIds(), 'pub/result': null
     };
+    if (day > 1) {
+      // Yesterday's per-day nodes are no longer read; delete them so the
+      // single room does not grow day by day within a long game.
+      updates['actions/n' + (day - 1)] = null;
+      updates['actions/ackV' + (day - 1)] = null;
+      updates['actions/ackR' + (day - 1)] = null;
+      updates['mafiaPicks/n' + (day - 1)] = null;
+    }
     mediumIds.forEach(function (mediumId) {
     if (state.players[mediumId] && state.players[mediumId].alive) {
       var hist = ((state.allSecret[mediumId] || {}).mediumHistory || []).slice();
@@ -1231,13 +1289,13 @@
         state.players && Object.keys(state.players).length &&
         !state.players[uid] && m.phase === 'lobby') {
       homeNotice = t('kickedNotice');
-      leaveRoom();
+      leaveRoom(true);
       return;
     }
     if (state.players && state.players[uid]) { joinedOnce = true; awaitingClaim = false; }
     if (m.status === 'deleted') {
       homeNotice = t('roomDeleted');
-      leaveRoom();
+      leaveRoom(true);
       return;
     }
     if (m.status === 'stopped') {
@@ -1255,13 +1313,24 @@
     renderPlayerPhase(); bindCommon();
   }
 
-  function leaveRoom() {
+  function leaveRoom(keepNotice) {
     stopBgm(); bgmUnlocked = false;
+    if (!keepNotice) homeNotice = '';
     localStorage.removeItem('mafia-session');
     localStorage.removeItem('mafia-host-room');
     localStorage.removeItem('mafia-room');
-    if (roomRef) roomRef.off();
+    if (roomRef && uid) {
+      try { roomRef.child('players/' + uid + '/connected').onDisconnect().cancel(); } catch (e) {}
+    }
+    detachRoomListeners();
+    ['conn-banner', 'night-cover', 'btn-night-cover'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.remove();
+    });
+    document.body.classList.remove('mk-covered');
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
     mode = null; code = null; roomRef = null;
+    joinedOnce = false; awaitingClaim = false; lastGameId = null;
+    resetLocalGameState();
     state = { meta: null, players: {}, pub: {}, secret: null, allSecret: {}, allActions: {}, mafiaPicks: {} };
     renderHome();
   }
@@ -1749,7 +1818,7 @@
   function maybeBanner() {
     var m = state.meta;
     if (!m || m.status !== 'playing') return;
-    var key = m.phase + ':' + m.day;
+    var key = (m.gameId || '') + ':' + m.phase + ':' + m.day;
     if (key === lastBannerKey) return;
     var first = !lastBannerKey;
     lastBannerKey = key;
