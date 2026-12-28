@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.29';
+  var APP_VERSION = '1.1.30';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -699,6 +699,7 @@
 
     if (phase === 'night') {
       processNightSideEffects();
+      syncSuspicionDots();
       var acts = nightActions();
       var alive = aliveIds();
       var roles = rolesMap();
@@ -853,6 +854,7 @@
       updates['actions/ackV' + (day - 1)] = null;
       updates['actions/ackR' + (day - 1)] = null;
       updates['mafiaPicks/n' + (day - 1)] = null;
+      updates['pub/suspicion/n' + (day - 1)] = null;
     }
     mediumIds.forEach(function (mediumId) {
     if (state.players[mediumId] && state.players[mediumId].alive) {
@@ -871,6 +873,33 @@
     }
     });
     roomRef.update(updates);
+  }
+
+  // Citizen suspicion picks are aggregated by the host into anonymous
+  // colored dots under pub/suspicion: target -> [colorIndex]. Who picked
+  // whom never leaves the private actions node.
+  var DOT_COLORS = ['#f0c268','#ff9a9a','#9fd8ff','#a9efc6','#d3a6ff','#ffb37a',
+    '#7ae7d4','#ff8fd0','#c9f27a','#8fa8ff','#f27a7a','#7ad4f2','#e8e3a1'];
+  function dotColorIndex(id) {
+    var order = playersList().map(function (p) { return p.id; });
+    return Math.max(0, order.indexOf(id)) % DOT_COLORS.length;
+  }
+  function syncSuspicionDots() {
+    var roles = rolesMap(), acts = nightActions(), day = state.meta.day;
+    var dots = {};
+    Object.keys(roles).forEach(function (id) {
+      if (roles[id] !== 'citizen') return;
+      if (!state.players[id] || !state.players[id].alive) return;
+      var target = acts[id] && acts[id].pick;
+      if (!target || target === id) return;
+      if (!state.players[target] || !state.players[target].alive) return;
+      (dots[target] = dots[target] || []).push(dotColorIndex(id));
+    });
+    Object.keys(dots).forEach(function (k) { dots[k].sort(function (a,b){return a-b;}); });
+    var cur = ((state.pub || {}).suspicion || {})['n' + day] || {};
+    if (JSON.stringify(cur) !== JSON.stringify(dots)) {
+      roomRef.child('pub/suspicion/n' + day).set(dots);
+    }
   }
 
   // police result + soldier intel + traitor detect, written by host on confirm
@@ -2160,6 +2189,7 @@
         tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
         return;
       }
+      if (role === 'citizen') return renderSuspicion(head, mine, alive);
       return renderDummy(head, mine, alive, role);
     }
 
@@ -2298,6 +2328,7 @@
       tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
       return;
     }
+    if (role === 'citizen') return renderSuspicion(head, mine, alive);
     return renderDummy(head, mine, alive, role);
   }
 
@@ -2332,6 +2363,36 @@
       });
     });
     tapScroll(document.getElementById('btn-skip'), function () { setNightAction({ done: true }); });
+    bindHoldRole();
+  }
+
+  function renderSuspicion(head, mine, alive) {
+    var m = state.meta;
+    var dots = ((state.pub || {}).suspicion || {})['n' + m.day] || {};
+    var myColor = dotColorIndex(uid);
+    var total = 0;
+    var tags = {};
+    alive.forEach(function (p) {
+      var list = dots[p.id] || [];
+      total += list.length;
+      tags[p.id] = '<div class="mk-dots">' + list.map(function (ci) {
+        var own = mine.pick === p.id && ci === myColor;
+        return '<span class="mk-dot' + (own ? ' own' : '') + '" style="background:' +
+          DOT_COLORS[ci % DOT_COLORS.length] + '"></span>';
+      }).join('') + '</div>';
+    });
+    var targets = alive.filter(function (p) { return p.id !== uid; });
+    app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('suspicionTitle') + '</div>' +
+      '<p class="mk-sub">' + t('suspicionDesc') + '</p><div style="height:16px"></div>' +
+      targetGrid(targets, { selected: mine.pick, tags: tags }) +
+      '<div class="mk-fixed-pad"></div>' + holdRoleBtn() +
+      '<div class="mk-vbox" style="font-size:14px;font-weight:800">' +
+      esc(t('suspicionStatus', { n: total })) + '</div>';
+    bindTargets(function (id) {
+      // Changeable, never blocks the night, no auto-cover: watching the
+      // anonymous dots move is the point. Cover button is manual.
+      setNightAction({ pick: id });
+    });
     bindHoldRole();
   }
 

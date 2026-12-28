@@ -269,3 +269,7 @@ button{font-family:inherit}
   .mk-skipbtn.mine{border-color:#ff5a5a;color:#ffb3b3}
   .mk-skipbtn.glow{animation:mkglow 1.1s ease-in-out infinite}
   .mk-vbox .mk-discuss-timer{font-size:46px;margin:2px 0 0}
+
+  .mk-dots{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;min-height:14px}
+  .mk-dot{width:13px;height:13px;border-radius:50%;display:inline-block;box-shadow:inset 0 -2px 4px rgba(0,0,0,.35)}
+  .mk-dot.own{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px rgba(232,179,75,.9)}
