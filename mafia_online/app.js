@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.12';
+  var APP_VERSION = '1.1.13';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -621,9 +621,25 @@
       return;
     }
 
+    // Safety net: a decided game must never keep playing. Morning/result
+    // screens still show first (handled in their own branches / advance).
+    if (phase === 'discuss' || phase === 'vote' || phase === 'defense' ||
+        phase === 'yesno' || (phase === 'night' && day > 1)) {
+      if (checkWinAndEnd()) return;
+    }
+
     if (phase === 'morning') {
+      // If the night kill decided the game (e.g. mafia 1 vs citizen 1),
+      // end after the morning announcement instead of going to discussion.
+      // (Previously a separate endGame timer was clobbered by this
+      // discussion timer via scheduleHost's clearTimeout.)
+      var psM = playersList().map(function (p) {
+        return { alive: !!p.alive, role: roles0[p.id] };
+      });
+      var winnerM = G.checkWin(psM);
       scheduleHost((m.phaseEndsAt || 0) - Date.now(), function () {
         if (state.meta.phase !== 'morning') return;
+        if (winnerM) { endGame(winnerM); return; }
         setMeta({ phase: 'discuss', phaseEndsAt: Date.now() + DISCUSS_SEC * 1000 });
       });
       return;
@@ -826,16 +842,9 @@
     };
     if (res.killedId) updates['players/' + res.killedId + '/alive'] = false;
     if (res.shieldUsedNow && soldierId) updates['secret/' + soldierId + '/soldierShieldUsed'] = true;
-    roomRef.update(updates).then(function () {
-      // win check after morning announcement would hide the result; check now
-      // but keep morning visible briefly via ended phase delay
-      var roles2 = rolesMap();
-      var ps = playersList().map(function (p) {
-        return { alive: p.id === res.killedId ? false : !!p.alive, role: roles2[p.id] };
-      });
-      var w = G.checkWin(ps);
-      if (w) scheduleHost(MORNING_SEC * 1000, function () { endGame(w); });
-    });
+    // Win check for a decided night kill lives in hostDrive's morning
+    // branch, so its timer cannot be clobbered by the discussion timer.
+    roomRef.update(updates);
   }
 
   function resolveYesNo(yn) {
