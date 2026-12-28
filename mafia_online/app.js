@@ -530,7 +530,7 @@
       }
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
     });
-    confirmLock = {}; roleViewed = false;
+    confirmLock = {}; roleViewed = false; roleFlyDone = false;
     var gameId = Date.now();
     Object.keys(secret).forEach(function (id) { secret[id].gameId = gameId; });
     var upd = {
@@ -1181,8 +1181,8 @@
       if (bl) bl.onclick = toLobby;
       return;
     }
-    if (m.phase === 'lobby') { roleViewed = false; return renderLobby(); }
-    if (m.phase === 'ended') { roleViewed = false; return renderEnded(); }
+    if (m.phase === 'lobby') { roleViewed = false; roleFlyDone = false; return renderLobby(); }
+    if (m.phase === 'ended') { roleViewed = false; roleFlyDone = false; return renderEnded(); }
     renderPlayerPhase(); bindCommon();
   }
 
@@ -1552,6 +1552,36 @@
     setTimeout(function () { el.remove(); }, 1300);
   }
 
+  var roleFlyDone = false;
+  function flyCardToRoleIcon(cardEl) {
+    var icon = document.getElementById('btn-hold-role');
+    if (!cardEl || !icon) return;
+    var r = cardEl.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+    var clone = cardEl.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.className = 'mk-rolecard mk-fly-card';
+    clone.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top +
+      'px;width:' + r.width + 'px;height:' + r.height +
+      'px;margin:0;z-index:60;pointer-events:none;transform-origin:center center;' +
+      'transition:transform .75s cubic-bezier(.5,-0.1,.3,1),opacity .75s ease';
+    document.body.appendChild(clone);
+    var dx = (ir.left + ir.width / 2) - (r.left + r.width / 2);
+    var dy = (ir.top + ir.height / 2) - (r.top + r.height / 2);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        clone.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(0.07) rotate(8deg)';
+        clone.style.opacity = '0.25';
+      });
+    });
+    setTimeout(function () {
+      clone.remove();
+      var ic = document.getElementById('btn-hold-role');
+      if (ic) {
+        ic.classList.add('mk-icon-pulse');
+        setTimeout(function () { ic.classList.remove('mk-icon-pulse'); }, 1200);
+      }
+    }, 780);
+  }
   function renderPlayerPhase() {
     var m = state.meta, me = myPlayer();
     var head = commonSection();
@@ -1573,8 +1603,9 @@
         '" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
         '<p class="rd" style="margin-top:14px">' + t('holdCard') + '</p></div></div>' +
         '<p class="mk-note">' + t('keepSecret') + '</p>' +
-        '<p class="mk-note" style="margin-top:11px">' + t('night1Starts') + '</p>' +
-        '<div class="mk-spacer"></div>' + gotItBtn('btn-ready', ready || !roleViewed);
+        '<p class="mk-note" style="margin-top:11px">' +
+        t(ready ? 'readyWaiting' : 'night1Starts') + '</p>' +
+        '<div class="mk-spacer"></div>';
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
       var show = function () {
@@ -1592,16 +1623,20 @@
         if (!roleViewed) {
           roleViewed = true;
           card.classList.remove('glow-card');
-          var b = document.getElementById('btn-ready');
-          if (b && !ready) { b.disabled = false; b.style.opacity = ''; b.classList.add('glow-btn'); }
+          if (!ready) roomRef.child('actions/ready/' + uid).set(true);
         }
       };
-      var hide = function () { roleCardHeld = false; inner.innerHTML = orig; render(); };
+      var hide = function () {
+        var wasHeld = roleCardHeld;
+        roleCardHeld = false;
+        inner.innerHTML = orig;
+        var fly = wasHeld && roleViewed && !roleFlyDone;
+        if (fly) roleFlyDone = true;
+        render();
+        if (fly) flyCardToRoleIcon(document.getElementById('rolecard'));
+      };
       card.addEventListener('pointerdown', show);
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) { card.addEventListener(e, hide); });
-      document.getElementById('btn-ready').onclick = function () {
-        roomRef.child('actions/ready/' + uid).set(true);
-      };
       return;
     }
     if (m.phase === 'night') return renderPlayerNight(head);
