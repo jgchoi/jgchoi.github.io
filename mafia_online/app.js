@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.5';
+  var APP_VERSION = '1.1.6';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -80,6 +80,17 @@
         (kick ? ' data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" style="cursor:pointer" title="' + esc(t('kick')) + '"' : '') + '>' +
         esc(p.nick) + (kick ? ' \u00d7' : '') + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
     }).join('') + '</div>';
+  }
+  function yesnoChips() {
+    var yn = (state.pub || {}).yesno || {};
+    return '<div class="mk-players" style="justify-content:center;margin:16px 0 4px">' +
+      alivePlayers().map(function (p) {
+        var mark = p.id === state.meta.defenseTarget ? '\u2696\uFE0F'
+          : yn[p.id] === 'yes' ? '\uD83D\uDC4E'
+          : yn[p.id] === 'no' ? '\uD83D\uDC4D' : '\u2753';
+        return '<span class="mk-p">' + esc(p.nick) +
+          '<span style="font-size:16px;line-height:1">' + mark + '</span></span>';
+      }).join('') + '</div>';
   }
   function bindKick() {
     app.querySelectorAll('[data-kick]').forEach(function (el) {
@@ -1543,7 +1554,7 @@
       if (uid === m.defenseTarget || spectating) {
         app.innerHTML = head +
           '<div class="mk-h" style="text-align:center;margin-top:30px">' + t('finalDefense') + '</div>' +
-          '<p class="mk-sub" style="text-align:center">' + t('youAreOnTrial') + '</p>' +
+          '<p class="mk-sub" style="text-align:center">' + t('youAreOnTrial') + '</p>' + yesnoChips() +
           '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
           Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
         bindHoldRole(); return;
@@ -1551,11 +1562,11 @@
       app.innerHTML = head +
         '<div class="mk-h" style="text-align:center;margin-top:30px">' +
         esc(t('executeAsk', { name: nickOf(m.defenseTarget) })) + '</div>' +
-        '<p class="mk-sub" style="text-align:center">' + t('executeRule') + '</p>' +
-        '<div style="height:28px"></div>' +
-        '<button class="mk-btn danger' + (mine ? '' : ' glow-btn') + '" id="btn-yes" ' + (mine === 'yes' ? 'style="outline:3px solid #fff"' : '') + '>' + t('yesExecute') + '</button>' +
+        '<p class="mk-sub" style="text-align:center">' + t('executeRule') + '</p>' + yesnoChips() +
+        '<div style="height:20px"></div>' +
+        '<button class="mk-btn danger' + (mine ? '' : ' glow-btn') + '" id="btn-yes" ' + (mine === 'yes' ? 'style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
         '<div style="height:12px"></div>' +
-        '<button class="mk-btn ghost' + (mine ? '' : ' glow-btn') + '" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>' + t('noSpare') + '</button>' +
+        '<button class="mk-btn ghost' + (mine ? '' : ' glow-btn') + '" id="btn-no" ' + (mine === 'no' ? 'style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button>' +
         '<div class="mk-spacer"></div><p class="mk-note">' + t('voted') + ' ' +
         Object.keys(yn).length + ' / ' + (alivePlayers().length - 1) + '</p>' + holdRoleBtn();
       document.getElementById('btn-yes').onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
