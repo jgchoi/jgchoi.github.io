@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.2';
+  var APP_VERSION = '1.1.3';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -163,8 +163,13 @@
     inp.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
   }
 
+  function homeProgress(msg) {
+    var e = document.getElementById('home-err');
+    if (e) { e.style.color = '#ffd97a'; e.textContent = msg; }
+  }
   function createRoom(nick, retried) {
     mode = 'host'; code = FIXED_CODE; myNick = nick;
+    homeProgress(t('creatingRoom'));
     localStorage.setItem('mafia-nick', nick);
     roomRef = db.ref('rooms/' + code);
     roomRef.child('meta').once('value').then(function (snap) {
@@ -195,16 +200,21 @@
       if (!retried && /permission/i.test(e.message || '')) {
         // Existing host still connected: rules block direct overwrite.
         // Ask that host device (via claims) to reset the room, then retry.
-        roomRef.child('claims/' + uid).set({ nick: nick, at: Date.now(), takeover: true, pass: HOST_PASS })
+        homeProgress(t('resettingRoom'));
+        var sendClaim = function () {
+          return roomRef.child('claims/' + uid).set({ nick: nick, at: Date.now(), takeover: true, pass: HOST_PASS });
+        };
+        sendClaim()
           .then(function () {
             var tries = 0;
             var iv = setInterval(function () {
               tries++;
+              if (tries % 5 === 0) sendClaim().catch(function () {});
               roomRef.child('meta').once('value').then(function (snap) {
                 var m = snap.val() || {};
                 if (!snap.exists() || m.status === 'deleted' || m.hostUid === uid) {
                   clearInterval(iv); createRoom(nick, true);
-                } else if (tries >= 15) {
+                } else if (tries >= 20) {
                   clearInterval(iv); alert(t('takeoverFailed'));
                 }
               });
