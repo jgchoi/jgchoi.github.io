@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.11';
+  var APP_VERSION = '1.1.12';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -646,7 +646,7 @@
         roomRef.update({
           'pub/result': tally.topId ? { kind: 'defenseNext', name: nickOf(tally.topId) }
             : { kind: tally.tie ? 'tie' : 'noExecution' },
-          'pub/waiting': playersList().map(function (p) { return p.id; })
+          'pub/waiting': aliveIds()
         });
         setMeta({ phase: 'voteResult', phaseEndsAt: Date.now() + RESULT_SEC * 1000,
                   defenseTarget: tally.topId || null });
@@ -672,7 +672,7 @@
       var ackKey = (phase === 'voteResult' ? 'ackV' : 'ackR') + day;
       var acks = (state.allActions || {})[ackKey] || {};
       var waitingA = playersList().filter(function (p) {
-        return !(acks[p.id] && acks[p.id].done);
+        return p.alive && !(acks[p.id] && acks[p.id].done); // dead players never gate result screens
       }).map(function (p) { return p.id; });
       syncWaiting(waitingA);
       var advance = function () {
@@ -842,7 +842,7 @@
     var m = state.meta, target = m.defenseTarget, roles = rolesMap();
     var votes = Object.assign({}, yn); delete votes[target];
     var tally = G.tallyYesNo(votes, roles);
-    var updates = { 'pub/waiting': playersList().map(function (p) { return p.id; }), 'meta/phase': 'result',
+    var updates = { 'pub/waiting': aliveIds().filter(function (id) { return !(tally.execute && roles[target] !== 'politician' && id === target); }), 'meta/phase': 'result',
                     'meta/phaseEndsAt': Date.now() + RESULT_SEC * 1000 };
     if (!tally.execute) {
       updates['pub/result'] = { kind: 'noExecution', yes: tally.yes, no: tally.no };
@@ -1433,7 +1433,7 @@
         Math.ceil(remainMs / 1000) + '</b>s' +
         (waiting.length ? ' · ' + esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) : '') +
         '</div><div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
-        '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px"' + (acked ? ' disabled style="margin-top:10px;padding:12px;opacity:.45"' : '') + '>' + t('gotIt') + '</button>';
+        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px"' + (acked ? ' disabled style="margin-top:10px;padding:12px;opacity:.45"' : '') + '>' + t('gotIt') + '</button>' : '');
     } else {
       box = '<div class="r">' + (leadId
           ? esc(t('topVotes', { name: nickOf(leadId), n: leadN })) : t('votingNow')) + '</div>' +
@@ -1473,7 +1473,7 @@
         ? '<p class="mk-note" style="margin-top:10px">' +
           esc(t('waitingAck', { names: waiting.map(nickOf).join(', ') })) + '</p>'
         : '') +
-      '<div class="mk-spacer"></div>' + gotItBtn('btn-ack', acked);
+      '<div class="mk-spacer"></div>' + (myPlayer().alive ? gotItBtn('btn-ack', acked) : '');
   }
   function bindAck() {
     var b = document.getElementById('btn-ack');
