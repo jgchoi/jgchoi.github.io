@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.22';
+  var APP_VERSION = '1.1.23';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1534,7 +1534,12 @@
   function bindAck() {
     var b = document.getElementById('btn-ack');
     if (!b) return;
-    b.onclick = function () {
+    // pointerdown, not click: Firebase updates re-render the arena
+    // between pointerdown and click, swallowing the tap (same fix as
+    // vote targets / yes-no buttons).
+    b.onpointerdown = function (e) {
+      e.preventDefault();
+      if (b.disabled) return;
       var k = ackKeyFor(state.meta.phase);
       state.allActions = state.allActions || {};
       state.allActions[k] = state.allActions[k] || {};
