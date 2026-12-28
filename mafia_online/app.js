@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.4';
+  var APP_VERSION = '1.1.5';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -302,9 +302,9 @@
       roomRef.child('actions').on('value', function (s) { state.allActions = s.val() || {}; onState(); });
       roomRef.child('claims').on('value', function (s) { handleClaims(s.val() || {}); });
       roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); });
-      roomRef.child('secret/' + uid).on('value', function (s) { state.secret = freshSecret(s.val()); onState(); });
+      roomRef.child('secret/' + uid).on('value', function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
     } else {
-      roomRef.child('secret/' + uid).on('value', function (s) { state.secret = freshSecret(s.val()); onState(); });
+      roomRef.child('secret/' + uid).on('value', function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
       listenOwnActions();
       roomRef.child('mafiaPicks').on('value', function (s) { state.mafiaPicks = s.val() || {}; onState(); },
         function () { /* not mafia: no access, fine */ });
@@ -347,7 +347,7 @@
     });
   }
   function onState() {
-    if (state.secret) state.secret = freshSecret(state.secret);
+    if (state.rawSecret !== undefined) state.secret = freshSecret(state.rawSecret);
     ensureOwnNightListener();
     if (!state.meta) return;
     if (mode === 'host') hostDrive();
@@ -1470,7 +1470,8 @@
         roleCardHeld = true;
         if (!state.secret) {
           inner.innerHTML = '<div class="q">?</div><p class="rd" style="margin-top:14px">' + t('loadingRole') + '</p>';
-          var iv = setInterval(function () {
+          roomRef.child('secret/' + uid).once('value').then(function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); if (state.secret) show(); });
+            var iv = setInterval(function () {
             if (!roleCardHeld) { clearInterval(iv); return; }
             if (state.secret) { clearInterval(iv); show(); }
           }, 200);
