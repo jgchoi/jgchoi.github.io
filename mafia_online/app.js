@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.28';
+  var APP_VERSION = '1.3.29';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -192,7 +192,7 @@
       '<div style="height:14px"></div><button class="mk-btn" id="btn-join">' + t('join') + '</button>' +
       '<div style="height:110px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
       '<p class="mk-sub">' + t('hostDesc') + '</p>' +
-      '<div style="height:14px"></div><button class="mk-btn teal" id="btn-host">' + t('createRoom') + '</button>' +
+      '<div style="height:14px"></div><button class="mk-btn" id="btn-host">' + t('createRoom') + '</button>' +
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
       '<div class="mk-spacer"></div>' + versionFooter();
     bindLang();
@@ -217,8 +217,8 @@
       '<p class="mk-sub" style="margin-bottom:12px">' + t('hostPassDesc') + '</p>' +
       '<input class="mk-input" id="in-hostpass" type="password" inputmode="numeric" autocomplete="off">' +
       '<p class="mk-note" id="hostpass-err" style="color:#ff9a9a;margin-top:10px"></p>' +
-      '<div style="height:12px"></div><button class="mk-btn teal" id="btn-hostpass">' + t('createRoom') + '</button>' +
-      '<div style="height:10px"></div><button class="mk-btn ghost" data-close>' + t('cancel') + '</button></div>';
+      '<div style="height:12px"></div><div class="mk-sheet-btns"><button class="mk-btn" id="btn-hostpass">' + t('createRoom') + '</button>' +
+      '<button class="mk-btn ghost" data-close>' + t('cancel') + '</button></div></div>';
     document.body.appendChild(el);
     function close() { el.remove(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
@@ -552,8 +552,7 @@
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:6px">' + esc(roleName(r)) + '</div>' +
-      '<p class="mk-sub" style="line-height:1.6">' + esc(t(roleDescKey(r))) + '</p>' +
-      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+      '<p class="mk-sub" style="line-height:1.6">' + esc(t(roleDescKey(r))) + '</p>' + '</div>';
     document.body.appendChild(el);
     function close() { el.remove(); if (!document.querySelector('.mk-menu')) render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
@@ -1151,10 +1150,10 @@
     var hostOpts = '';
     if (mode === 'host' && m.status === 'playing') {
       if (m.phase === 'discuss') {
-        hostOpts += '<button class="mk-opt" data-act="vote">' + t('startVoteNow') + '</button>';
+        hostOpts += '<button class="mk-opt gold" data-act="vote">' + t('startVoteNow') + '</button>';
       }
       if (m.phase === 'defense') {
-        hostOpts += '<button class="mk-opt" data-act="yesno">' + t('startYesNoNow') + '</button>';
+        hostOpts += '<button class="mk-opt gold" data-act="yesno">' + t('startYesNoNow') + '</button>';
       }
       hostOpts += '<button class="mk-opt danger" data-act="stop">' + t('stopGame') + '</button>';
     }
@@ -1196,11 +1195,11 @@
           ? '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button>'
           : '') + '</div>' +
       '<div class="mk-seclabel">LANGUAGE</div>' +
-      '<div class="mk-langrow"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
+      '<div class="mk-lang inline"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
       '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
       '">English</button></div>' +
       (hostOpts ? '<div class="mk-seclabel">HOST</div><div class="mk-optgrid">' + hostOpts + (debugMode && mode === 'host' ? '' : '</div>') : '') +
-      '<div style="height:12px"></div><button class="mk-opt danger" data-act="leave" style="text-align:center">' +
+      '<div style="height:12px"></div><button class="mk-btn danger" data-act="leave">' +
         t('leaveRoom') + '</button>' +
       '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p></div>';
     document.body.appendChild(el);
@@ -1289,10 +1288,9 @@
     m.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button><div style="font-weight:900;font-size:18px;margin-bottom:4px">' +
       esc(title) + '</div><p class="mk-sub" style="margin-bottom:16px">' + esc(sub) + '</p>' +
-      buttons.map(function (b, i) {
-        return (i ? '<div style="height:10px"></div>' : '') +
-          '<button class="' + b.cls + '" data-i="' + i + '">' + esc(b.label) + '</button>';
-      }).join('') + '</div>';
+      '<div class="mk-sheet-btns">' + buttons.map(function (b, i) {
+        return '<button class="' + b.cls + '" data-i="' + i + '">' + esc(b.label) + '</button>';
+      }).join('') + '</div></div>';
     document.body.appendChild(m);
     var cb = m.querySelector('[data-close]');
     if (cb) cb.onclick = function () { m.remove(); render(); };
@@ -1444,7 +1442,7 @@
     renderHome();
   }
   function leaveBtn() {
-    return '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-leave">' +
+    return '<div style="height:10px"></div><button class="mk-btn danger" id="btn-leave">' +
       t('leaveRoom') + '</button>';
   }
   function bindLeave() {
@@ -1956,8 +1954,7 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('rulebook') + '</div>' +
       '<p class="mk-sub" style="margin-bottom:12px">' + t('setupDesc', { n: playersList().length }) + '</p>' +
-      '<div class="mk-role-cols">' + rows + '</div>' +
-      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+      '<div class="mk-role-cols">' + rows + '</div>' + '</div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
@@ -1976,7 +1973,7 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\uD83D\uDCE2 ' + esc(t('notice')) + '</div>' +
       rows +
-      '<button class="mk-btn ghost" data-close style="margin-top:14px">' + t('close') + '</button></div>';
+      '</div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
@@ -2321,8 +2318,7 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\u26A1 ' +
       esc(t('skillResultBtn')) + '</div>' +
-      (rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>') +
-      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+      (rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>') + '</div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
