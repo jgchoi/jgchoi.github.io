@@ -49,7 +49,7 @@
 - 최후변론·찬반·찬반 결과는 한 페이지(v1.1.14): 상단 변론자 아바타+이름, 30초 타이머(초.백분의일초, 줄어드는 바, 10초 미만 빨강+펄스) 자리가 투표현황/공개 박스로 같은 높이 교체(레이아웃 이동 없음), 생존자 아바타에 👍👎❓ 실시간, 하단 고정 [사형 찬성][사형 반대] 2분할 버튼은 변론 중 disabled. 결과도 같은 페이지에서 Got it/10초(죽은 사람 제외). 타이머 갱신은 숫자만 바꾼다.
 - 단계 전환 스낵바 없음(v1.3.50 제거). 특수→의심 전환 안내 스낵바도 없음.
 - 아래 캡션은 현재 상태와 일치해야 한다(선택 전/후 문구 구분).
-- 배경: 비 오는 골목 일러스트(assets/bg-alley.webp). 역할 확인 단계만 스포트라이트 배경(assets/bg-rolecheck.webp).
+- 배경: 비 오는 골목 일러스트(assets/bg-alley.webp). 역할 확인 단계만 카드 배경(assets/bg-rolecheck.webp).
 
 ## 기술
 - 정적 파일: index.html, app.js, app.css, game.js(순수 로직), i18n.js, firebase-config.js, database.rules.json, assets/.
