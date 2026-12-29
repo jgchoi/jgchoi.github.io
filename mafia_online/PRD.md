@@ -172,3 +172,5 @@
 - 언어 토글 English 쪽 아이콘을 🌐에서 🇨🇦 캐나다 국기로 변경(홈·설정 공통).
 
 - v1.3.72: home create/join buttons get click fallback (deduped with tapScroll); empty nickname scrolls to and flags the nickname field (error line was off-screen below create button, reading as a dead button); createRoom waits for auth uid instead of writing as null.
+
+- v1.3.74: 로비→역할 확인(카드 배경 1.4s 크로스페이드+콘텐츠 페이드), 역할 확인→밤/낮(카드 배경 2.2s 페이드아웃 + 해/달 6s 궤도 진입) 전환 애니메이션.

@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.73';
+  var APP_VERSION = '1.3.74';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -36,6 +36,7 @@
   // never blocks gameplay taps.
   var DAY_PHASES = ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'];
   var skyTheta = 45, skyTarget = null, skyRaf = null, skyEl = null;
+  var skyRole = 0, skyPrevPhase = '', skyRoleRaf = null; // lobby<->roleCheck<->night/day crossfade (v1.3.74)
   function ensureSky() {
     if (skyEl) return skyEl;
     skyEl = document.createElement('div');
@@ -48,7 +49,7 @@
     }
     skyEl.innerHTML = '<div class="mk-sky-night"></div><div class="mk-sky-day"></div>' +
       '<div class="mk-sky-dusk"></div><div class="mk-sky-stars">' + stars + '</div>' +
-      '<div class="mk-orb mk-moon"></div><div class="mk-orb mk-sun"></div><div class="mk-sky-shade"></div>';
+      '<div class="mk-orb mk-moon"></div><div class="mk-orb mk-sun"></div><div class="mk-sky-role"></div><div class="mk-sky-shade"></div>';
     app.parentElement.insertBefore(skyEl, app);
     window.addEventListener('resize', function () { renderSky(); });
     return skyEl;
@@ -58,7 +59,8 @@
     var W = window.innerWidth, H = window.innerHeight;
     var rad = skyTheta * Math.PI / 180;
     var p = 0.5 - 0.5 * Math.sin(rad + Math.PI / 4);
-    skyEl.querySelector('.mk-sky-day').style.opacity = p;
+    skyEl.querySelector('.mk-sky-day').style.opacity = p * (1 - skyRole);
+    skyEl.querySelector('.mk-sky-role').style.opacity = skyRole;
     skyEl.querySelector('.mk-sky-dusk').style.opacity = Math.sin(p * Math.PI) * 0.95;
     skyEl.querySelector('.mk-sky-stars').style.opacity = 1 - p;
     skyEl.querySelector('.mk-sky-shade').style.opacity = 1 - p * 0.3; // dark UI stays readable on day bg
@@ -76,8 +78,10 @@
       var out = Math.max(-x, x - W, -y, y - H, 0);
       el.style.opacity = Math.max(0, Math.min(1, 1 - out / 23));
     }
-    orb(skyEl.querySelector('.mk-sun'), skyTheta);
-    orb(skyEl.querySelector('.mk-moon'), skyTheta + 180);
+    var orbsOn = skyPrevPhase !== 'lobby' && skyPrevPhase !== 'roleCheck' && skyPrevPhase !== '';
+    skyEl.querySelector('.mk-sun').style.display = orbsOn ? '' : 'none';
+    skyEl.querySelector('.mk-moon').style.display = orbsOn ? '' : 'none';
+    if (orbsOn) { orb(skyEl.querySelector('.mk-sun'), skyTheta); orb(skyEl.querySelector('.mk-moon'), skyTheta + 180); }
   }
   function animateSky(toDay) {
     cancelAnimationFrame(skyRaf);
@@ -91,6 +95,24 @@
     }
     skyRaf = requestAnimationFrame(step);
   }
+  function animateSkyRole(to, dur) {
+    cancelAnimationFrame(skyRoleRaf);
+    var from = skyRole, t0 = performance.now();
+    function step(now) {
+      var t = Math.min(1, (now - t0) / dur);
+      var e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      skyRole = from + (to - from) * e;
+      renderSky();
+      if (t < 1) skyRoleRaf = requestAnimationFrame(step);
+    }
+    skyRoleRaf = requestAnimationFrame(step);
+  }
+  function phaseEnterFx() {
+    app.classList.remove('mk-phase-enter');
+    void app.offsetWidth; // restart animation
+    app.classList.add('mk-phase-enter');
+    setTimeout(function () { app.classList.remove('mk-phase-enter'); }, 1000);
+  }
   function updateScreenBg() {
     var s = app.parentElement;
     if (!s) return;
@@ -101,14 +123,34 @@
     s.classList.toggle('day-bg', isDay);
     ensureSky();
     var active = isDay || isNight;
-    skyEl.style.display = active ? '' : 'none';
+    var inRoom = active || phase === 'lobby' || phase === 'roleCheck';
+    skyEl.style.display = inRoom ? '' : 'none';
     s.classList.toggle('dn-active', active);
-    if (!active) { skyTarget = null; cancelAnimationFrame(skyRaf); skyTheta = 45; return; }
+    var prev = skyPrevPhase;
+    if (phase !== prev) {
+      skyPrevPhase = phase;
+      if (prev === 'lobby' && phase === 'roleCheck') {
+        skyTheta = -135; skyTarget = null; // moon waits opposite; rises into night
+        animateSkyRole(1, 1400); phaseEnterFx();
+      } else if (prev === 'roleCheck' && active) {
+        // Card bg melts away while sun/moon orbit in (6s, like day/night).
+        if (isDay) skyTheta = 45; // sunrise from night state
+        skyTarget = isDay ? 1 : 0;
+        animateSkyRole(0, 2200); phaseEnterFx(); animateSky(skyTarget);
+        return;
+      } else if (phase === 'roleCheck') {
+        skyTheta = -135; skyTarget = null; skyRole = 1;
+      } else if (phase === 'lobby') {
+        skyTarget = null; cancelAnimationFrame(skyRaf); skyTheta = 45;
+        if (prev) animateSkyRole(0, 900); else skyRole = 0;
+      }
+    }
+    if (!active) { renderSky(); return; }
     var target = isDay ? 1 : 0;
     if (skyTarget === null) {
-      // First entry (roleCheck -> night, or refresh mid-game): snap.
+      // Refresh mid-game: snap to current day/night.
       skyTheta = target ? 225 : 45;
-      skyTarget = target;
+      skyTarget = target; skyRole = 0;
       renderSky();
     } else if (skyTarget !== target) {
       skyTarget = target;
