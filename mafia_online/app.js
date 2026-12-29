@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.17';
+  var APP_VERSION = '1.3.18';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -711,7 +711,7 @@
       var waitingN = alive.filter(function (id) {
         var r = roles[id];
         // Suspicion-pick-only roles never block the night.
-        if (r === 'citizen' || r === 'politician' || r === 'traitor') return false;
+        if (r === 'citizen' || r === 'politician' || r === 'traitor' || r === 'medium') return false;
         if (r === 'loverA' || r === 'loverB') return day === 1 && !(acts[id] && acts[id].done);
         if (day === 1 && (r === 'doctor' || r === 'medium' || r === 'soldier')) return false;
         if (r === 'mafia' && day > 1) return !agreed;
@@ -2195,7 +2195,7 @@
   // (or idle time) gives their role away. Suspicion never blocks night.
   function suspicionReady(mine, role) {
     var m = state.meta;
-    if (role === 'citizen' || role === 'politician') return true;
+    if (role === 'citizen' || role === 'politician' || role === 'medium') return true;
     if (role === 'loverA' || role === 'loverB') return m.day > 1 || !!mine.done;
     if (m.day === 1 && (role === 'doctor' || role === 'medium' || role === 'soldier')) return true;
     if (role === 'police') return !!mine.done && nightAckKey === nightAckKeyNow();
@@ -2483,14 +2483,10 @@
       });
       bindHoldRole(); return;
     }
-    if (role === 'medium' || role === 'soldier') {
+    if (role === 'soldier') {
       // No pick of their own: suspicion circle right away; tapping a
       // suspect (or Got it) marks them done so the night can move on.
-      var hist = (state.secret.mediumHistory || []).slice();
-      var today = hist.find(function (e) { return e.night === m.day; });
-      var sub = role === 'medium'
-        ? (today && today.kind === 'none' ? t('noCheckToday') : t('mediumDesc'))
-        : (state.secret.investigatedBy
+      var sub = (state.secret.investigatedBy
           ? t('policeInvestigatedYouNight', { name: state.secret.investigatedBy.name, n: state.secret.investigatedBy.night })
           : t('nobodyInvestigatedYou')) + ' · ' +
           t(state.secret.soldierShieldUsed ? 'shieldUsed' : 'shieldReady');
