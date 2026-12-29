@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.68';
+  var APP_VERSION = '1.3.69';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -811,7 +811,19 @@
       var ready = (state.allActions || {}).ready || {};
       var waiting = playersList().filter(function (p) { return !ready[p.id]; }).map(function (p) { return p.id; });
       syncWaiting(waiting);
-      if (!waiting.length && playersList().length >= 3) beginNight(1);
+      if (waiting.length || playersList().length < 3) {
+        if (m.phaseEndsAt) setMeta({ phaseEndsAt: null }); // not all ready: cancel countdown
+        return;
+      }
+      // All roles checked: same 10s countdown as night end before
+      // night 1 begins, so the last checker can actually read the card.
+      if (!m.phaseEndsAt) {
+        setMeta({ phaseEndsAt: Date.now() + NIGHT_END_SEC * 1000 });
+        return;
+      }
+      scheduleHost(m.phaseEndsAt - Date.now(), function () {
+        if (state.meta.phase === 'roleCheck') beginNight(1);
+      });
       return;
     }
 
@@ -1501,8 +1513,8 @@
   // so CSS animations (status badge, glow) are not restarted every second.
   setInterval(function () {
     var m = state.meta;
-    if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result', 'night'].indexOf(m.phase) < 0)) return;
-    if (m.phase === 'night') {
+    if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result', 'night', 'roleCheck'].indexOf(m.phase) < 0)) return;
+    if (m.phase === 'night' || m.phase === 'roleCheck') {
       var ncMs2 = Math.max(0, m.phaseEndsAt - Date.now());
       var ncNum = document.querySelector('.mk-nc-num');
       if (ncNum) ncNum.textContent = Math.ceil(ncMs2 / 1000);
@@ -2379,7 +2391,8 @@
         '<div class="mk-rolecard' + (roleViewed || ready ? '' : ' glow-card') +
         '" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
         '<p class="rd" style="margin-top:14px">' + t('holdCard') + '</p></div></div>' +
-        '<div class="mk-spacer"></div>';
+        '<div class="mk-spacer"></div>' +
+        (m.phaseEndsAt ? transitionCountdownHtml('\uD83C\uDF19') : ''); // role check -> night
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
       var show = function () {
@@ -2540,6 +2553,17 @@
     }
     return false;
   }
+  // 10s transition countdown pill. Emoji shows where you are going:
+  // \uD83C\uDF19 into night (role check done), \u2600\uFE0F into day (night actions done).
+  function transitionCountdownHtml(emoji) {
+    var m = state.meta || {};
+    if (!m.phaseEndsAt) return '';
+    var ms = Math.max(0, m.phaseEndsAt - Date.now());
+    return '<div class="mk-night-countdown" aria-hidden="true"><span>' + emoji +
+      ' <b class="mk-nc-num">' + Math.ceil(ms / 1000) +
+      '</b></span><i style="width:' +
+      Math.min(100, ms / (NIGHT_END_SEC * 1000) * 100) + '%"></i></div>';
+  }
   function nightSegmentHtml(mode) {
     // Glow chain: a pending pick OR unseen skill info lights the
     // special segment (and the menu button on the citizen side, and
@@ -2556,14 +2580,7 @@
         '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>'
       : '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
         '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>';
-    var mNc = state.meta || {};
-    var nc = '';
-    if (mNc.phase === 'night' && mNc.phaseEndsAt) {
-      var ncMs = Math.max(0, mNc.phaseEndsAt - Date.now());
-      nc = '<div class="mk-night-countdown" aria-hidden="true"><span>\u2600\uFE0F <b class="mk-nc-num">' +
-        Math.ceil(ncMs / 1000) + '</b></span><i style="width:' +
-        Math.min(100, ncMs / (NIGHT_END_SEC * 1000) * 100) + '%"></i></div>';
-    }
+    var nc = transitionCountdownHtml('\u2600\uFE0F'); // night -> day
     return nc + '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
       btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>' + sideBtn + '</div>';
