@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.21';
+  var APP_VERSION = '1.3.22';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -711,10 +711,12 @@
       var waitingN = alive.filter(function (id) {
         var r = roles[id];
         // Suspicion-pick-only roles never block the night.
-        if (r === 'citizen' || r === 'politician' || r === 'traitor' || r === 'medium') return false;
-        if (r === 'loverA' || r === 'loverB' || r === 'soldier') return false;
+        if (r === 'citizen' || r === 'politician' || r === 'traitor') return false;
+        // Medium/soldier/lovers must check their Skill result each night:
+        // pressing the Skill button records done (former Got it effect).
+        if (r === 'medium' || r === 'soldier' || r === 'loverA' || r === 'loverB') return !(acts[id] && acts[id].done);
         if (r === 'mafia' && day === 1) return false;
-        if (day === 1 && (r === 'doctor' || r === 'medium' || r === 'soldier')) return false;
+        if (day === 1 && r === 'doctor') return false;
         if (r === 'mafia' && day > 1) return !agreed;
         return !(acts[id] && acts[id].done);
       });
@@ -1885,17 +1887,17 @@
     var m = state.meta;
     var selecting = ['roleCheck', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
-      '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
+      '<div class="mk-sb-row1"><button class="mk-gear inbar" id="sb-notice" aria-label="' + esc(t('notice')) + '">\uD83D\uDCE2</button>' +
+      '<span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
       '<button class="mk-gear inbar' + (seenRulebookBtn ? '' : ' mk-icon-glow') + '" id="btn-rulebook" aria-label="' + esc(t('rulebook')) + '">' +
       BOOK_SVG + '</button>' +
       '<button class="mk-gear inbar mk-histbtn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-myinfo" aria-label="' +
-        esc(t('historyBtn')) + '">\uD83E\uDEAA</button>' +
-      '<button class="mk-gear inbar" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '">\u26A1</button>' +
-      '<button class="mk-gear inbar" id="sb-notice" aria-label="' + esc(t('notice')) + '">\uD83D\uDCE2</button>' +
+        esc(t('historyBtn')) + '">\uD83C\uDFB4</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
+      '<button class="mk-skill-fab' + (['vote','defense','yesno','voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
@@ -1962,7 +1964,7 @@
     var hb = document.getElementById('btn-myinfo');
     tap(hb, function (e) { e.stopPropagation(); if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); hb.classList.remove('mk-icon-glow'); } showHistory(); });
     var sr = document.getElementById('btn-skillresult');
-    tap(sr, function (e) { e.stopPropagation(); showSkillResult(); });
+    tap(sr, function (e) { e.stopPropagation(); recordSkillCheck(); showSkillResult(); });
     var noticeEl = document.getElementById('sb-notice');
     tap(noticeEl, function (e) { e.stopPropagation(); showNotice(); });
     maybeBanner();
@@ -2293,8 +2295,19 @@
         '" data-night-view="' + view + '">' + label + '</button>';
     };
     return '<div class="mk-segment">' +
-      btn('special', '\u2460 ' + esc(t('segSpecial'))) +
-      btn('suspect', '\u2461 ' + esc(t('segSuspect'))) + '</div>';
+      btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
+      btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>';
+  }
+  function recordSkillCheck() {
+    var m = state.meta, role = state.secret && state.secret.role;
+    if (!m || m.phase !== 'night' || !roomRef) return;
+    if (['medium', 'soldier', 'loverA', 'loverB'].indexOf(role) < 0) return;
+    var k = 'n' + m.day;
+    state.allActions = state.allActions || {};
+    state.allActions[k] = state.allActions[k] || {};
+    if (state.allActions[k][uid] && state.allActions[k][uid].done) return;
+    state.allActions[k][uid] = { done: true };
+    roomRef.child('actions/' + k + '/' + uid).set({ done: true });
   }
   function showSkillResult() {
     var rows = historyRowsHtml();
@@ -2314,7 +2327,7 @@
     var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
     el.innerHTML = '<div class="sheet mk-drawer"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
-      '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\uD83E\uDEAA ' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\uD83C\uDFB4 ' +
       esc(t('historyBtn')) + '</div>' +
       (state.secret ? '<div class="mk-rolecard mk-info-card">' +
         roleCardHtml(state.secret.role) + '</div>' : '') +
