@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.14';
+  var APP_VERSION = '1.3.15';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1089,6 +1089,40 @@
     var b = document.getElementById('btn-settings');
     tap(b, function (e) { e.stopPropagation(); showSettings(); });
   }
+
+  var debugMode = localStorage.getItem('mafia-debug') === '1';
+  function debugSetRole(role) {
+    if (mode !== 'host' || !roomRef) return;
+    var others = playersList().filter(function (q) { return q.id !== uid; });
+    var day = (state.meta && state.meta.day) || 1;
+    var sec = { role: role, policeHistory: {}, mediumHistory: [], soldierShieldUsed: false,
+      gameId: state.meta && state.meta.gameId };
+    function roleOf(q) { return (state.allSecret[q.id] || {}).role; }
+    if (role === 'mafia') {
+      var mates = others.filter(function (q) { return roleOf(q) === 'mafia'; }).slice(0, 2);
+      if (!mates.length) mates = others.slice(0, 2);
+      sec.teammates = mates.map(function (q) { return q.nick; });
+      sec.teammateIds = mates.map(function (q) { return q.id; });
+    }
+    if (role === 'loverA' || role === 'loverB') {
+      if (others[0]) sec.loverName = others[0].nick;
+    }
+    if (role === 'police') {
+      others.slice(0, 4).forEach(function (q, i) {
+        sec.policeHistory[q.id] = { result: roleOf(q) === 'mafia' ? 'mafia' : 'citizen', night: Math.max(1, day - 1) };
+      });
+    }
+    if (role === 'medium') {
+      sec.mediumHistory = others.slice(0, 3).map(function (q, i) {
+        return { night: i + 2, kind: 'executed', name: q.nick, result: roleOf(q) === 'mafia' ? 'mafia' : 'citizen' };
+      });
+    }
+    if (role === 'soldier') {
+      var cop = others.filter(function (q) { return roleOf(q) === 'police'; })[0] || others[0];
+      if (cop) sec.investigatedBy = { name: cop.nick, night: Math.max(1, day - 1) };
+    }
+    roomRef.child('secret/' + uid).set(sec);
+  }
   function showSettings() {
     var m = state.meta || {};
     var hostOpts = '';
@@ -1107,6 +1141,19 @@
     if (mode === 'host') {
       hostOpts += '<button class="mk-opt" data-act="bgm">' +
         t(bgmMuted ? 'bgmOff' : 'bgmOn') + '<small>' + t('bgmSub') + '</small></button>';
+    }
+    if (mode === 'host') {
+      hostOpts += '<button class="mk-opt" data-act="debug">' +
+        t(debugMode ? 'debugOn' : 'debugOff') + '<small>' + t('debugSub') + '</small></button>';
+      if (debugMode) {
+        hostOpts += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' +
+          ['mafia','traitor','police','doctor','medium','soldier','politician','loverA','citizen'].map(function (r) {
+            var on = state.secret && state.secret.role === r;
+            return '<button class="mk-opt" data-debug-role="' + r + '" style="width:auto;padding:8px 12px' +
+              (on ? ';border-color:#e8c15a;color:#e8c15a' : '') + '">' +
+              esc(G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en) + '</button>';
+          }).join('') + '</div>';
+      }
     }
     var who = mode === 'host' ? t('host') : t('participant');
     var blocking = '';
@@ -1159,6 +1206,9 @@
       }
       close();
     };
+    el.querySelectorAll('[data-debug-role]').forEach(function (b) {
+      b.onclick = function () { debugSetRole(b.dataset.debugRole); el.remove(); render(); };
+    });
     el.querySelectorAll('[data-act]').forEach(function (b) {
       b.onclick = function () {
         var act = b.dataset.act;
@@ -1174,6 +1224,11 @@
             { label: t('stopGame'), cls: 'mk-btn danger', fn: toLobby },
             { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
+          return;
+        } else if (act === 'debug') {
+          debugMode = !debugMode;
+          localStorage.setItem('mafia-debug', debugMode ? '1' : '0');
+          showSettings();
           return;
         } else if (act === 'bgm') {
           bgmMuted = !bgmMuted;
