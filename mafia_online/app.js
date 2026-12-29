@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.37';
+  var APP_VERSION = '1.3.38';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1987,21 +1987,6 @@
       : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
     return emoji + (names[m.phase] || m.phase || '');
   }
-  function myStatus() {
-    var m = state.meta, me = myPlayer();
-    if (!me.alive && m.phase !== 'roleCheck') return null;
-    var waiting = (state.pub || {}).waiting || [];
-    var iWait = waiting.indexOf(uid) >= 0;
-    if (['roleCheck', 'night', 'vote', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
-      if (m.phase === 'yesno' && uid === m.defenseTarget) return ['done', t('onTrialShort')];
-      return iWait ? ['need', t('myTurnNeed')] : ['done', t('myTurnDone')];
-    }
-    if (m.phase === 'discuss') return ['done', t('discussing')];
-    if (m.phase === 'defense') {
-      return ['done', uid === m.defenseTarget ? t('defending') : t('listeningDefense')];
-    }
-    return ['done', t('checking')];
-  }
   function commonSection() {
     var m = state.meta;
     var selecting = ['roleCheck', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
@@ -2237,9 +2222,6 @@
         '<div class="mk-rolecard' + (roleViewed || ready ? '' : ' glow-card') +
         '" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
         '<p class="rd" style="margin-top:14px">' + t('holdCard') + '</p></div></div>' +
-        '<p class="mk-note">' + t('keepSecret') + '</p>' +
-        '<p class="mk-note" style="margin-top:11px">' +
-        t(ready ? 'readyWaiting' : 'night1Starts') + '</p>' +
         '<div class="mk-spacer"></div>';
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
@@ -2247,11 +2229,7 @@
         roleCardHeld = true;
         if (!state.secret) {
           inner.innerHTML = '<div class="q">?</div><p class="rd" style="margin-top:14px">' + t('loadingRole') + '</p>';
-          roomRef.child('secret/' + uid).once('value').then(function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); if (state.secret) show(); });
-            var iv = setInterval(function () {
-            if (!roleCardHeld) { clearInterval(iv); return; }
-            if (state.secret) { clearInterval(iv); show(); }
-          }, 200);
+          roomRef.child('secret/' + uid).once('value').then(function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); if (state.secret && roleCardHeld) show(); });
           return;
         }
         inner.innerHTML = roleCardHtml(state.secret.role);
