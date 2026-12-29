@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.25';
+  var APP_VERSION = '1.3.26';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -36,7 +36,7 @@
   function resetLocalGameState() {
     roleViewed = false; roleFlyDone = false; roleCardHeld = false;
     histOpen = false; lastBannerKey = ''; lastWaitingJson = '';
-    resolvedNightKey = '';
+    resolvedNightKey = ''; begunNightKey = '';
     nightAckKey = ''; nightViewSpecial = ''; nightViewKey = ''; lastNightMode = '';
     clearTimeout(hostTimer); hostTimer = null;
   }
@@ -444,6 +444,10 @@
         clearTimeout(hostTimer); hostTimer = null;
       }
     }
+    // Once the game has moved past night, a later return to the same
+    // night (e.g. a delayed duplicate phase write) must be resolvable
+    // again; the guard only blocks duplicates while still in night.
+    if (state.meta && state.meta.phase !== 'night') resolvedNightKey = '';
     if (state.rawSecret !== undefined) state.secret = freshSecret(state.rawSecret);
     ensureOwnNightListener();
     if (!state.meta) return;
@@ -846,7 +850,15 @@
       kind: kind, name: name || null, ts: Date.now()
     });
   }
+  var begunNightKey = '';
   function beginNight(day) {
+    // hostDrive can run several times before the phase write echoes
+    // back; duplicate beginNight writes landing after the night has
+    // already resolved would revert the game to night and stall it
+    // (resolvedNightKey then blocks re-resolving). Once per game/day.
+    var beginKey = ((state.meta && state.meta.gameId) || '') + ':' + day;
+    if (begunNightKey === beginKey) return;
+    begunNightKey = beginKey;
     // medium history entry for tonight
     var roles = rolesMap();
     var mediumIds = Object.keys(roles).filter(function (id) { return roles[id] === 'medium'; });
