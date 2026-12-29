@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.12';
+  var APP_VERSION = '1.3.13';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1842,12 +1842,6 @@
   }
   function commonSection() {
     var m = state.meta;
-    var notices = noticeList();
-    var latest = notices.length ? notices[notices.length - 1] : null;
-    var noticeLine = latest ? noticeText(latest) : t('gameStartedNotice');
-    var hist = notices.slice().reverse().map(function (n) {
-      return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
-    }).join('');
     var selecting = ['roleCheck', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
@@ -1860,9 +1854,7 @@
       '<button class="mk-gear inbar" id="sb-notice" aria-label="' + esc(t('notice')) + '">\uD83D\uDCE2</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
-      (histOpen ? '<div class="mk-sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span></div>' +
-        (hist ? '<div class="mk-sb-hist">' + hist + '</div>' : '') : '') +
-      '</div></div><div class="mk-status-pad' + (histOpen ? ' tall' : '') + '"></div>' +
+      '</div></div><div class="mk-status-pad"></div>' +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
@@ -1904,6 +1896,24 @@
     el.onclick = function (e) { if (e.target === el) close(); };
     bindRoleHelp(el);
   }
+
+  function showNotice() {
+    var notices = noticeList();
+    var rows = notices.slice().reverse().map(function (n) {
+      return '<div class="mk-notice-row"><b>' + esc(t('dayN', { n: n.day })) + '</b><span>' +
+        esc(noticeText(n)) + '</span></div>';
+    }).join('') || '<div class="mk-notice-row"><span>' + esc(t('gameStartedNotice')) + '</span></div>';
+    var el = document.createElement('div'); el.className = 'mk-menu';
+    el.innerHTML = '<div class="sheet mk-notice-sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\uD83D\uDCE2 ' + esc(t('notice')) + '</div>' +
+      rows +
+      '<button class="mk-btn ghost" data-close style="margin-top:14px">' + t('close') + '</button></div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); render(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
+  }
   function bindCommon() {
     bindGear(); bindHoldRole();
     var rb = document.getElementById('btn-rulebook');
@@ -1911,7 +1921,7 @@
     var hb = document.getElementById('btn-history');
     tap(hb, function (e) { e.stopPropagation(); if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); hb.classList.remove('mk-icon-glow'); } showHistory(); });
     var noticeEl = document.getElementById('sb-notice');
-    tap(noticeEl, function () { histOpen = !histOpen; render(); });
+    tap(noticeEl, function (e) { e.stopPropagation(); showNotice(); });
     maybeBanner();
   }
   function maybeBanner() {

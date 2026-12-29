@@ -305,3 +305,7 @@ button{font-family:inherit}
   .mk-skill-head{display:flex;align-items:center;gap:8px;font-weight:900;font-size:16px;margin-bottom:5px}
   .mk-skill-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#e8c15a;color:#191408;font-size:13px;font-weight:900;flex:none}
   .mk-skill-now{margin-left:auto;font-size:12px;font-weight:900;color:#e8c15a}
+
+  .mk-notice-sheet{max-height:80dvh;overflow:auto}
+  .mk-notice-row{display:flex;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:14.5px;font-weight:700;text-align:left}
+  .mk-notice-row b{color:#e8c15a;flex:none}
