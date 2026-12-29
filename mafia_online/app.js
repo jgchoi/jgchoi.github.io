@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.30';
+  var APP_VERSION = '1.3.31';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -108,6 +108,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function brand() { return '<div class="mk-brand" style="font-size:19px">MAFIA</div>'; }
+  function topBar(right) { return '<div class="mk-topbar">' + brand() + right + '</div>'; }
   function langToggle() {
     return '<div class="mk-lang"><button data-lang="ko" class="' + (lang === 'ko' ? 'on' : '') + '">한글</button>' +
       '<button data-lang="en" class="' + (lang === 'en' ? 'on' : '') + '">English</button></div>';
@@ -130,11 +131,14 @@
   function nickOf(id) { return (state.players[id] || {}).nick || '?'; }
   function av(n) { return '<span class="mk-av">' + esc((n || '?')[0]) + '</span>'; }
   function plist(list, waitingIds, kickable) {
-    return '<div class="mk-players">' + list.map(function (p) {
+    return '<div class="mk-avgrid">' + list.map(function (p) {
       var wait = waitingIds && waitingIds.indexOf(p.id) >= 0;
       var kick = kickable && p.id !== uid;
-      return '<span class="mk-p' + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '">' +
-        esc(p.nick) + (kick ? '<button class="mk-kickbtn" data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" aria-label="' + esc(t('kick')) + '" title="' + esc(t('kick')) + '">\u00d7</button>' : '') + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
+      return '<div class="mk-avp' + (p.id === uid ? ' me' : '') + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '">' +
+        '<div class="av">\uD83D\uDC64' +
+        (kick ? '<button class="mk-kickbtn" data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" aria-label="' + esc(t('kick')) + '" title="' + esc(t('kick')) + '">\u00d7</button>' : '') +
+        (wait ? '<span class="mk-waitdot"></span>' : '') + '</div>' +
+        '<div class="nm">' + esc(p.nick) + (p.id === uid ? ' (' + t('me') + ')' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function yesnoChips() {
@@ -183,7 +187,7 @@
 
   // ---------- entry screens ----------
   function renderHome() {
-    app.innerHTML = brand() + langToggle() +
+    app.innerHTML = topBar(langToggle()) +
       '<div class="mk-h">' + t('joinGame') + '</div>' +
       '<p class="mk-sub">' + t('joinDesc') + '</p><div style="height:18px"></div>' +
       '<div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
@@ -337,7 +341,7 @@
   function waitForHost(nick) {
     myNick = nick;
     localStorage.setItem('mafia-nick', nick);
-    app.innerHTML = brand() + langToggle() +
+    app.innerHTML = topBar(langToggle()) +
       '<div class="mk-h">' + t('waitingHost') + '</div>' +
       '<p class="mk-sub">' + t('waitingHostDesc') + '</p>' +
       '<div class="mk-spacer"></div>' +
@@ -1094,8 +1098,8 @@
   // ---------- rendering ----------
   var GEAR_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
   function gearRow() {
-    return '<div class="mk-gearow"><button class="mk-gear" id="btn-settings" aria-label="' +
-      esc(t('settings')) + '">' + GEAR_SVG + '</button></div>';
+    return '<button class="mk-gear" id="btn-settings" aria-label="' +
+      esc(t('settings')) + '">' + GEAR_SVG + '</button>';
   }
   function bindGear() {
     var b = document.getElementById('btn-settings');
@@ -1407,7 +1411,7 @@
       return;
     }
     if (m.status === 'stopped') {
-      app.innerHTML = brand() + gearRow() + '<div class="mk-h">' + t('gameStopped') + '</div>' +
+      app.innerHTML = topBar(gearRow()) + '<div class="mk-h">' + t('gameStopped') + '</div>' +
         '<div class="mk-spacer"></div>' +
         (mode === 'host' ? '<button class="mk-btn" id="btn-lobby">' + t('backLobby') + '</button>' : '');
       bindGear();
@@ -1459,11 +1463,10 @@
   function renderLobby() {
     var list = playersList();
     if (mode === 'host') {
-      app.innerHTML = brand() + gearRow() +
-        '<div class="mk-h">' + t('roomOpen') + '</div><p class="mk-sub">' + t('scanOrCode') + '</p>' +
+      app.innerHTML = topBar(gearRow()) +
         qrCardHtml() +
         '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
-        t('playersJoined') + ' · ' + list.length + ' · ' + t('kickHint') + '</div>' + plist(list, null, true) +
+        t('playersJoined') + ' · ' + list.length + '</div>' + plist(list, null, true) +
         roleConfigHtml(true) +
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
@@ -1483,14 +1486,11 @@
         ]);
       });
     } else {
-      app.innerHTML = brand() + gearRow() +
-        '<div class="mk-h">' + t('roomOpen') + '</div>' +
-        '<p class="mk-sub">' + esc(myNick) + ' · ' + t('scanOrCode') + '</p>' +
-        qrCardHtml() +
-        '<div style="height:20px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
+      app.innerHTML = topBar(gearRow()) +
+        '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
         t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) + roleConfigHtml(false) +
-        '<div class="mk-spacer"></div><p class="mk-note">' + t('waitingStart') + '</p>' + leaveBtn() + versionFooter();
-      bindGear(); bindLeave(); drawQr(); bindRoleHelp(document);
+        '<div class="mk-spacer"></div>' + leaveBtn() + versionFooter();
+      bindGear(); bindLeave(); bindRoleHelp(document);
     }
   }
 
@@ -1525,7 +1525,7 @@
   function renderEnded() {
     var reveal = (state.pub || {}).reveal || [];
     var winner = ((state.pub || {}).result || {}).winner;
-    app.innerHTML = brand() + gearRow() +
+    app.innerHTML = topBar(gearRow()) +
       '<div class="mk-h" style="text-align:center;margin-top:8px">' +
       t(winner === 'mafia' ? 'mafiaWin' : 'citizensWin') + '</div>' +
       '<p class="mk-sub" style="text-align:center">' + t(winner === 'mafia' ? 'mafiaTookOver' : 'allMafiaGone') + '</p>' +

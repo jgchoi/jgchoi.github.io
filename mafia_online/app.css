@@ -52,7 +52,7 @@ button{font-family:inherit}
   .mk-btn .mk-en{color:rgba(36,23,3,.62)}
   .mk-btn.ghost .mk-en,.mk-btn.danger .mk-en{color:rgba(255,255,255,.66)}
   .mk-sel .mk-en{font-size:11px}
-  .mk-lang{position:absolute;top:28px;right:24px;display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:3px;z-index:2}
+  .mk-lang{position:static;flex:none;display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:3px;z-index:2}
   .mk-lang button{border:0;background:transparent;color:#9aa3c7;font:inherit;font-size:12px;font-weight:800;padding:6px 12px;border-radius:999px;cursor:pointer}
   .mk-lang button.on{background:#e8b34b;color:#241703}
   .mk-override{position:absolute;top:28px;right:24px;z-index:3;border:1px solid rgba(227,93,93,.55);background:rgba(227,93,93,.13);color:#ff9a9a;font:inherit;font-size:12px;font-weight:800;padding:7px 13px;border-radius:999px;cursor:pointer}
@@ -334,3 +334,14 @@ button{font-family:inherit}
   .mk-sheet-btns .mk-btn{flex:1;padding:16px 6px}
   .mk-opt.gold{background:linear-gradient(180deg,#f0c268,#dd9f35);color:#241703;border:0;font-weight:900;box-shadow:0 10px 24px rgba(221,159,53,.28)}
   .mk-kickbtn{width:20px;height:20px;border-radius:999px;border:1px solid rgba(227,93,93,.55);background:rgba(227,93,93,.16);color:#ff9a9a;font:inherit;font-size:13px;font-weight:900;line-height:1;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+
+  .mk-topbar{display:flex;align-items:center;justify-content:space-between;min-height:40px}
+  .mk-avgrid{display:flex;flex-wrap:wrap;gap:14px 10px}
+  .mk-avp{position:relative;width:64px;text-align:center}
+  .mk-avp .av{position:relative;width:52px;height:52px;margin:0 auto;border-radius:50%;background:#1a1f3d;border:2px solid #4a5288;display:flex;align-items:center;justify-content:center;font-size:27px}
+  .mk-avp.me .av{border-color:#f5c86b;background:#3a2c10}
+  .mk-avp.dead{opacity:.45}
+  .mk-avp.wait .av{border-color:rgba(232,179,75,.8)}
+  .mk-avp .nm{margin-top:5px;font-size:12.5px;font-weight:700;line-height:1.25;word-break:break-all}
+  .mk-avp .mk-kickbtn{position:absolute;top:-6px;right:-6px}
+  .mk-waitdot{position:absolute;right:1px;bottom:1px;width:11px;height:11px;border-radius:50%;background:#e35d5d;box-shadow:0 0 8px #e35d5d;border:2px solid #0b0e1f}
