@@ -428,8 +428,7 @@ button{font-family:inherit}
   @keyframes mk-tw{from{opacity:.25}to{opacity:1}}
   .mk-sky .mk-orb{inset:auto;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;will-change:transform,opacity;z-index:1}
   .mk-sun{background:radial-gradient(circle at 42% 40%,#fff7d6,#ffd968 55%,#f5a623);box-shadow:0 0 34px 14px rgba(255,190,70,.55),0 0 90px 42px rgba(255,150,50,.28)}
-  .mk-moon{background:radial-gradient(circle at 38% 36%,#ffffff,#dbe4f5 60%,#aebbd6);box-shadow:0 0 26px 8px rgba(190,210,255,.45),0 0 70px 30px rgba(140,170,255,.18)}
-  .mk-moon::after{content:'';position:absolute;inset:6px 16px auto auto;width:12px;height:12px;border-radius:50%;background:rgba(150,165,195,.5);box-shadow:-16px 18px 0 -3px rgba(150,165,195,.45),-4px 30px 0 -5px rgba(150,165,195,.4)}
+  .mk-moon{display:flex;align-items:center;justify-content:center;font-size:40px;line-height:1;filter:drop-shadow(0 0 14px rgba(190,210,255,.55))}
   .mk-sky-shade{background:linear-gradient(180deg,rgba(4,5,10,.55),rgba(4,5,10,.18) 40%,rgba(4,5,10,.78) 100%)}
   .mk-body{position:relative;z-index:1}
   .mk-screen.dn-active{background:#0b0e1f;color:var(--dn-ink)}

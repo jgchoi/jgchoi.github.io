@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.76';
+  var APP_VERSION = '1.3.77';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -65,7 +65,7 @@
     }
     skyEl.innerHTML = '<div class="mk-sky-night"></div><div class="mk-sky-day"></div>' +
       '<div class="mk-sky-dusk"></div><div class="mk-sky-stars">' + stars + '</div>' +
-      '<div class="mk-orb mk-moon"></div><div class="mk-orb mk-sun"></div><div class="mk-sky-role"></div><div class="mk-sky-shade"></div>';
+      '<div class="mk-orb mk-moon">\uD83C\uDF19</div><div class="mk-orb mk-sun"></div><div class="mk-sky-role"></div><div class="mk-sky-shade"></div>';
     app.parentElement.insertBefore(skyEl, app);
     window.addEventListener('resize', function () { renderSky(); });
     return skyEl;
@@ -1650,6 +1650,7 @@
   var roleCardHeld = false;
   function render() {
     updateScreenBg();
+    refreshSkillSheet(); // open skill sheet follows late-arriving secret data
     if (document.querySelector('.mk-menu')) return;
     if (roleCardHeld && state.meta && state.meta.phase === 'roleCheck') return;
     if (!state.meta || state.meta.phase !== 'night')    if (!mode) { renderHome(); return; }
@@ -2610,6 +2611,17 @@
     state.allActions[k][uid] = { done: true };
     roomRef.child('actions/' + k + '/' + uid).set({ done: true });
   }
+  // The skill sheet is static HTML; secret data (medium history,
+  // police/traitor result, soldier info) can land after it opens
+  // because meta and secret arrive on separate listeners. Refresh
+  // the rows in place so an early-opened sheet never shows stale info.
+  function refreshSkillSheet() {
+    var box = document.querySelector('.mk-skill-rows');
+    if (!box) return;
+    var rows = historyRowsHtml();
+    var html = rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>';
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
   function showSkillResult(auto) {
     var rows = historyRowsHtml();
     var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
@@ -2617,7 +2629,8 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\u26A1 ' +
       esc(t('skillResultBtn')) + '</div>' +
-      (rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>') + '</div>';
+      '<div class="mk-skill-rows">' +
+      (rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>') + '</div></div>';
     document.body.appendChild(el);
     var closed = false;
     function close() {
@@ -2651,12 +2664,21 @@
     if (['medium', 'soldier', 'loverA', 'loverB'].indexOf(role) < 0) return;
     if (!G.skillCheckNeeded(role, m.day, sec,
         m.lastExecuted ? m.lastExecuted.day : null)) return;
+    // Medium: lastExecuted (meta) can arrive before tonight's
+    // mediumHistory entry (secret). Wait for the entry itself so the
+    // auto-opened sheet shows tonight's result, not yesterday's.
+    // (Soldier/lovers triggers already read the secret fields that
+    // carry the info, so they cannot open ahead of their data.)
+    if (role === 'medium' && !(sec.mediumHistory || []).some(function (e) {
+      return e && e.night === m.day;
+    })) return;
     var mine = (((state.allActions || {})['n' + m.day] || {})[uid]) || {};
     if (mine.done) return;
     var key = (m.gameId || '') + ':' + m.day + ':' + role + ':' +
       (unseenSkillKey() || 'check');
     if (skillAutoOpenedKey === key) return;
     skillAutoOpenedKey = key;
+    nightViewSpecial = 'special'; // result-window roles land on Special
     showSkillResult(true);
   }
   function suspicionPick(id) {
@@ -2765,7 +2787,12 @@
       // action must NOT auto-switch to the Citizen tab. Only tapping
       // the segment switches sides.
       nightViewKey = viewKey;
-      nightViewSpecial = suspicionReady(mine, role) ? 'suspect' : 'special';
+      // Roles whose skill-result window opens tonight start on the
+      // Special tab (medium/soldier/lovers), like pick roles do.
+      nightViewSpecial = G.skillCheckNeeded(role, m.day, state.secret || {},
+        m.lastExecuted ? m.lastExecuted.day : null)
+        ? 'special'
+        : (suspicionReady(mine, role) ? 'suspect' : 'special');
       lastNightMode = nightViewSpecial;
     }
     var modeNow = nightModeNow(mine, role);
