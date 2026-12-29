@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.3';
+  var APP_VERSION = '1.3.4';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2174,11 +2174,9 @@
       var tp = playersList().find(function (x) { return x.nick === sec.traitorDetect.name; });
       if (tp) tags[tp.id] = { cls: sec.traitorDetect.result === 'mafia' ? 'bad' : 'good',
         label: t(sec.traitorDetect.result === 'mafia' ? 'mafia' : 'citizen') };
-    } else if (role === 'mafia') {
-      (sec.teammateIds || []).forEach(function (id) {
-        tags[id] = { cls: 'bad', label: t('teammate') };
-      });
     }
+    // Mafia teammates get NO tag on the night circle (over-shoulder
+    // privacy); they are listed only in the History drawer.
     return tags;
   }
   function historyRowsHtml() {
@@ -2335,9 +2333,11 @@
         : [state.secret.loverName].filter(Boolean);
       var dis1 = {}; alive.forEach(function (p) { dis1[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, {
-        title: t(role === 'mafia' ? 'meetTeammates' : 'yourLover'),
-        desc: t('night1NoKill'), list: alive, disabled: dis1, tags: tags, mySus: mySus,
-        bottom: nightBottom(names.length ? names.join(', ') : t('soloMafia'),
+        title: t(role === 'mafia' ? 'suspicionTitle' : 'yourLover'),
+        desc: t(role === 'mafia' ? 'suspicionDesc' : 'night1NoKill'),
+        list: alive, disabled: dis1, tags: tags, mySus: mySus,
+        bottom: nightBottom(role === 'mafia' ? t('historyHint')
+          : (names.length ? names.join(', ') : t('soloMafia')),
           t(mine.done ? 'doneWaitMorning' : 'pickToContinue'), nightGotIt(mine.done)) });
       bindNightGotIt(function () { setNightAction({ done: true }); });
       bindHoldRole(); return;
@@ -2406,13 +2406,14 @@
       ? t(mine.locked ? 'agreed' : 'mafiaSoloPick')
       : (leadId
         ? t('mafiaAgreeStatus', { n: leadIds.length, total: aliveMafiaIds.length,
-            names: leadIds.map(nickOf).join(', '), target: nickOf(leadId) }) +
+            names: leadIds.length, target: nickOf(leadId) }) +
           (agreed ? ' · ' + t('agreed') : '')
-        : t('mafiaAgreeStatus', { n: 0, total: aliveMafiaIds.length, names: '-', target: '-' }));
-    // Teammate picks as name tags on the target (mafia-only information).
+        : t('mafiaAgreeStatus', { n: 0, total: aliveMafiaIds.length, names: 0, target: '-' }));
+    // Teammate picks as anonymous count tags only: no names on screen,
+    // so an over-shoulder glance cannot tell who the mafia are.
     var mtags = {};
     Object.keys(byTarget).forEach(function (tid) {
-      mtags[tid] = { cls: 'bad', label: byTarget[tid].map(nickOf).join(', ') };
+      mtags[tid] = { cls: 'bad', label: String(byTarget[tid].length) };
     });
     // Show everyone (self + fellow mafia included) so the headcount matches
     // other players' screens; self/mates are simply unselectable.
@@ -2426,7 +2427,7 @@
     app.innerHTML = nightArenaHtml(head, { title: t('whoEliminate'),
       desc: t(aliveMafiaIds.length === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc'),
       list: alive, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus,
-      glow: !picks[uid],
+      glow: false,
       bottom: '<div class="r"' + (agreed ? ' style="color:#8fe6ae"' : '') + '>' +
         esc(agreeLine) + '</div>' });
     bindNightArena(function (id) {
