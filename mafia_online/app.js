@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.34';
+  var APP_VERSION = '1.3.35';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1455,29 +1455,48 @@
     var joinUrl = location.origin + location.pathname;
     try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
   }
-  // Lobby Players Joined: two columns. Left = me (big avatar, name,
-  // nickname field + change, photo upload). Right = everyone else.
+  // Lobby Players Joined: vertical sections. Top = me (big avatar
+  // centered, pencil badge expands name/photo edit). Avatar itself
+  // is a photo-picker entry point too (camera face when no photo);
+  // the edit panel's photo button is the second entry point.
+  // Below = everyone else, avatars wrapping horizontally.
   var lobbyNickDraft = null;
+  var lobbyEditOpen = false;
   function lobbyPlayersHtml(list, kickable) {
     var me = list.filter(function (pl) { return pl.id === uid; })[0] || { nick: myNick || '' };
     var others = list.filter(function (pl) { return pl.id !== uid; });
+    var face = validPhoto(me) ? avatarFace(me) : '\uD83D\uDCF7';
     return '<div class="mk-label" style="text-align:left;margin-bottom:9px">' +
       t('playersJoined') + ' \u00B7 ' + list.length + '</div>' +
-      '<div class="mk-lobby-cols"><div class="mk-lobby-me">' +
-      '<div class="mk-lobby-bigav">' + avatarFace(me) + '</div>' +
+      '<div class="mk-lobby-me">' +
+      '<div class="mk-lobby-avwrap">' +
+      '<label class="mk-lobby-bigav" for="in-photo" aria-label="' +
+      esc(t(validPhoto(me) ? 'photoChange' : 'photoUpload')) + '">' + face + '</label>' +
+      '<button class="mk-lobby-pencil" id="btn-lobby-edit" aria-label="' +
+      esc(t('editProfile')) + '" title="' + esc(t('editProfile')) + '">\u270F\uFE0F</button>' +
+      '</div>' +
       '<div class="mk-lobby-myname">' + esc(me.nick) + ' (' + t('me') + ')</div>' +
-      '<input id="in-lobby-nick" class="mk-input" maxlength="20" value="' +
-      esc(lobbyNickDraft !== null ? lobbyNickDraft : me.nick) + '">' +
-      '<button class="mk-btn" id="btn-lobby-rename">' + t('changeNick') + '</button>' +
-      '<label class="mk-btn ghost mk-photo-btn" for="in-photo">\uD83D\uDCF7 ' +
-      t(validPhoto(me) ? 'photoChange' : 'photoUpload') + '</label>' +
+      (lobbyEditOpen ?
+        '<div class="mk-lobby-edit">' +
+        '<input id="in-lobby-nick" class="mk-input" maxlength="20" value="' +
+        esc(lobbyNickDraft !== null ? lobbyNickDraft : me.nick) + '">' +
+        '<div class="mk-lobby-editrow">' +
+        '<label class="mk-btn ghost mk-photo-btn" for="in-photo">\uD83D\uDCF7 ' +
+        t(validPhoto(me) ? 'photoChange' : 'photoUpload') + '</label>' +
+        '<button class="mk-btn" id="btn-lobby-rename">' + t('saveNick') + '</button>' +
+        '</div></div>' : '') +
       '<input type="file" id="in-photo" accept="image/*" style="display:none">' +
-      '</div><div class="mk-lobby-others">' +
+      '</div>' +
+      '<div class="mk-lobby-others">' +
       (others.length ? plist(others, null, kickable)
-        : '<p class="mk-sub">' + t('noOthers') + '</p>') +
-      '</div></div>';
+        : '<p class="mk-sub" style="text-align:center">' + t('noOthers') + '</p>') +
+      '</div>';
   }
   function bindLobbyMe() {
+    tapScroll(document.getElementById('btn-lobby-edit'), function () {
+      lobbyEditOpen = !lobbyEditOpen;
+      render();
+    });
     var inp = document.getElementById('in-lobby-nick');
     if (inp) inp.oninput = function () { lobbyNickDraft = inp.value; };
     tapScroll(document.getElementById('btn-lobby-rename'), function () {
@@ -1486,7 +1505,7 @@
       var taken = playersList().some(function (pl) { return pl.id !== uid && pl.nick === v; });
       if (taken) { alert(t('nickTaken')); return; }
       myNick = v; localStorage.setItem('mafia-nick', v);
-      lobbyNickDraft = null;
+      lobbyNickDraft = null; lobbyEditOpen = false;
       if (mode === 'host') roomRef.child('players/' + uid + '/nick').set(v);
       else roomRef.child('claims/' + uid).set({ nick: v, at: Date.now() });
     });
