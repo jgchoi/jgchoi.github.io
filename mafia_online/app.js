@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.55';
+  var APP_VERSION = '1.3.56';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2182,7 +2182,7 @@
       bottom = myPlayer().alive
         ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack"' +
           (acked ? ' disabled style="opacity:.45"' : '') + '>\u2705 ' + t('gotIt') + '</button>'
-        : '<p class="mk-note" style="text-align:center">' + t('spectateDesc') + '</p>';
+        : '';
     } else {
       var dis = canVote ? '' : ' disabled';
       bottom = '<div class="mk-defbtns">' +
@@ -2249,10 +2249,7 @@
     var head = commonSection();
 
     var spectating = !me.alive && m.phase !== 'roleCheck';
-    if (spectating) {
-      head += '<p class="mk-note" style="text-align:center">' + t('spectateDesc') + '</p>';
-      if (m.phase === 'night') return renderPlayerNight(head);
-    }
+    if (spectating && m.phase === 'night') return renderPlayerNight(head);
     if (m.phase === 'roleCheck') {
       var ready = ((state.allActions || {}).ready || {})[uid];
       app.innerHTML = head +
@@ -2645,7 +2642,7 @@
     if (!myPlayer().alive) { // dead: same circle, view only
       var allDis = {}; alive.forEach(function (p) { allDis[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
-        desc: t('spectateDesc'), list: alive, disabled: allDis, tags: {},
+        list: alive, disabled: allDis, tags: {},
         mySus: null, showDots: true, mode: nightViewSpecial === 'special' ? 'special' : 'suspect', sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
       bindNightArena(function () {}); return;
     }
