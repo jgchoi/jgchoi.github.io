@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.38';
+  var APP_VERSION = '1.3.39';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -735,8 +735,21 @@
           policeHistory[id] = (state.allSecret[id] || {}).policeHistory || {};
         }
       });
+      var skillCheck = {};
+      alive.forEach(function (id) {
+        var sec = Object.assign({}, state.allSecret[id] || {});
+        // Police locked onto the soldier tonight: the soldier must
+        // check, even before the investigatedBy write echoes back.
+        if (roles[id] === 'soldier' && alive.some(function (pid) {
+          return roles[pid] === 'police' && acts[pid] && acts[pid].locked &&
+            acts[pid].pick === id;
+        })) sec.investigatedBy = { night: day };
+        skillCheck[id] = G.skillCheckNeeded(roles[id], day, sec,
+          state.meta.lastExecuted ? state.meta.lastExecuted.day : null);
+      });
       var waitingN = G.nightWaitingIds({ day: day, aliveIds: alive, roles: roles,
-        acts: acts, agreed: agreed, policeHistory: policeHistory });
+        acts: acts, agreed: agreed, policeHistory: policeHistory,
+        skillCheck: skillCheck });
       syncWaiting(waitingN);
       if (day > 1 && aliveMafia.length && !agreed) return;
       if (!waitingN.length) resolveNightPhase(agreed);
@@ -1018,7 +1031,10 @@
       'pub/waiting': []
     };
     if (res.killedId) updates['players/' + res.killedId + '/alive'] = false;
-    if (res.shieldUsedNow && soldierId) updates['secret/' + soldierId + '/soldierShieldUsed'] = true;
+    if (res.shieldUsedNow && soldierId) {
+      updates['secret/' + soldierId + '/soldierShieldUsed'] = true;
+      updates['secret/' + soldierId + '/shieldUsedNight'] = m.day;
+    }
     // Win check for a decided night kill lives in hostDrive's morning
     // branch, so its timer cannot be clobbered by the discussion timer.
     roomRef.update(updates);
@@ -2001,7 +2017,7 @@
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
-      '<button class="mk-skill-fab' + (['vote','defense','yesno','voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
+      '<button class="mk-skill-fab' + (['vote','defense','yesno','voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
@@ -2065,7 +2081,7 @@
     var rb = document.getElementById('btn-rulebook');
     tap(rb, function (e) { e.stopPropagation(); if (!seenRulebookBtn) { seenRulebookBtn = true; localStorage.setItem('mafia-seen-rulebook-btn', '1'); rb.classList.remove('mk-icon-glow'); } showRulebook(); });
     var sr = document.getElementById('btn-skillresult');
-    tap(sr, function (e) { e.stopPropagation(); recordSkillCheck(); showSkillResult(); });
+    tap(sr, function (e) { e.stopPropagation(); markSkillSeen(); recordSkillCheck(); showSkillResult(); });
     var noticeEl = document.getElementById('sb-notice');
     tap(noticeEl, function (e) { e.stopPropagation(); showNotice(); });
     maybeBanner();
@@ -2374,10 +2390,60 @@
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
       btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>';
   }
+  // Unseen new Skill-result info for me, as a stable key (or null).
+  // Drives the floating button sparkle; tapping the button marks it seen.
+  function unseenSkillKey() {
+    var m = state.meta, sec = state.secret || {}, role = sec.role;
+    if (!m || !role || !myPlayer() || !myPlayer().alive) return null;
+    var key = null;
+    if (role === 'police') {
+      var hist = sec.policeHistory || {};
+      if (Object.keys(hist).some(function (id) { return hist[id] && hist[id].night === m.day; }))
+        key = 'police:' + m.day;
+    } else if (role === 'traitor' && sec.traitorDetect && sec.traitorDetect.night === m.day) {
+      key = 'traitor:' + m.day;
+    } else if (role === 'medium' && (sec.mediumHistory || []).some(function (e) {
+      return e && e.night === m.day && e.kind === 'executed';
+    })) key = 'medium:' + m.day;
+    else if (role === 'soldier' && sec.investigatedBy && sec.investigatedBy.night === m.day)
+      key = 'soldier-inv:' + m.day;
+    else if (role === 'soldier' && sec.shieldUsedNight &&
+      (sec.shieldUsedNight === m.day || sec.shieldUsedNight === m.day - 1))
+      key = 'soldier-shield:' + sec.shieldUsedNight;
+    else if ((role === 'loverA' || role === 'loverB') && m.day === 1 && sec.loverName)
+      key = 'lover:1';
+    if (!key) return null;
+    key = (m.gameId || '') + ':' + key;
+    var seen = [];
+    try { seen = JSON.parse(localStorage.getItem('mafia-skill-seen') || '[]'); } catch (e) {}
+    return seen.indexOf(key) >= 0 ? null : key;
+  }
+  function markSkillSeen() {
+    var key = unseenSkillKey();
+    if (!key) return;
+    var seen = [];
+    try { seen = JSON.parse(localStorage.getItem('mafia-skill-seen') || '[]'); } catch (e) {}
+    seen.push(key);
+    localStorage.setItem('mafia-skill-seen', JSON.stringify(seen.slice(-40)));
+  }
+  function skillFabGlow() {
+    var m = state.meta, sec = state.secret || {}, role = sec.role;
+    if (!m || !role) return false;
+    // Night gating: sparkle until the required check is recorded,
+    // even if the same info was already peeked at during the day.
+    if (m.phase === 'night' && myPlayer() && myPlayer().alive &&
+        G.skillCheckNeeded(role, m.day, sec,
+          m.lastExecuted ? m.lastExecuted.day : null)) {
+      var mine = (((state.allActions || {})['n' + m.day] || {})[uid]) || {};
+      if (!mine.done) return true;
+    }
+    return !!unseenSkillKey();
+  }
   function recordSkillCheck() {
     var m = state.meta, role = state.secret && state.secret.role;
     if (!m || m.phase !== 'night' || !roomRef) return;
-    if (['medium', 'soldier', 'loverA', 'loverB'].indexOf(role) < 0) return;
+    if (!G.skillCheckNeeded(role, m.day, state.secret || {},
+        m.lastExecuted ? m.lastExecuted.day : null)) return;
     var k = 'n' + m.day;
     state.allActions = state.allActions || {};
     state.allActions[k] = state.allActions[k] || {};

@@ -366,3 +366,6 @@ button{font-family:inherit}
   .mk-camface{font-size:42px;line-height:1;filter:grayscale(1);opacity:.85}
   button.mk-lobby-bigav{padding:0;font:inherit;color:inherit;overflow:hidden}
   .mk-photo-del{margin-top:8px;padding:12px 8px;font-size:14.5px;color:#ff9a9a}
+
+.mk-skill-fab.glow-fab{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
+@keyframes mkFabSparkle{0%,100%{box-shadow:0 0 0 0 rgba(245,200,107,0),0 6px 20px rgba(0,0,0,.45);transform:scale(1)}50%{box-shadow:0 0 0 6px rgba(245,200,107,.35),0 0 26px rgba(245,200,107,.95);transform:scale(1.06)}}

@@ -174,13 +174,42 @@
     return topN > runnerUp + remaining ? topId : null;
   }
 
+  // Does this role have something new in Skill result tonight that
+  // must be checked before the night can end? sec = own secret record,
+  // lastExecutedDay = meta.lastExecuted.day (or null).
+  // - medium: only when yesterday's execution result arrived tonight
+  //   (night 1 / no execution yesterday = nothing, never blocks)
+  // - soldier: only the night police investigated him, or the night
+  //   after his shield was consumed
+  // - lovers: only night 1 (learning who the lover is)
+  function skillCheckNeeded(role, day, sec, lastExecutedDay) {
+    sec = sec || {};
+    if (role === 'medium') {
+      if (day <= 1) return false;
+      var entry = (sec.mediumHistory || []).some(function (e) {
+        return e && e.night === day && e.kind === 'executed';
+      });
+      return entry || lastExecutedDay === day - 1;
+    }
+    if (role === 'soldier') {
+      return !!((sec.investigatedBy && sec.investigatedBy.night === day) ||
+        sec.shieldUsedNight === day - 1);
+    }
+    if (role === 'loverA' || role === 'loverB') {
+      return day === 1 && !!sec.loverName;
+    }
+    return false;
+  }
+
   // Who blocks the night from ending. input: {day, aliveIds, roles,
   // acts (id -> {done}), agreed (kill target or 'night1'/null),
   // policeHistory (policeId -> {targetId: {...}})}.
   // Empty result = nobody has anything to select/confirm, so the host
   // advances to day immediately. Rules:
   // - citizen/politician/traitor: suspicion/optional detect, never block
-  // - medium/soldier/lovers: block until Skill-result check (done)
+  // - medium/soldier/lovers: block until Skill-result check (done),
+  //   but ONLY on nights they actually have something new to check
+  //   (input.skillCheck[id]); nothing to check = never block
   // - night 1: mafia and doctor have no pick; police still investigates
   // - mafia (day>1): block until the kill is decided; no alive mafia
   //   (traitor alone) means no kill and no block
@@ -192,7 +221,8 @@
       var r = roles[id];
       if (r === 'citizen' || r === 'politician' || r === 'traitor') return false;
       if (r === 'medium' || r === 'soldier' || r === 'loverA' || r === 'loverB') {
-        return !(acts[id] && acts[id].done);
+        return !!(input.skillCheck && input.skillCheck[id]) &&
+          !(acts[id] && acts[id].done);
       }
       if (day === 1 && (r === 'mafia' || r === 'doctor')) return false;
       if (r === 'mafia') return !input.agreed;
@@ -217,7 +247,8 @@
     yesNoDecided: yesNoDecided,
     mafiaAgreement: mafiaAgreement,
     mafiaKillDecided: mafiaKillDecided,
-    nightWaitingIds: nightWaitingIds
+    nightWaitingIds: nightWaitingIds,
+    skillCheckNeeded: skillCheckNeeded
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.MafiaGame = api;
