@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.53';
+  var APP_VERSION = '1.3.54';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1350,10 +1350,11 @@
   var rolePeekHeld = false;
   window.addEventListener('pointerup', function () { if (rolePeekHeld) { rolePeekHeld = false; hideRolePeek(); } });
   window.addEventListener('pointercancel', function () { rolePeekHeld = false; hideRolePeek(); });
+  var CARD_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.7"/><circle cx="12" cy="16.6" r="1.15" fill="currentColor" stroke="none"/></svg>';
   function bindRolePeek() {
-    var b = document.getElementById('btn-rolepeek');
+    var b = document.getElementById('btn-rolecard');
     if (!b) return;
-    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); rolePeekHeld = true; showRolePeek(); });
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); b.classList.remove('mk-icon-glow'); } rolePeekHeld = true; showRolePeek(); });
     ['pointerup','pointerleave','pointercancel'].forEach(function (ev) {
       b.addEventListener(ev, function () { rolePeekHeld = false; hideRolePeek(); });
     });
@@ -2019,7 +2020,8 @@
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
-      '<button class="mk-gear inbar mk-rolepeek-btn" id="btn-rolepeek" aria-label="' + esc(t('menuRole')) + '">?</button>' +
+      '<button class="mk-gear inbar' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-rolecard" aria-label="' +
+        esc(t('historyBtn')) + '">' + CARD_SVG + '</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
@@ -2205,7 +2207,7 @@
 
   var roleFlyDone = false;
   function flyCardToRoleIcon(cardEl) {
-    var icon = document.getElementById('btn-rolepeek') || document.getElementById('btn-menu');
+    var icon = document.getElementById('btn-rolecard') || document.getElementById('btn-menu');
     if (!cardEl || !icon) return;
     var r = cardEl.getBoundingClientRect(), ir = icon.getBoundingClientRect();
     var clone = cardEl.cloneNode(true);
@@ -2226,7 +2228,7 @@
     });
     setTimeout(function () {
       clone.remove();
-      var ic = document.getElementById('btn-rolepeek') || document.getElementById('btn-menu');
+      var ic = document.getElementById('btn-rolecard') || document.getElementById('btn-menu');
       if (ic) {
         ic.classList.add('mk-icon-pulse');
         setTimeout(function () { ic.classList.remove('mk-icon-pulse'); }, 1200);
