@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.56';
+  var APP_VERSION = '1.3.57';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1870,10 +1870,7 @@
         '<div class="mk-timer urgent mk-deftimer">' +
         String(Math.floor(fRemainMs / 1000)).padStart(2, '0') + '.' +
         String(Math.floor((fRemainMs % 1000) / 10)).padStart(2, '0') + '</div>' +
-        '<div class="mk-bar mk-defbar"><i style="width:' + fPct + '%"></i></div></div>' +
-        '<div class="mk-defbtns">' +
-        '<button class="mk-btn danger" disabled>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
-        '<button class="mk-btn ghost" disabled>\uD83D\uDC4D ' + t('noSpare') + '</button></div></div>';
+        '<div class="mk-bar mk-defbar"><i style="width:' + fPct + '%"></i></div></div></div>';
     } else if (isYesNo) {
       var mine = yn[uid];
       var canYn = !spectating && myPlayer().alive && uid !== m.defenseTarget;
@@ -2176,7 +2173,9 @@
     var mine = yn[uid];
     var canVote = phase === 'yesno' && !spectating && myPlayer().alive && uid !== target;
     var bottom;
-    if (phase === 'result') {
+    if (phase === 'defense') {
+      bottom = '';
+    } else if (phase === 'result') {
       var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
       var acked = !!(acks[uid] && acks[uid].done);
       bottom = myPlayer().alive
