@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.4';
+  var APP_VERSION = '1.3.5';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2248,7 +2248,7 @@
   // cfg: title, desc, list, selected, disabled{}, tags{}, bottom (html), glow
   function nightArenaHtml(head, cfg) {
     var m = state.meta, list = cfg.list;
-    var dots = ((state.pub || {}).suspicion || {})['n' + m.day] || {};
+    var dots = cfg.showDots ? (((state.pub || {}).suspicion || {})['n' + m.day] || {}) : {};
     var mySus = cfg.mySus, myColor = dotColorIndex(uid);
     var cx = 181, cy = 196, R = list.length <= 3 ? 128 : list.length <= 5 ? 134 : 148;
     var chord = list.length > 1 ? 2 * R * Math.sin(Math.PI / list.length) : 300;
@@ -2322,7 +2322,7 @@
       var allDis = {}; alive.forEach(function (p) { allDis[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
         desc: t('spectateDesc'), list: alive, disabled: allDis, tags: {},
-        mySus: null, bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
+        mySus: null, showDots: true, bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
       bindHoldRole(); return;
     }
     if (suspicionReady(mine, role)) return renderSuspicion(head, mine, alive);
@@ -2372,7 +2372,7 @@
       var disS = {}; disS[uid] = true;
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
         desc: t('suspicionDesc'), list: alive, selected: mySus, disabled: disS,
-        tags: tags, mySus: mySus, glow: !mySus,
+        tags: tags, mySus: mySus, glow: !mySus, showDots: true,
         bottom: nightBottom(sub, t('historyHint'), nightGotIt(mine.done)) });
       bindNightArena(function (id) {
         suspicionPick(id);
@@ -2494,7 +2494,7 @@
     app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
       desc: t('suspicionDesc'), list: alive, selected: mySus, disabled: dis,
       tags: nightTags(state.secret ? state.secret.role : 'citizen'), mySus: mySus,
-      glow: !mySus,
+      glow: !mySus, showDots: true,
       bottom: '' });
     bindNightArena(function (id) {
       // Changeable, never blocks the night, no auto-cover: watching the
