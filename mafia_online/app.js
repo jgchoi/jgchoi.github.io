@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.71';
+  var APP_VERSION = '1.3.72';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -309,16 +309,34 @@
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
       '<div class="mk-spacer"></div>' + versionFooter();
     bindLang();
-    tapScroll(document.getElementById('btn-host'), function () {
-      var nick = document.getElementById('in-nick').value.trim();
-      if (!nick) { document.getElementById('home-err').textContent = t('enterNick'); return; }
-      askHostPassword(nick);
+    // Home buttons: tapScroll plus a plain click fallback (deduped).
+    // A tap whose pointerup is cancelled/moved (scrolling home page,
+    // iOS Safari) must never read as a dead button (v1.3.72).
+    function homeBtn(id, fn) {
+      var el = document.getElementById(id), last = 0;
+      var run = function () { var now = Date.now(); if (now - last < 800) return; last = now; fn(); };
+      tapScroll(el, run);
+      el.addEventListener('click', run);
+    }
+    function nickOrWarn() {
+      var inp = document.getElementById('in-nick');
+      var nick = inp.value.trim();
+      if (nick) return nick;
+      // Error line sits below the create button, often off-screen:
+      // bring the nickname field itself into view and flag it.
+      document.getElementById('home-err').textContent = t('enterNick');
+      inp.style.borderColor = '#e35d5d';
+      inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(function () { inp.focus(); }, 350);
+      return '';
+    }
+    homeBtn('btn-host', function () {
+      var nick = nickOrWarn();
+      if (nick) askHostPassword(nick);
     });
-    tapScroll(document.getElementById('btn-join'), function () {
-      var nick = document.getElementById('in-nick').value.trim();
-      var err = document.getElementById('home-err');
-      if (!nick) { err.textContent = t('enterNick'); return; }
-      joinRoom(FIXED_CODE, nick, err);
+    homeBtn('btn-join', function () {
+      var nick = nickOrWarn();
+      if (nick) joinRoom(FIXED_CODE, nick, document.getElementById('home-err'));
     });
   }
 
@@ -353,6 +371,17 @@
   function createRoom(nick, retried) {
     mode = 'host'; code = FIXED_CODE; myNick = nick;
     homeProgress(t('creatingRoom'));
+    var errEl = document.getElementById('home-err');
+    if (errEl) errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!uid) { // auth still connecting: wait for it instead of writing as null
+      var waited = 0;
+      var ivAuth = setInterval(function () {
+        waited++;
+        if (uid) { clearInterval(ivAuth); createRoom(nick, retried); }
+        else if (waited >= 20) { clearInterval(ivAuth); mode = null; alert(t('takeoverFailed')); }
+      }, 500);
+      return;
+    }
     localStorage.setItem('mafia-nick', nick);
     roomRef = db.ref('rooms/' + code);
     roomRef.child('meta').once('value').then(function (snap) {

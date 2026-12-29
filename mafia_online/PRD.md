@@ -170,3 +170,5 @@
 
 ## v1.3.71
 - 언어 토글 English 쪽 아이콘을 🌐에서 🇨🇦 캐나다 국기로 변경(홈·설정 공통).
+
+- v1.3.72: home create/join buttons get click fallback (deduped with tapScroll); empty nickname scrolls to and flags the nickname field (error line was off-screen below create button, reading as a dead button); createRoom waits for auth uid instead of writing as null.
