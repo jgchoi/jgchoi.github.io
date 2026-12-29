@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.15';
+  var APP_VERSION = '1.3.16';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1122,6 +1122,15 @@
       if (cop) sec.investigatedBy = { name: cop.nick, night: Math.max(1, day - 1) };
     }
     roomRef.child('secret/' + uid).set(sec);
+    // Clear leftover night state from the previous role, or a stale
+    // done/ack makes the new role jump straight to the suspicion
+    // screen (dots visible on what should be the special screen).
+    nightAckKey = ''; nightViewSpecial = false; lastNightMode = 'special';
+    if (state.meta && state.meta.phase === 'night') {
+      roomRef.child('actions/n' + day + '/' + uid).remove();
+      roomRef.child('actions/sus' + day + '/' + uid).remove();
+      roomRef.child('mafiaPicks/n' + day + '/' + uid).remove();
+    }
   }
   function showSettings() {
     var m = state.meta || {};
@@ -2342,7 +2351,7 @@
   // cfg: title, desc, list, selected, disabled{}, tags{}, bottom (html), glow
   function nightArenaHtml(head, cfg) {
     var m = state.meta, list = cfg.list;
-    var dots = cfg.showDots ? (((state.pub || {}).suspicion || {})['n' + m.day] || {}) : {};
+    var dots = (cfg.showDots && cfg.mode === 'suspect') ? (((state.pub || {}).suspicion || {})['n' + m.day] || {}) : {};
     var mySus = cfg.mySus, myColor = dotColorIndex(uid);
     var cx = 181, cy = 196, R = list.length <= 3 ? 128 : list.length <= 5 ? 134 : 148;
     var chord = list.length > 1 ? 2 * R * Math.sin(Math.PI / list.length) : 300;
@@ -2427,7 +2436,7 @@
       var allDis = {}; alive.forEach(function (p) { allDis[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
         desc: t('spectateDesc'), list: alive, disabled: allDis, tags: {},
-        mySus: null, showDots: true, sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
+        mySus: null, showDots: true, mode: 'suspect', sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
       bindHoldRole(); return;
     }
     var viewKey = (state.meta.gameId || '') + ':' + m.day;
@@ -2483,15 +2492,11 @@
           ? t('policeInvestigatedYouNight', { name: state.secret.investigatedBy.name, n: state.secret.investigatedBy.night })
           : t('nobodyInvestigatedYou')) + ' · ' +
           t(state.secret.soldierShieldUsed ? 'shieldUsed' : 'shieldReady');
-      var disS = {}; disS[uid] = true;
+      var disS = {}; alive.forEach(function (p) { disS[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
-        desc: t('suspicionDesc'), list: alive, selected: mySus, disabled: disS,
-        tags: tags, mySus: mySus, glow: !mySus, showDots: true, sub: t('nightSubSuspect'),
+        desc: t('suspicionDesc'), list: alive, selected: null, disabled: disS,
+        tags: tags, mySus: null, glow: false, showDots: false, sub: t('nightSubCheck'),
         bottom: nightBottom(sub, t('historyHint'), nightGotIt(mine.done)) });
-      bindNightArena(function (id) {
-        suspicionPick(id);
-        if (!mine.done) setNightAction({ done: true });
-      });
       bindNightGotIt(function () { setNightAction({ done: true }); });
       bindHoldRole(); return;
     }
@@ -2606,7 +2611,7 @@
     app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
       desc: t('suspicionDesc'), list: alive, selected: mySus, disabled: dis,
       tags: nightTags(state.secret ? state.secret.role : 'citizen'), mySus: mySus,
-      glow: !mySus, showDots: true,
+      glow: !mySus, showDots: true, mode: 'suspect',
       bottom: '' });
     bindNightArena(function (id) {
       // Changeable, never blocks the night, no auto-cover: watching the
