@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.1';
+  var APP_VERSION = '1.3.2';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -25,8 +25,7 @@
   var seenRulebookBtn = localStorage.getItem('mafia-seen-rulebook-btn') === '1';
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
-  var nightCovered = false, nightCoverAutoKey = '', nightAckKey = '';
-  var nightCoverMine = null, nightCoverRole = null;
+  var nightAckKey = '';
   var attachedRefs = []; // every Firebase ref we .on() while in a room
   var ownListened = {}; // participant action paths already listened to
   var lastGameId = null; // detect game change on participant devices too
@@ -37,8 +36,7 @@
     roleViewed = false; roleFlyDone = false; roleCardHeld = false;
     histOpen = false; lastBannerKey = ''; lastWaitingJson = '';
     resolvedNightKey = '';
-    nightCovered = false; nightCoverAutoKey = ''; nightAckKey = '';
-    nightCoverMine = null; nightCoverRole = null;
+    nightAckKey = '';
     clearTimeout(hostTimer); hostTimer = null;
   }
   // BGM: host device only, starts after host taps Start (autoplay policy)
@@ -183,7 +181,6 @@
 
   // ---------- entry screens ----------
   function renderHome() {
-    updateNightCover(null, null, true);
     app.innerHTML = brand() + langToggle() +
       '<div class="mk-h">' + t('joinGame') + '</div>' +
       '<p class="mk-sub">' + t('joinDesc') + '</p><div style="height:18px"></div>' +
@@ -1318,8 +1315,7 @@
   function render() {
     if (document.querySelector('.mk-menu')) return;
     if (roleCardHeld && state.meta && state.meta.phase === 'roleCheck') return;
-    if (!state.meta || state.meta.phase !== 'night') updateNightCover(null, null);
-    if (!mode) { renderHome(); return; }
+    if (!state.meta || state.meta.phase !== 'night')    if (!mode) { renderHome(); return; }
     if (!state.meta) { app.innerHTML = brand() + '<p class="mk-sub">…</p>'; return; }
     var m = state.meta;
     if (mode === 'player' && joinedOnce && !awaitingClaim &&
@@ -1344,8 +1340,7 @@
       tapScroll(bl, toLobby);
       return;
     }
-    if (m.phase !== 'night') updateNightCover(null, null);
-    if (m.phase === 'lobby') { roleViewed = false; roleFlyDone = false; return renderLobby(); }
+    if (m.phase !== 'night')    if (m.phase === 'lobby') { roleViewed = false; roleFlyDone = false; return renderLobby(); }
     if (m.phase === 'ended') { roleViewed = false; roleFlyDone = false; return renderEnded(); }
     renderPlayerPhase(); bindCommon();
   }
@@ -1360,10 +1355,9 @@
       try { roomRef.child('players/' + uid + '/connected').onDisconnect().cancel(); } catch (e) {}
     }
     detachRoomListeners();
-    ['conn-banner', 'night-cover', 'btn-night-cover'].forEach(function (id) {
+    ['conn-banner'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.remove();
     });
-    document.body.classList.remove('mk-covered');
     if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
     mode = null; code = null; roomRef = null;
     joinedOnce = false; awaitingClaim = false; lastGameId = null;
@@ -2122,77 +2116,9 @@
     app.innerHTML = head + '<p class="mk-sub">…</p>';
   }
 
-  // Night privacy cover: manual only. Everyone ends the night on the
-  // same suspicion screen, so no auto-cover is needed to hide differing
-  // screens; the button covers anytime, tap reveals.
-  function nightCoverKeyNow() {
+  function nightAckKeyNow() {
     var m = state.meta || {};
     return (m.gameId || '') + ':' + m.day;
-  }
-  function updateNightCover(mine, role, forceRemove) {
-    nightCoverMine = mine; nightCoverRole = role;
-    var m = state.meta;
-    if (forceRemove || !m || m.phase !== 'night') {
-      nightCovered = false;
-      var old = document.getElementById('night-cover');
-      if (old) old.remove();
-      var oldBtn = document.getElementById('btn-night-cover');
-      if (oldBtn) oldBtn.remove();
-      document.body.classList.remove('mk-covered');
-      return;
-    }
-    // No auto-cover: every role ends the night on the same suspicion
-    // screen, so screens look alike. Covering is manual (button) for all.
-    nightCoverAutoKey = '';
-    var cover = document.getElementById('night-cover');
-    if (nightCovered) {
-      if (!cover) {
-        cover = document.createElement('div');
-        cover.id = 'night-cover';
-        cover.className = 'mk-night-cover';
-        cover.innerHTML =
-          '<svg class="mk-eyes" viewBox="0 0 240 130" aria-hidden="true">' +
-          '<path d="M196 18a26 26 0 1 0 14 34 32 32 0 0 1-14-34z" fill="#e8b34b" opacity=".9"/>' +
-          '<circle cx="34" cy="26" r="2.4" fill="#eef0ff" opacity=".8"/>' +
-          '<circle cx="66" cy="14" r="1.8" fill="#eef0ff" opacity=".6"/>' +
-          '<circle cx="150" cy="20" r="2" fill="#eef0ff" opacity=".7"/>' +
-          '<path d="M28 78q32 26 64 0" fill="none" stroke="#e8b34b" stroke-width="5" stroke-linecap="round"/>' +
-          '<path d="M148 78q32 26 64 0" fill="none" stroke="#e8b34b" stroke-width="5" stroke-linecap="round"/>' +
-          '<path d="M44 92l-6 10M60 98l-3 11M76 92l6 10M164 92l-6 10M180 98l-3 11M196 92l6 10" stroke="#e8b34b" stroke-width="4" stroke-linecap="round"/>' +
-          '</svg>' +
-          '<div class="mk-night-cover-title">' + esc(t('nightCoverTitle')) + '</div>' +
-          '<div class="mk-night-cover-tap">' + esc(t('nightCoverTap')) + '</div>';
-        cover.addEventListener('pointerdown', function () {
-          nightCovered = false;
-          updateNightCover(nightCoverMine, nightCoverRole);
-        });
-        document.body.appendChild(cover);
-      }
-      var ct = cover.querySelector('.mk-night-cover-title');
-      var cp = cover.querySelector('.mk-night-cover-tap');
-      if (ct) ct.textContent = t('nightCoverTitle');
-      if (cp) cp.textContent = t('nightCoverTap');
-      document.body.classList.add('mk-covered');
-    } else {
-      if (cover) cover.remove();
-      document.body.classList.remove('mk-covered');
-    }
-    var btn = document.getElementById('btn-night-cover');
-    if (!nightCovered && !btn) {
-      btn = document.createElement('button');
-      btn.id = 'btn-night-cover';
-      btn.className = 'mk-cover-btn';
-      btn.textContent = '\uD83D\uDE48 ' + t('coverScreen');
-      tap(btn, function () {
-        nightCovered = true;
-        updateNightCover(nightCoverMine, nightCoverRole);
-      });
-      document.body.appendChild(btn);
-    } else if (nightCovered && btn) {
-      btn.remove();
-    } else if (btn) {
-      btn.textContent = '\uD83D\uDE48 ' + t('coverScreen');
-    }
   }
 
   // True once this player's real night action is complete; from then on
@@ -2203,12 +2129,12 @@
     if (role === 'citizen' || role === 'politician') return true;
     if (role === 'loverA' || role === 'loverB') return m.day > 1 || !!mine.done;
     if (m.day === 1 && (role === 'doctor' || role === 'medium' || role === 'soldier')) return true;
-    if (role === 'police') return !!mine.done && nightAckKey === nightCoverKeyNow();
+    if (role === 'police') return !!mine.done && nightAckKey === nightAckKeyNow();
     if (role === 'traitor') {
       if (!mine.done) return false;
       var det = state.secret && state.secret.traitorDetect;
       if (mine.pick && !det) return false; // result not arrived yet
-      if (det) return nightAckKey === nightCoverKeyNow();
+      if (det) return nightAckKey === nightAckKeyNow();
       return true; // skipped detection
     }
     if (role === 'mafia' && m.day > 1) {
@@ -2389,7 +2315,6 @@
     var acts = ((state.allActions || {})['n' + m.day]) || {};
     var mine = acts[uid] || {};
     var alive = alivePlayers();
-    updateNightCover(mine, role);
     var tags = nightTags(role);
     var mySus = mySuspicion(mine);
 
@@ -2531,9 +2456,9 @@
         desc: t('traitorUsed'), list: alive, disabled: disT, tags: tags, mySus: mySus,
         bottom: nightBottom(
           t(det.result === 'mafia' ? 'traitorIsMafia' : 'traitorNotMafia', { name: det.name }),
-          '', nightGotIt(nightAckKey === nightCoverKeyNow())) });
+          '', nightGotIt(nightAckKey === nightAckKeyNow())) });
       bindNightGotIt(function () {
-        nightAckKey = nightCoverKeyNow();
+        nightAckKey = nightAckKeyNow();
         setNightAction({ done: true });
       });
       bindHoldRole(); return;
@@ -2571,7 +2496,7 @@
         mySus ? nickOf(mySus) : '') });
     bindNightArena(function (id) {
       // Changeable, never blocks the night, no auto-cover: watching the
-      // anonymous dots move is the point. Cover button is manual.
+      // anonymous dots move is the point.
       if (id !== uid) suspicionPick(id);
     });
     bindHoldRole();
@@ -2587,7 +2512,7 @@
     alive.forEach(function (p) { if (hist[p.id]) disabled[p.id] = true; });
     var hasResult = mine.pick && hist[mine.pick];
     var bottom;
-    if (hasResult && nightAckKey !== nightCoverKeyNow()) {
+    if (hasResult && nightAckKey !== nightAckKeyNow()) {
       var r = hist[mine.pick].result;
       bottom = nightBottom(t(r === 'mafia' ? 'isMafia' : 'isCitizen', { name: nickOf(mine.pick) }),
         t('onlyYouSee'), nightGotIt(false));
@@ -2606,7 +2531,7 @@
       });
     });
     bindNightGotIt(function () {
-      nightAckKey = nightCoverKeyNow();
+      nightAckKey = nightAckKeyNow();
       setNightAction({ done: true });
     });
     bindHoldRole();
