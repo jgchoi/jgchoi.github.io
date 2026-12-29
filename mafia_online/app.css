@@ -445,5 +445,9 @@ button{font-family:inherit}
   .mk-vp .nm,.mk-defp .nm,.mk-avp .nm{display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(8,10,22,.72);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);color:#fff;text-shadow:none;box-shadow:0 2px 10px rgba(0,0,0,.35);line-height:1.25}
   .mk-vp .nm{margin-top:5px}
 
-  .mk-night-countdown{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:56;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 16px 9px;border-radius:999px;background:rgba(10,13,28,.88);border:1px solid rgba(255,255,255,.18);color:#eef0ff;font-size:14px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45);overflow:hidden;min-width:96px}
-  .mk-night-countdown i{display:block;height:3px;border-radius:2px;background:#f3d489;align-self:flex-start;transition:width .1s linear}
+
+  /* v1.3.70 centered circular-ring 10s auto-advance (mockup candidate 2) */
+  .mk-auto-ring{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:46px;height:46px;z-index:56;pointer-events:none}
+  .mk-auto-ring svg{transform:rotate(-90deg);display:block}
+  .mk-auto-ico{position:absolute;inset:0;display:grid;place-items:center;font-size:16px}
+  .mk-auto-num{position:absolute;right:-2px;bottom:-4px;background:#c9a227;color:#14100a;border-radius:999px;font-size:11px;font-weight:800;padding:1px 6px;font-variant-numeric:tabular-nums}

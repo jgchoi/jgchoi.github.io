@@ -5,14 +5,18 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.69';
+  var APP_VERSION = '1.3.70';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
-  var DISCUSS_SEC = 120, DEFENSE_SEC = 30, MORNING_SEC = 7, RESULT_SEC = 10, NIGHT_END_SEC = 10;
+  var DISCUSS_SEC = 120, DEFENSE_SEC = 30;
+  // Every auto-advance pause is the same 10s (v1.3.70): role check done,
+  // night actions done, morning announcement, vote result, yes/no result.
+  // No Got it fast-skip anywhere; the centered ring is the only indicator.
+  var AUTO_SEC = 10, MORNING_SEC = AUTO_SEC, RESULT_SEC = AUTO_SEC, NIGHT_END_SEC = AUTO_SEC;
 
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth(), db = firebase.database();
@@ -950,12 +954,8 @@
       return;
     }
     if (phase === 'voteResult' || phase === 'result') {
-      var ackKey = (phase === 'voteResult' ? 'ackV' : 'ackR') + day;
-      var acks = (state.allActions || {})[ackKey] || {};
-      var waitingA = playersList().filter(function (p) {
-        return p.alive && !(acks[p.id] && acks[p.id].done); // dead players never gate result screens
-      }).map(function (p) { return p.id; });
-      syncWaiting(waitingA);
+      syncWaiting([]); // nobody gates result screens any more (no Got it)
+      if (!m.phaseEndsAt) { setMeta({ phaseEndsAt: Date.now() + AUTO_SEC * 1000 }); return; }
       var advance = function () {
         if (state.meta.phase !== phase) return;
         if (phase === 'voteResult') {
@@ -972,7 +972,6 @@
           beginNight(state.meta.day + 1);
         }
       };
-      if (!waitingA.length) { advance(); return; }
       scheduleHost((m.phaseEndsAt || 0) - Date.now(), advance);
       return;
     }
@@ -1489,11 +1488,6 @@
     });
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  function gotItBtn(id, disabled) {
-    return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
-      '<button class="mk-btn' + (disabled ? '' : ' glow-btn') + '" id="' + id + '" ' +
-      (disabled ? 'disabled style="opacity:.45"' : '') + '>\u2705 ' + t('gotIt') + '</button></div>';
-  }
   function timerHtml() {
     var m = state.meta || {};
     if (!m.phaseEndsAt) return '';
@@ -1514,18 +1508,13 @@
   setInterval(function () {
     var m = state.meta;
     if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result', 'night', 'roleCheck'].indexOf(m.phase) < 0)) return;
-    if (m.phase === 'night' || m.phase === 'roleCheck') {
+    if (['night', 'roleCheck', 'morning', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
       var ncMs2 = Math.max(0, m.phaseEndsAt - Date.now());
-      var ncNum = document.querySelector('.mk-nc-num');
+      var ncNum = document.querySelector('.mk-auto-num');
       if (ncNum) ncNum.textContent = Math.ceil(ncMs2 / 1000);
-      var ncBar = document.querySelector('.mk-night-countdown i');
-      if (ncBar) ncBar.style.width = Math.min(100, ncMs2 / (NIGHT_END_SEC * 1000) * 100) + '%';
-      return;
-    }
-    var ackBar = document.querySelector('.mk-ack-bar i');
-    if (ackBar && ['morning', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
-      var ackMs = Math.max(0, m.phaseEndsAt - Date.now());
-      ackBar.style.width = Math.min(100, ackMs / ((m.phase === 'morning' ? MORNING_SEC * 1000 : RESULT_SEC * 1000)) * 100) + '%';
+      var ncRing = document.querySelector('.mk-auto-ring-fg');
+      if (ncRing) ncRing.style.strokeDashoffset =
+        (125.6 * (1 - Math.min(1, ncMs2 / (AUTO_SEC * 1000)))).toFixed(1);
       return;
     }
     var el = document.querySelector('.mk-timer');
@@ -1871,17 +1860,6 @@
         '</div></div>';
     }).join('') + '</div>';
   }
-  function ackKeyFor(phase) {
-    return (phase === 'voteResult' ? 'ackV' : 'ackR') + state.meta.day;
-  }
-  function ackTimerHtml() {
-    var m = state.meta;
-    var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
-    var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
-    return '<p class="mk-note" style="margin-top:14px">' + t('autoNextIn') +
-      ' <b class="mk-ack-sec">' + Math.ceil(remainMs / 1000) + '</b>s</p>' +
-      '<div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + pct + '%"></i></div>';
-  }
 
   // Nickname labels never truncate: widen the label slot when there is
   // room (few players) and shrink only the font to fit the full name.
@@ -1981,11 +1959,9 @@
     var voters = alive.filter(function (p) { return p.id !== m.defenseTarget; });
     var yesN = voters.filter(function (p) { return yn[p.id] === 'yes'; }).length;
     var noN = voters.filter(function (p) { return yn[p.id] === 'no'; }).length;
-    var timerBox = '', summary = '', summaryPct = null;
+    var timerBox = '', summary = '';
     if (isMorning) {
-      var mRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       summary = esc(announcementHtml());
-      summaryPct = Math.min(100, mRemainMs / (MORNING_SEC * 10));
     } else if (isDiscuss) {
       var dRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var dRemain = dRemainMs / 1000;
@@ -2018,14 +1994,8 @@
         (mine === 'yes' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
         '<button class="mk-btn ghost' + (canYn && !mine ? ' glow-btn' : '') + '" id="btn-no"' + dis +
         (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div></div>';
-    } else { // voteResult / result
-      var acks = (state.allActions || {})[ackKeyFor(phase)] || {};
-      var acked = !!(acks[uid] && acks[uid].done);
-      var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
-      var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
+    } else { // voteResult / result: ring counts down, no Got it
       summary = esc(resultHtml());
-      summaryPct = pct;
-      timerBox = myPlayer().alive ? '<div class="mk-day-timerbox"><button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>\u2705 ' + t('gotIt') + '</button></div>' : '';
     }
     var tall = isMorning || isDiscuss || isResult || isDefense || isYesNo;
     return head +
@@ -2042,17 +2012,16 @@
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
       all.map(node).join('') +
       '</div>' +
+      ((isMorning || isResult) ? autoRingHtml() : '') +
       '<div class="mk-day-bottombar">' + timerBox +
-      '<div class="mk-day-row"><div class="mk-day-summary' + (summaryPct != null ? ' has-bar' : '') +
-      '" style="font-size:' + summaryFont(summary) + 'px"><span>' + summary + '</span>' +
-      (summaryPct != null ? '<i class="mk-summary-bar mk-ack-bar"><i style="width:' + summaryPct + '%"></i></i>' : '') +
-      '</div>' +
+      '<div class="mk-day-row"><div class="mk-day-summary' +
+      '" style="font-size:' + summaryFont(summary) + 'px"><span>' + summary + '</span></div>' +
       '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
       '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button></div></div>';
   }
   function bindVoteArena(spectating) {
     var phase = state.meta.phase;
-    if (phase === 'voteResult' || phase === 'result') { bindAck(); return; }
+    if (phase === 'voteResult' || phase === 'result') return; // ring only, nothing to tap
     if (phase === 'yesno') {
       if (spectating || !myPlayer().alive || uid === state.meta.defenseTarget) return;
       var by = document.getElementById('btn-yes'), bn = document.getElementById('btn-no');
@@ -2068,39 +2037,6 @@
       };
     });
   }
-  function ackScreenHtml(head, bodyHtml) {
-    var m = state.meta;
-    var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
-    var acked = !!(acks[uid] && acks[uid].done);
-    var waiting = (state.pub || {}).waiting || [];
-    return head + '<div class="mk-h" style="text-align:center">' + t('voteResults') + '</div>' +
-      '<div style="height:14px"></div><div class="mk-card" style="text-align:center">' +
-      '<p style="font-size:18px;line-height:1.65;margin:6px 0">' + esc(resultHtml()) + '</p></div>' +
-      '<div style="height:12px"></div>' + bodyHtml + ackTimerHtml() +
-      '<div class="mk-spacer"></div>' + (myPlayer().alive ? gotItBtn('btn-ack', acked) : '');
-  }
-  function bindAck() {
-    var b = document.getElementById('btn-ack');
-    if (!b) return;
-    // pointerdown, not click: Firebase updates re-render the arena
-    // between pointerdown and click, swallowing the tap (same fix as
-    // vote targets / yes-no buttons).
-    var ackFire = function (e) {
-      e.preventDefault();
-      if (b.disabled) return;
-      var k = ackKeyFor(state.meta.phase);
-      var cur = (state.allActions || {})[k] || {};
-      if (cur[uid] && cur[uid].done) return; // pointerdown+click both fired
-      state.allActions = state.allActions || {};
-      state.allActions[k] = state.allActions[k] || {};
-      state.allActions[k][uid] = { done: true };
-      render();
-      roomRef.child('actions/' + k + '/' + uid).set({ done: true });
-    };
-    b.onpointerdown = ackFire;
-    b.onclick = ackFire; // fallback if pointerdown is ever swallowed
-  }
-
   function myPlayer() { return state.players[uid] || {}; }
   function targetGrid(list, opts) {
     opts = opts || {};
@@ -2254,94 +2190,6 @@
   }
 
 
-  // Unified final-defense page: defense countdown -> 찬반 vote -> result,
-  // one layout throughout (timer slot swaps to status box, same height).
-  function defensePageHtml(head, spectating) {
-    var m = state.meta, phase = m.phase;
-    var yn = (state.pub || {}).yesno || {};
-    var target = m.defenseTarget;
-    var alive = alivePlayers();
-    var voters = alive.filter(function (p) { return p.id !== target; });
-    var yesN = voters.filter(function (p) { return yn[p.id] === 'yes'; }).length;
-    var noN = voters.filter(function (p) { return yn[p.id] === 'no'; }).length;
-    var waitN = voters.length - yesN - noN;
-    var slot;
-    if (phase === 'defense') {
-      var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
-      var pct = Math.min(100, remainMs / (DEFENSE_SEC * 1000) * 100);
-      slot = '<div class="mk-defslot' + (remainMs < 10000 ? ' low' : '') + '">' +
-        '<div class="mk-timer urgent mk-deftimer">' +
-        String(Math.floor(remainMs / 1000)).padStart(2, '0') + '.' +
-        String(Math.floor((remainMs % 1000) / 10)).padStart(2, '0') + '</div>' +
-        '<div class="mk-bar mk-defbar"><i style="width:' + pct + '%"></i></div></div>';
-    } else {
-      var statusLine = '\uD83D\uDC4E ' + yesN + ' &nbsp;\u00B7&nbsp; \uD83D\uDC4D ' + noN +
-        (phase === 'yesno' ? ' &nbsp;\u00B7&nbsp; \u2753 ' + waitN : '');
-      var sub;
-      if (phase === 'result') {
-        var waiting = (state.pub || {}).waiting || [];
-        var ackMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
-        var ackPct = Math.min(100, ackMs / (RESULT_SEC * 1000) * 100);
-        sub = '<div class="r">' + esc(resultHtml()) + '</div>' +
-          '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
-          Math.ceil(ackMs / 1000) + '</b>s' +
-          '</div><div class="mk-bar mk-ack-bar" style="margin-top:6px"><i style="width:' + ackPct + '%"></i></div>';
-      } else {
-        sub = '<div class="r">' + statusLine + '</div>' +
-          '<div class="s">' + esc(t('votedProgress', { n: yesN + noN, total: voters.length })) + '</div>';
-      }
-      slot = '<div class="mk-defslot mk-defstatus">' + sub + '</div>';
-    }
-    // Defender shows only in the top highlight, not in the lower grid.
-    var defW = voters.length <= 4 ? 118 : voters.length <= 8 ? 88 : 64;
-    var defBase = voters.length <= 4 ? 16 : voters.length <= 8 ? 14 : 11.5;
-    var grid = '<div class="mk-defgrid">' + voters.map(function (p) {
-      var mark = phase === 'defense' ? ''
-        : yn[p.id] === 'yes' ? '\uD83D\uDC4E'
-        : yn[p.id] === 'no' ? '\uD83D\uDC4D' : '\u2753';
-      var fullName = p.nick + (p.id === uid ? ' (' + t('me') + ')' : '');
-      return '<div class="mk-defp' +
-        (p.id === uid ? ' me' : '') + '" style="width:' + defW + 'px"><div class="av">' + avatarFace(p) +
-        (mark ? '<span class="mk-defmark">' + mark + '</span>' : '') + '</div>' +
-        '<div class="nm" style="font-size:' +
-        fitNameFont(fullName, defW, defBase).toFixed(1) + 'px">' + esc(fullName) + '</div></div>';
-    }).join('') + '</div>';
-    var mine = yn[uid];
-    var canVote = phase === 'yesno' && !spectating && myPlayer().alive && uid !== target;
-    var bottom;
-    if (phase === 'defense') {
-      bottom = '';
-    } else if (phase === 'result') {
-      var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
-      var acked = !!(acks[uid] && acks[uid].done);
-      bottom = myPlayer().alive
-        ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack"' +
-          (acked ? ' disabled style="opacity:.45"' : '') + '>\u2705 ' + t('gotIt') + '</button>'
-        : '';
-    } else {
-      var dis = canVote ? '' : ' disabled';
-      bottom = '<div class="mk-defbtns">' +
-        '<button class="mk-btn danger' + (canVote && !mine ? ' glow-btn' : '') + '" id="btn-yes"' + dis +
-        (mine === 'yes' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
-        '<button class="mk-btn ghost' + (canVote && !mine ? ' glow-btn' : '') + '" id="btn-no"' + dis +
-        (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
-    }
-    return head +
-      '<div class="mk-defender"><div class="mk-defender-av">' + avatarFace(state.players[target]) + '</div>' +
-      '<div class="mk-defender-label">\u2696\uFE0F ' + t('defending') + '</div>' +
-      '<div class="mk-defender-name">' + esc(nickOf(target)) + '</div></div>' +
-      slot + grid +
-      '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' + bottom + '</div>';
-  }
-  function bindDefensePage(spectating) {
-    var m = state.meta;
-    if (m.phase === 'result') { bindAck(); return; }
-    if (m.phase !== 'yesno' || spectating || !myPlayer().alive || uid === m.defenseTarget) return;
-    var by = document.getElementById('btn-yes'), bn = document.getElementById('btn-no');
-    if (by) by.onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
-    if (bn) bn.onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
-  }
-
   var roleFlyDone = false;
   // Same fly-to-button animation as the role card: shrink into the
   // button that reopens it, then pulse that button.
@@ -2392,7 +2240,7 @@
         '" id="rolecard"><div id="role-inner"><div class="q">?</div>' +
         '<p class="rd" style="margin-top:14px">' + t('holdCard') + '</p></div></div>' +
         '<div class="mk-spacer"></div>' +
-        (m.phaseEndsAt ? transitionCountdownHtml('\uD83C\uDF19') : ''); // role check -> night
+        (m.phaseEndsAt ? autoRingHtml() : ''); // role check -> night
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
       var show = function () {
@@ -2553,16 +2401,19 @@
     }
     return false;
   }
-  // 10s transition countdown pill. Emoji shows where you are going:
-  // \uD83C\uDF19 into night (role check done), \u2600\uFE0F into day (night actions done).
-  function transitionCountdownHtml(emoji) {
+  // Centered circular-ring 10s auto-advance indicator (approved mockup
+  // candidate 2): ring depletes, \u23ED\uFE0F in the middle, seconds badge
+  // at the corner. Same design at every auto-advance pause.
+  function autoRingHtml() {
     var m = state.meta || {};
     if (!m.phaseEndsAt) return '';
     var ms = Math.max(0, m.phaseEndsAt - Date.now());
-    return '<div class="mk-night-countdown" aria-hidden="true"><span>' + emoji +
-      ' <b class="mk-nc-num">' + Math.ceil(ms / 1000) +
-      '</b></span><i style="width:' +
-      Math.min(100, ms / (NIGHT_END_SEC * 1000) * 100) + '%"></i></div>';
+    var off = (125.6 * (1 - Math.min(1, ms / (AUTO_SEC * 1000)))).toFixed(1);
+    return '<div class="mk-auto-ring" aria-hidden="true">' +
+      '<svg width="46" height="46"><circle cx="23" cy="23" r="20" fill="rgba(10,14,22,.85)" stroke="#39465e" stroke-width="3"/>' +
+      '<circle class="mk-auto-ring-fg" cx="23" cy="23" r="20" fill="none" stroke="#c9a227" stroke-width="3" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="' + off + '"/></svg>' +
+      '<div class="mk-auto-ico">\u23ED\uFE0F</div>' +
+      '<div class="mk-auto-num">' + Math.ceil(ms / 1000) + '</div></div>';
   }
   function nightSegmentHtml(mode) {
     // Glow chain: a pending pick OR unseen skill info lights the
@@ -2580,7 +2431,7 @@
         '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>'
       : '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
         '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>';
-    var nc = transitionCountdownHtml('\u2600\uFE0F'); // night -> day
+    var nc = autoRingHtml(); // night -> day
     return nc + '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
       btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>' + sideBtn + '</div>';
