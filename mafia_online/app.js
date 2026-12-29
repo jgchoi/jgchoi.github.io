@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.57';
+  var APP_VERSION = '1.3.58';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -26,7 +26,7 @@
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
   var nightAckKey = '';
   var skillAutoOpenedKey = '', skillFlyDone = false;
-  var nightViewSpecial = '', nightViewKey = '', lastNightMode = ''; // ''=auto
+  var nightViewSpecial = '', nightViewKey = '', lastNightMode = ''; // latched per night; only manual segment taps switch it
   var attachedRefs = []; // every Firebase ref we .on() while in a room
   var ownListened = {}; // participant action paths already listened to
   var lastGameId = null; // detect game change on participant devices too
@@ -1173,7 +1173,7 @@
     // Clear leftover night state from the previous role, or a stale
     // done/ack makes the new role jump straight to the suspicion
     // screen (dots visible on what should be the special screen).
-    nightAckKey = ''; nightViewSpecial = ''; lastNightMode = 'special';
+    nightAckKey = ''; nightViewSpecial = 'special'; lastNightMode = 'special';
     if (state.meta && state.meta.phase === 'night') {
       roomRef.child('actions/n' + day + '/' + uid).remove();
       roomRef.child('actions/sus' + day + '/' + uid).remove();
@@ -2298,9 +2298,9 @@
     return (m.gameId || '') + ':' + m.day;
   }
 
-  // True once this player's real night action is complete; from then on
-  // every role sits on the same suspicion-pick screen so nobody's screen
-  // (or idle time) gives their role away. Suspicion never blocks night.
+  // True once this player's real night action is complete (or the role
+  // has none). Used only to pick the starting tab when a night begins;
+  // completing an action no longer auto-switches to the Citizen tab.
   function suspicionReady(mine, role) {
     var m = state.meta;
     if (role === 'citizen' || role === 'politician' || role === 'medium' || role === 'soldier') return true;
@@ -2646,7 +2646,14 @@
       bindNightArena(function () {}); return;
     }
     var viewKey = (state.meta.gameId || '') + ':' + m.day;
-    if (nightViewKey !== viewKey) { nightViewKey = viewKey; nightViewSpecial = ''; lastNightMode = ''; }
+    if (nightViewKey !== viewKey && state.secret) {
+      // Latch the starting tab for this night: finishing the special
+      // action must NOT auto-switch to the Citizen tab. Only tapping
+      // the segment switches sides.
+      nightViewKey = viewKey;
+      nightViewSpecial = suspicionReady(mine, role) ? 'suspect' : 'special';
+      lastNightMode = nightViewSpecial;
+    }
     var modeNow = nightModeNow(mine, role);
     lastNightMode = modeNow;
     if (modeNow === 'suspect') return renderSuspicion(head, mine, alive);
