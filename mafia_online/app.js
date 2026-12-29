@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.42';
+  var APP_VERSION = '1.3.43';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2016,8 +2016,8 @@
       '</div></div><div class="mk-status-pad"></div>' +
       (m.phase === 'night' ? '' :
       '<button class="mk-menu-fab' + (['morning','discuss','vote','voteResult','defense','yesno','result'].indexOf(m.phase) >= 0 ? ' raised' : '') + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>') +
-      (['vote','defense','yesno'].indexOf(m.phase) >= 0 ? '' :
-      '<button class="mk-skill-fab' + (['voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : m.phase === 'night' ? ' above-nightbar' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>') +
+      (['vote','defense','yesno','night'].indexOf(m.phase) >= 0 ? '' :
+      '<button class="mk-skill-fab' + (['voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>') +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   function showRulebook() {
@@ -2086,6 +2086,7 @@
       '<button class="mk-opt" data-menu="role">\uD83C\uDFB4 ' + esc(t('menuRole')) + '</button>' +
       '<button class="mk-opt" data-menu="setup">\uD83D\uDCD6 ' + esc(t('menuSetup')) + '</button>' +
       '<button class="mk-opt" data-menu="notice">\uD83D\uDCE2 ' + esc(t('menuNotice')) + '</button>' +
+      '<button class="mk-opt" data-menu="skill">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
       '</div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
@@ -2096,6 +2097,7 @@
         var k = b.dataset.menu; el.remove();
         if (k === 'role') showRoleCard();
         else if (k === 'setup') showRulebook();
+        else if (k === 'skill') { markSkillSeen(); recordSkillCheck(); showSkillResult(); }
         else showNotice();
       };
     });
@@ -2428,11 +2430,14 @@
         (view === 'special' && pending ? ' glow-seg' : '') +
         '" data-night-view="' + view + '">' + label + '</button>';
     };
+    var sideBtn = mode === 'special'
+      ? '<button class="mk-menu-btn mk-skill-side' + (skillFabGlow() ? ' glow-fab' : '') +
+        '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>'
+      : '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
+        '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>';
     return '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
-      btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>' +
-      '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') +
-      '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button></div>';
+      btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>' + sideBtn + '</div>';
   }
   // Unseen new Skill-result info for me, as a stable key (or null).
   // Drives the floating button sparkle; tapping the button marks it seen.

@@ -383,3 +383,13 @@ button{font-family:inherit}
   .mk-skill-fab.above-nightbar{bottom:calc(82px + env(safe-area-inset-bottom))}
   .mk-rolewrap{pointer-events:auto;z-index:65}
   .mk-peekcard{position:relative}
+
+  /* v1.3.43: uniform emoji+label alignment on every button */
+  .mk-btn,.mk-opt,.mk-seg,.mk-lang button,.mk-langrow button,.mk-skipbtn,.mk-night-tgl,.mk-photo-btn{display:flex;align-items:center;justify-content:center;gap:.45em;line-height:1.15;text-align:center;flex-wrap:wrap}
+  .mk-opt{justify-content:flex-start;text-align:left}
+  .mk-optgrid .mk-opt{justify-content:center;text-align:center}
+  .mk-btn .mk-en,.mk-opt small{flex-basis:100%}
+  .mk-skill-fab{width:52px;height:52px;padding:0;border-radius:50%;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center}
+  .mk-menu-btn,.mk-menu-fab{display:flex;align-items:center;justify-content:center;line-height:1;padding:0}
+  .mk-menu-btn.glow-fab{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
+  .mk-seg{padding:10px 8px}
