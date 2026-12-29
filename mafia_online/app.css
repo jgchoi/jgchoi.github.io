@@ -309,3 +309,10 @@ button{font-family:inherit}
   .mk-notice-sheet{max-height:80dvh;overflow:auto}
   .mk-notice-row{display:flex;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:14.5px;font-weight:700;text-align:left}
   .mk-notice-row b{color:#e8c15a;flex:none}
+
+  .mk-info-card{width:auto;height:auto;margin:0 0 14px;cursor:default;padding:18px}
+  .mk-night-toggle{display:flex;gap:8px;margin:0 0 14px}
+  .mk-night-tgl{flex:1;border:1.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#aab2d6;border-radius:14px;padding:12px 8px;font:inherit;font-weight:900;font-size:14.5px;cursor:pointer}
+  .mk-night-tgl.now{border-color:#e8c15a;background:rgba(232,193,90,.14);color:#f3d489}
+  .mk-night-tgl:disabled{opacity:.55;cursor:default}
+  .mk-night-tgl.now:disabled{opacity:1}
