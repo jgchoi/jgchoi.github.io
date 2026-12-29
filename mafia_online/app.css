@@ -118,10 +118,10 @@ button{font-family:inherit}
   .mk-opt{display:block;width:100%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#eef0ff;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;margin-top:8px;text-align:left}
   .mk-opt small{display:block;color:#9aa3c7;font-weight:600;font-size:12px;margin-top:2px}
   .mk-opt.danger{color:#ff9a9a;border-color:rgba(227,93,93,.45);background:rgba(227,93,93,.1)}
-  .mk-banner{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:999px;background:rgba(16,20,40,.94);border:1px solid rgba(232,179,75,.5);box-shadow:0 12px 32px rgba(0,0,0,.5);color:#eef0ff;pointer-events:none;white-space:nowrap;animation:mk-snack-in .28s cubic-bezier(.2,.9,.3,1.2) both}
+  .mk-banner{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:999px;background:rgba(16,20,40,.94);border:1px solid rgba(232,179,75,.5);box-shadow:0 12px 32px rgba(0,0,0,.5);color:#eef0ff;pointer-events:none;white-space:nowrap;animation:mk-snack-in .28s cubic-bezier(.2,.9,.3,1.2) both}
   .mk-banner.out{animation:mk-snack-out .3s ease both}
-  @keyframes mk-snack-in{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translate(-50%,0)}}
-  @keyframes mk-snack-out{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,16px)}}
+  @keyframes mk-snack-in{from{opacity:0;transform:translate(-50%,-24px)}to{opacity:1;transform:translate(-50%,0)}}
+  @keyframes mk-snack-out{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-16px)}}
   .mk-banner-sub{color:#e8b34b;font-weight:800;font-size:12px;letter-spacing:.08em}
   .mk-banner-title{font-size:17px;font-weight:900}
   /* v3.1: truly fixed top banner, compact layout, fixed bottom buttons */

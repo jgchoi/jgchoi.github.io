@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.47';
+  var APP_VERSION = '1.3.48';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2118,8 +2118,8 @@
       esc(t('dayN', { n: m.day })) + '</span>' +
       '<span class="mk-banner-title">' + esc(t('bannerPhase', { phase: phaseName() })) + '</span>';
     document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('out'); }, 1000);
-    setTimeout(function () { el.remove(); }, 1300);
+    setTimeout(function () { el.classList.add('out'); }, 5000);
+    setTimeout(function () { el.remove(); }, 5300);
   }
 
 
@@ -2422,11 +2422,11 @@
         (view === 'special' && pending ? ' glow-seg' : '') +
         '" data-night-view="' + view + '">' + label + '</button>';
     };
-    var sideBtn = (mode === 'special'
+    // Special side: skill button only, no menu. Citizen side: menu only.
+    var sideBtn = mode === 'special'
       ? '<button class="mk-menu-btn mk-skill-side' + (skillFabGlow() ? ' glow-fab' : '') +
         '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>'
-      : '') +
-      '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
+      : '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
         '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>';
     return '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
@@ -2598,8 +2598,8 @@
     var el = document.createElement('div'); el.className = 'mk-banner';
     el.innerHTML = '<span class="mk-banner-title">' + esc(t('nowSuspicion')) + '</span>';
     document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('out'); }, 1600);
-    setTimeout(function () { el.remove(); }, 1900);
+    setTimeout(function () { el.classList.add('out'); }, 5000);
+    setTimeout(function () { el.remove(); }, 5300);
   }
   function renderPlayerNight(head) {
     var m = state.meta, role = state.secret ? state.secret.role : 'citizen';
