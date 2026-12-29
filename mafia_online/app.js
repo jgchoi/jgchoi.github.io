@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.88';
+  var APP_VERSION = '1.3.89';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -1728,11 +1728,16 @@
   function roleCardHtml(role) {
     var info = G.ROLE_INFO[role] || G.ROLE_INFO.citizen;
     var descKey = 'roleDesc' + role.charAt(0).toUpperCase() + role.slice(1).replace(/[AB]$/, '');
-    var extra = ''; // results (lover/teammates/...) live behind the Skill result button only
+    var sec = state.secret || {};
+    var extra = '';
+    if (role === 'mafia' && (sec.teammates || []).length)
+      extra = '<div class="rinfo bad">' + esc(t('teammates')) + ': ' + esc(sec.teammates.join(', ')) + '</div>';
+    else if ((role === 'loverA' || role === 'loverB') && sec.loverName)
+      extra = '<div class="rinfo good">' + esc(t('yourLover')) + ': ' + esc(sec.loverName) + '</div>';
     var side = info.team === 'mafia' ? 'mafia' : 'citizen';
     return '<div class="rt ' + side + '">' + sideIcon(side) + '<span>' + esc(sideLabel(side)) + '</span></div>' +
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
-      '<p class="rd">' + esc(t(descKey)) + extra + '</p>';
+      '<p class="rd">' + esc(t(descKey)) + '</p>' + extra;
   }
   // Role card: ? icon beside settings in the banner; shown only
   // while held, hides on release.

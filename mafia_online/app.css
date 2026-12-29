@@ -43,6 +43,9 @@ button{font-family:inherit}
   .mk-rolecard .rt.citizen{color:#53d98a}
   .mk-rolecard .rt svg{flex:none}
   .mk-rolecard .rd{color:#aab2d6;font-size:13px;line-height:1.6}
+  .mk-rolecard .rinfo{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:14px;font-weight:800;line-height:1.5;word-break:break-word}
+  .mk-rolecard .rinfo.bad{color:#ff8a8a}
+  .mk-rolecard .rinfo.good{color:#53d98a}
   .mk-input{width:100%;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;outline:none}
   .mk-input::placeholder{color:#7d86ad}
   .mk-vote{display:flex;flex-direction:column;gap:9px}

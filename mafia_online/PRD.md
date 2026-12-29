@@ -216,3 +216,6 @@
 
 ## v1.3.88
 - Role-check stall: participant own-action listener stored `{}` for a missing `actions/ready/{uid}`, making local `ready` truthy before the card opened, so `show()` skipped the ready write; host waited forever on those players (host unaffected: whole-node listener; a participant who opened before the listener's first callback still wrote). Fix: ready stored as the raw boolean/null, and card open always re-writes ready when server state is not true (self-heals a lost write on reopen).
+
+## v1.3.89
+- Flipped role card bottom shows mafia teammate names / lover name.
