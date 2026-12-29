@@ -130,7 +130,7 @@ button{font-family:inherit}
   .mk-sb-row1{gap:7px;min-height:34px}
   .mk-sb-row2{margin-top:2px;min-height:26px}
   .mk-sb-notice{margin-top:6px;padding:6px 9px}
-  .mk-status-pad{height:138px;flex-shrink:0}
+  .mk-status-pad{height:76px;flex-shrink:0}
   .mk-status-pad.tall{height:320px}
   .mk-gear.inbar{width:34px;height:34px;margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.07)}
   .mk-statusbar .mk-timer-sm{margin-left:auto}
@@ -208,8 +208,8 @@ button{font-family:inherit}
   .mk-reveal-nick{font-weight:800;font-size:1em;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .mk-reveal-row .mk-tag{flex:none;font-size:.82em;padding:2px 7px}
   .mk-reveal-dead{flex:none;font-size:.82em;font-weight:900;color:#ff8a8a}
-  .mk-arena{position:relative;width:min(400px,100%,calc((100dvh - 312px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392));aspect-ratio:362/392;margin:2px auto 0;container-type:inline-size}
-  .mk-arena.discuss,.mk-arena.result{width:min(400px,100%,calc((100dvh - 352px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
+  .mk-arena{position:relative;width:min(400px,100%,calc((100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392));aspect-ratio:362/392;margin:2px auto 0;container-type:inline-size}
+  .mk-arena.discuss,.mk-arena.result{width:min(400px,100%,calc((100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
   .mk-arena svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
   .mk-arena.result .mk-vp{pointer-events:none}
   .mk-arrow{stroke:#e8b34b;stroke-width:2;stroke-dasharray:6 5;opacity:.85;animation:mkflow .7s linear infinite}
@@ -273,7 +273,7 @@ button{font-family:inherit}
   .mk-night-status .r{font-size:16px;font-weight:800;line-height:1.4}
   .mk-night-status .s{font-size:12.5px;color:#aab2d6;margin-top:2px;line-height:1.5}
   .mk-night-status .mk-btn{width:min(320px,100%)}
-  .mk-arena.night{width:min(400px,100%,calc((100dvh - 340px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
+  .mk-arena.night{width:min(400px,100%,calc((100dvh - 278px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
   .mk-vp.ndis{cursor:default}
   .mk-vp.ndis .av{opacity:1}
   .mk-ndots{position:absolute;top:-7px;right:-14px;display:flex;gap:3px;z-index:4}

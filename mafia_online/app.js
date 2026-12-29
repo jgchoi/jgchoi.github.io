@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.6';
+  var APP_VERSION = '1.3.7';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -169,7 +169,9 @@
       vote: t('day') + ' ' + m.day + ' · ' + t('vote'),
       defense: t('finalDefense'), yesno: t('defenseOver'),
       voteResult: t('voteResults'), result: t('voteResults'), ended: t('voteResults') };
-    return names[m.phase] || m.phase || '';
+    var emoji = m.phase === 'night' || m.phase === 'roleCheck' ? '\uD83C\uDF19 '
+      : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
+    return emoji + (names[m.phase] || m.phase || '');
   }
   function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
@@ -1106,11 +1108,18 @@
         t(bgmMuted ? 'bgmOff' : 'bgmOn') + '<small>' + t('bgmSub') + '</small></button>';
     }
     var who = mode === 'host' ? t('host') : t('participant');
+    var blocking = '';
+    if (mode === 'host' && m.status === 'playing') {
+      var waitIds = (state.pub || {}).waiting || [];
+      blocking = '<div class="mk-seclabel">' + t('blockingTitle') + '</div>' +
+        '<p class="mk-sub" style="margin:6px 0 2px">' +
+        (waitIds.length ? esc(waitIds.map(nickOf).join(', ')) : t('blockingNone')) + '</p>';
+    }
     var el = document.createElement('div'); el.className = 'mk-menu';
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('settings') + '</div>' +
-      '<p class="mk-sub" style="margin-bottom:6px">' + who + '</p>' +
+      '<p class="mk-sub" style="margin-bottom:6px">' + who + '</p>' + blocking +
       (m.phase === 'lobby'
         ? '<div class="mk-seclabel">' + t('nickname') + '</div>' +
           '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1" maxlength="20" value="' +
@@ -1811,7 +1820,9 @@
     var names = { roleCheck: t('roleCheck'), night: t('night'), morning: t('morningShort'),
       discuss: t('discussion'), vote: t('vote'), defense: t('finalDefense'),
       yesno: t('yesNoVote'), voteResult: t('voteResults'), result: t('voteResults'), ended: t('gameOver') };
-    return names[m.phase] || m.phase || '';
+    var emoji = m.phase === 'night' || m.phase === 'roleCheck' ? '\uD83C\uDF19 '
+      : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
+    return emoji + (names[m.phase] || m.phase || '');
   }
   function myStatus() {
     var m = state.meta, me = myPlayer();
@@ -1830,16 +1841,12 @@
   }
   function commonSection() {
     var m = state.meta;
-    var waiting = (state.pub || {}).waiting || [];
-    var showWaiting = waiting.length &&
-      ['roleCheck', 'night', 'vote', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     var notices = noticeList();
     var latest = notices.length ? notices[notices.length - 1] : null;
     var noticeLine = latest ? noticeText(latest) : t('gameStartedNotice');
     var hist = notices.slice().reverse().map(function (n) {
       return '<div><b>' + esc(t('dayN', { n: n.day })) + '</b>' + esc(noticeText(n)) + '</div>';
     }).join('');
-    var mine = myStatus();
     var selecting = ['roleCheck', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
@@ -1849,25 +1856,12 @@
       BOOK_SVG + '</button>' +
       (state.secret ? '<button class="mk-gear inbar' + (seenRoleBtn ? '' : ' mk-icon-glow') + '" id="btn-hold-role" aria-label="' +
         esc(t('holdRole')) + '">' + CARD_SVG + '</button>' : '') +
+      '<button class="mk-gear inbar" id="sb-notice" aria-label="' + esc(t('notice')) + '">\uD83D\uDCE2</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
-      '<div class="mk-sb-row2"><span class="mk-sb-wait">' +
-      (showWaiting
-        ? esc(m.phase === 'roleCheck'
-          ? t('checkingNames', { names: waiting.map(nickOf).join(', ') })
-          : (m.phase === 'vote' || m.phase === 'yesno')
-          ? t('waitingNames', { names: waiting.map(nickOf).join(', ') })
-          : (m.phase === 'voteResult' || m.phase === 'result')
-          ? ''
-          : (m.phase === 'night' && waiting.length === 1 && mode === 'host'
-            ? t('waitingOne', { name: nickOf(waiting[0]) })
-            : t('waitingCount', { n: waiting.length })))
-        : '') + '</span>' +
-      (mine ? '<span class="mk-mine ' + mine[0] + '">' + esc(mine[1]) + '</span>' : '') + '</div>' +
-      '<div class="mk-sb-notice" id="sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span>' +
-      '<span class="mk-sb-chev">' + (histOpen ? '\u25b4' : '\u25be') + '</span></div>' +
-      (histOpen && hist ? '<div class="mk-sb-hist">' + hist + '</div>' : '') +
-      '</div></div><div class="mk-status-pad' + (histOpen && hist ? ' tall' : '') + '"></div>' +
+      (histOpen ? '<div class="mk-sb-notice"><b>' + t('notice') + '</b><span>' + esc(noticeLine) + '</span></div>' +
+        (hist ? '<div class="mk-sb-hist">' + hist + '</div>' : '') : '') +
+      '</div></div><div class="mk-status-pad' + (histOpen ? ' tall' : '') + '"></div>' +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
