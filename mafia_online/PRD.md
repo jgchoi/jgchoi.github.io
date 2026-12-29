@@ -210,3 +210,6 @@
 
 ## v1.3.86
 - Menu button ☰ glyph sat low (ink below line-box center despite flex centering): wrapped in .mk-menu-glyph span, translateY(-2px), all three menu buttons (day bar, night bar, fab). Button shape/size unchanged.
+
+## v1.3.87
+- Central Firebase subscription registry: syncSubscriptions() is the only attach/detach site. It recomputes the desired listener set from state (waiting-for-host, in-room, host vs participant, own action paths per day, mafiaPicks only after secret confirms mafia) and reconciles on every state update; PERMISSION_DENIED cancels that sub and retries with backoff (0.5s→5s cap) in one place while still desired; leaving empties the desired set and detaches everything. Replaces attachedRefs/ownListened/mafiaPicksRef/waitingHostRef ad-hoc tracking. Behavior preserved.

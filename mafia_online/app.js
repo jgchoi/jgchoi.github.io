@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.86';
+  var APP_VERSION = '1.3.87';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -39,7 +39,7 @@
   var uid = null, mode = null; // 'host' | 'player'
   var FIXED_CODE = '0000'; // single room for everyone
   var code = null, roomRef = null;
-  var awaitingClaim = false, joinedOnce = false, waitingHostRef = null;
+  var awaitingClaim = false, joinedOnce = false;
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
   // Role-check and day phases get their own backgrounds; night and
   // lobby/home keep the rainy-alley background.
@@ -297,9 +297,16 @@
   var nightAckKey = '';
   var skillAutoOpenedKey = '', skillFlyDone = false;
   var nightViewSpecial = '', nightViewKey = '', lastNightMode = ''; // latched per night; only manual segment taps switch it
-  var attachedRefs = []; // every Firebase ref we .on() while in a room
-  var ownListened = {}; // participant action paths already listened to
-  var mafiaPicksRef = null, mafiaPicksListenedFor = null; // gameId the picks listener is attached for
+  // Central subscription registry (v1.3.87): the ONLY place Firebase
+  // listeners are attached/detached. syncSubscriptions() recomputes the
+  // desired set from current state (in room? host? secret role?) and
+  // reconciles; a PERMISSION_DENIED cancels that one sub and schedules
+  // a backoff retry here, so no call site can attach a listener before
+  // its preconditions (e.g. mafia role) hold and lose it forever.
+  var subs = {};        // key -> { ref } currently attached
+  var subRetries = {};  // key -> { timer, attempts }
+  var inRoom = false;   // listenRoom()..detachRoomListeners()
+  var waitingForHost = null; // nick while on the waiting-for-host screen
   var lastGameId = null; // detect game change on participant devices too
   // Device-local per-game state must never leak into the next game.
   // (Intentional device prefs stay: language, nickname, BGM mute,
@@ -678,17 +685,11 @@
       '<div class="mk-spacer"></div>' +
       '<button class="mk-btn ghost" id="btn-cancel-wait">\u21A9\uFE0F ' + t('cancel') + '</button>';
     bindLang();
-    var ref = db.ref('rooms/' + FIXED_CODE + '/meta');
-    waitingHostRef = ref;
+    waitingForHost = nick;
     tapScroll(document.getElementById('btn-cancel-wait'), function () {
-      ref.off(); waitingHostRef = null; renderHome();
+      waitingForHost = null; syncSubscriptions(); renderHome();
     });
-    ref.on('value', function (snap) {
-      if (snap.exists() && snap.val().status === 'lobby') {
-        ref.off(); waitingHostRef = null;
-        joinRoom(FIXED_CODE, nick, { textContent: '' });
-      }
-    });
+    syncSubscriptions();
   }
 
   function freshSecret(v) {
@@ -697,42 +698,90 @@
     if (state.meta && state.meta.status === 'lobby') return null;
     return v;
   }
-  function listen(ref, cb, errCb) {
-    attachedRefs.push(ref);
-    ref.on('value', cb, errCb);
+  function desiredSubs() {
+    var want = {};
+    if (waitingForHost) {
+      want.waiting = { ref: db.ref('rooms/' + FIXED_CODE + '/meta'), cb: function (snap) {
+        if (snap.exists() && snap.val().status === 'lobby') {
+          var nick = waitingForHost; waitingForHost = null; syncSubscriptions();
+          joinRoom(FIXED_CODE, nick, { textContent: '' });
+        }
+      } };
+    }
+    if (!inRoom || !roomRef) return want;
+    want.meta = { ref: roomRef.child('meta'), cb: function (s) { state.meta = s.val(); onState(); } };
+    want.players = { ref: roomRef.child('players'), cb: function (s) { state.players = s.val() || {}; onState(); } };
+    want.pub = { ref: roomRef.child('pub'), cb: function (s) { state.pub = s.val() || {}; onState(); } };
+    want.connected = { ref: db.ref('.info/connected'), cb: function (s) {
+      state.connected = !!s.val(); renderConnBanner();
+    } };
+    want.ownSecret = { ref: roomRef.child('secret/' + uid), cb: function (s) {
+      state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState();
+    } };
+    if (mode === 'host') {
+      want.allSecret = { ref: roomRef.child('secret'), cb: function (s) { state.allSecret = s.val() || {}; onState(); } };
+      want.allActions = { ref: roomRef.child('actions'), cb: function (s) { state.allActions = s.val() || {}; onState(); } };
+      want.claims = { ref: roomRef.child('claims'), cb: function (s) { handleClaims(s.val() || {}); } };
+      want.mafiaPicks = { ref: roomRef.child('mafiaPicks'), cb: function (s) { state.mafiaPicks = s.val() || {}; onState(); } };
+    } else {
+      // Own action paths: ready + every night so far (paths repeat each
+      // game; the registry keeps one listener per key across restarts).
+      var ownKeys = ['ready'];
+      var day = (state.meta && state.meta.day) || 1;
+      for (var d = 1; d <= day; d++) ownKeys.push('n' + d, 'sus' + d, 'ackV' + d, 'ackR' + d);
+      ownKeys.forEach(function (k) {
+        want['own:' + k] = { ref: roomRef.child('actions/' + k + '/' + uid), cb: function (s) {
+          state.allActions = state.allActions || {};
+          state.allActions[k] = state.allActions[k] || {};
+          state.allActions[k][uid] = s.val() || {};
+          onState();
+        } };
+      });
+      // mafiaPicks only once this device's secret confirms mafia:
+      // attaching earlier gets PERMISSION_DENIED in the lobby and the
+      // listener never recovers (v1.3.85). Role loss detaches it too.
+      if (state.secret && state.secret.role === 'mafia') {
+        want.mafiaPicks = { ref: roomRef.child('mafiaPicks'), cb: function (s) { state.mafiaPicks = s.val() || {}; onState(); } };
+      }
+    }
+    return want;
+  }
+  function syncSubscriptions() {
+    var want = desiredSubs();
+    Object.keys(subs).forEach(function (key) {
+      if (!want[key]) { subs[key].ref.off(); delete subs[key]; }
+    });
+    Object.keys(subRetries).forEach(function (key) {
+      if (!want[key]) { clearTimeout(subRetries[key].timer); delete subRetries[key]; }
+    });
+    Object.keys(want).forEach(function (key) {
+      if (!subs[key] && !subRetries[key]) attachSub(key, want[key]);
+    });
+  }
+  function attachSub(key, spec) {
+    subs[key] = spec;
+    spec.ref.on('value', spec.cb, function () {
+      // Denied/cancelled: forget and retry with backoff while the
+      // subscription is still desired (preconditions may lag rules).
+      if (subs[key] !== spec) return;
+      delete subs[key];
+      var attempts = (spec.attempts || 0) + 1;
+      var delay = Math.min(5000, 500 * Math.pow(2, attempts - 1));
+      subRetries[key] = { attempts: attempts, timer: setTimeout(function () {
+        delete subRetries[key];
+        var again = desiredSubs()[key];
+        if (again) { again.attempts = attempts; attachSub(key, again); }
+        syncSubscriptions();
+      }, delay) };
+    });
   }
   function detachRoomListeners() {
-    // roomRef.off() alone does NOT detach child-path listeners, so every
-    // ref we attached is tracked and detached explicitly; otherwise
-    // leave + rejoin stacks duplicate listeners on this device.
-    attachedRefs.forEach(function (r) { r.off(); });
-    attachedRefs = [];
-    ownListened = {};
-    mafiaPicksRef = null; mafiaPicksListenedFor = null;
-    if (waitingHostRef) { waitingHostRef.off(); waitingHostRef = null; }
+    inRoom = false; waitingForHost = null;
+    syncSubscriptions(); // desired set is now empty: everything detaches
   }
   function listenRoom() {
-    listen(roomRef.child('meta'), function (s) { state.meta = s.val(); onState(); });
-    listen(roomRef.child('players'), function (s) { state.players = s.val() || {}; onState(); });
-    listen(roomRef.child('pub'), function (s) { state.pub = s.val() || {}; onState(); });
-    if (mode === 'host') {
-      listen(roomRef.child('secret'), function (s) { state.allSecret = s.val() || {}; onState(); });
-      listen(roomRef.child('actions'), function (s) { state.allActions = s.val() || {}; onState(); });
-      listen(roomRef.child('claims'), function (s) { handleClaims(s.val() || {}); });
-      listen(roomRef.child('mafiaPicks'), function (s) { state.mafiaPicks = s.val() || {}; onState(); });
-      listen(roomRef.child('secret/' + uid), function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
-    } else {
-      listen(roomRef.child('secret/' + uid), function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
-      listenOwnActions();
-      // mafiaPicks is NOT listened to here: rules only allow mafia to
-      // read it, and a listener attached in the lobby (before roles
-      // exist) is cancelled by PERMISSION_DENIED and never recovers,
-      // so teammate picks never arrived. ensureMafiaPicksListener()
-      // attaches it once this device's secret says mafia.
-    }
-    listen(db.ref('.info/connected'), function (s) {
-      state.connected = !!s.val(); renderConnBanner();
-    });
+    inRoom = true;
+    syncSubscriptions();
   }
   function renderConnBanner() {
     var el = document.getElementById('conn-banner');
@@ -744,48 +793,6 @@
       }
       el.textContent = t('reconnecting');
     } else if (el) el.remove();
-  }
-  function listenOwnActions() {
-    listen(roomRef.child('actions/ready/' + uid), function (s) {
-      state.allActions = state.allActions || {};
-      state.allActions.ready = state.allActions.ready || {};
-      state.allActions.ready[uid] = s.val();
-      onState();
-    });
-  }
-  function ensureMafiaPicksListener() {
-    if (mode === 'host' || !roomRef) return;
-    var sec = state.secret;
-    if (!sec || sec.role !== 'mafia') return;
-    var gid = (state.meta && state.meta.gameId) || '';
-    if (mafiaPicksRef && mafiaPicksListenedFor === gid) return;
-    if (mafiaPicksRef) mafiaPicksRef.off();
-    mafiaPicksListenedFor = gid;
-    mafiaPicksRef = roomRef.child('mafiaPicks');
-    attachedRefs.push(mafiaPicksRef);
-    mafiaPicksRef.on('value', function (s) {
-      state.mafiaPicks = s.val() || {}; onState();
-    }, function () {
-      // Denied (e.g. secret arrived ahead of the rules view): forget
-      // the attempt so the next state update retries.
-      mafiaPicksRef = null; mafiaPicksListenedFor = null;
-    });
-  }
-  function ensureOwnNightListener() {
-    if (mode === 'host' || !roomRef || !state.meta) return;
-    var day = state.meta.day;
-    // Attach once per path while in the room (paths repeat every game,
-    // so day alone must not gate this across restarts).
-    ['n' + day, 'sus' + day, 'ackV' + day, 'ackR' + day].forEach(function (k) {
-      if (ownListened[k]) return;
-      ownListened[k] = true;
-      listen(roomRef.child('actions/' + k + '/' + uid), function (s) {
-        state.allActions = state.allActions || {};
-        state.allActions[k] = state.allActions[k] || {};
-        state.allActions[k][uid] = s.val() || {};
-        onState();
-      });
-    });
   }
   function onState() {
     if (state.meta) {
@@ -805,8 +812,7 @@
     // again; the guard only blocks duplicates while still in night.
     if (state.meta && state.meta.phase !== 'night') resolvedNightKey = '';
     if (state.rawSecret !== undefined) state.secret = freshSecret(state.rawSecret);
-    ensureOwnNightListener();
-    ensureMafiaPicksListener();
+    syncSubscriptions(); // role/day may have changed the desired set
     if (!state.meta) return;
     if (mode === 'host') hostDrive();
     updateBgm();
