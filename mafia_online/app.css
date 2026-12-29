@@ -297,3 +297,5 @@ button{font-family:inherit}
   .mk-vp.defender .av{border-color:#f5c86b;box-shadow:0 0 0 3px rgba(242,193,78,.45),0 0 22px rgba(242,193,78,.8);animation:mk-defender-glow 1.6s ease-in-out infinite}
   .mk-vbox .mk-defslot{height:auto;margin:2px auto 0}
   .mk-vbox .mk-deftimer{font-size:52px!important}
+
+  .mk-night-sub{text-align:center;font-size:14px;font-weight:700;color:#c8cdea;height:22px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 4px}
