@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.1.30';
+  var APP_VERSION = '1.1.31';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -419,7 +419,7 @@
     var day = state.meta.day;
     // Attach once per path while in the room (paths repeat every game,
     // so day alone must not gate this across restarts).
-    ['n' + day, 'ackV' + day, 'ackR' + day].forEach(function (k) {
+    ['n' + day, 'sus' + day, 'ackV' + day, 'ackR' + day].forEach(function (k) {
       if (ownListened[k]) return;
       ownListened[k] = true;
       listen(roomRef.child('actions/' + k + '/' + uid), function (s) {
@@ -708,8 +708,12 @@
       var agreed = day > 1 ? G.mafiaKillDecided(picks, aliveMafia) : 'night1';
       if (agreed && agreed !== 'night1' && (roles[agreed] === 'mafia' || alive.indexOf(agreed) < 0)) agreed = null;
       var waitingN = alive.filter(function (id) {
-        if (roles[id] === 'citizen' || roles[id] === 'traitor') return false; // optional (pass)
-        if (roles[id] === 'mafia' && day > 1) return !agreed;
+        var r = roles[id];
+        // Suspicion-pick-only roles never block the night.
+        if (r === 'citizen' || r === 'politician' || r === 'traitor') return false;
+        if (r === 'loverA' || r === 'loverB') return day === 1 && !(acts[id] && acts[id].done);
+        if (day === 1 && (r === 'doctor' || r === 'medium' || r === 'soldier')) return false;
+        if (r === 'mafia' && day > 1) return !agreed;
         return !(acts[id] && acts[id].done);
       });
       syncWaiting(waitingN);
@@ -855,6 +859,7 @@
       updates['actions/ackR' + (day - 1)] = null;
       updates['mafiaPicks/n' + (day - 1)] = null;
       updates['pub/suspicion/n' + (day - 1)] = null;
+      updates['actions/sus' + (day - 1)] = null;
     }
     mediumIds.forEach(function (mediumId) {
     if (state.players[mediumId] && state.players[mediumId].alive) {
@@ -875,7 +880,8 @@
     roomRef.update(updates);
   }
 
-  // Citizen suspicion picks are aggregated by the host into anonymous
+  // Suspicion picks (every role, after its night action) are aggregated
+  // by the host into anonymous
   // colored dots under pub/suspicion: target -> [colorIndex]. Who picked
   // whom never leaves the private actions node.
   var DOT_COLORS = ['#f0c268','#ff9a9a','#9fd8ff','#a9efc6','#d3a6ff','#ffb37a',
@@ -886,11 +892,12 @@
   }
   function syncSuspicionDots() {
     var roles = rolesMap(), acts = nightActions(), day = state.meta.day;
+    var sus = (state.allActions || {})['sus' + day] || {};
     var dots = {};
     Object.keys(roles).forEach(function (id) {
-      if (roles[id] !== 'citizen') return;
       if (!state.players[id] || !state.players[id].alive) return;
-      var target = acts[id] && acts[id].pick;
+      var target = (sus[id] && sus[id].pick) ||
+        (roles[id] === 'citizen' && acts[id] && acts[id].pick);
       if (!target || target === id) return;
       if (!state.players[target] || !state.players[target].alive) return;
       (dots[target] = dots[target] || []).push(dotColorIndex(id));
@@ -2059,35 +2066,12 @@
     app.innerHTML = head + '<p class="mk-sub">…</p>';
   }
 
-  // Night privacy cover: once a player finishes their night action the
-  // screen is covered by the same eyes-closed splash for everyone, so
-  // differing screens cannot leak roles. Tap to reveal; the cover button
-  // re-covers anytime at night. Police/traitor first read their result
-  // and tap Got it (ack) before the cover drops.
+  // Night privacy cover: manual only. Everyone ends the night on the
+  // same suspicion screen, so no auto-cover is needed to hide differing
+  // screens; the button covers anytime, tap reveals.
   function nightCoverKeyNow() {
     var m = state.meta || {};
     return (m.gameId || '') + ':' + m.day;
-  }
-  function nightFinished(mine, role) {
-    var m = state.meta;
-    if (!myPlayer() || !myPlayer().alive || !mine) return false;
-    if (role === 'police') return !!mine.done && nightAckKey === nightCoverKeyNow();
-    if (role === 'traitor') {
-      if (!mine.done) return false;
-      var det = state.secret && state.secret.traitorDetect;
-      if (mine.pick && !det) return false; // result not arrived yet
-      if (det) return nightAckKey === nightCoverKeyNow();
-      return true; // skipped detection
-    }
-    if (role === 'mafia' && m.day > 1) {
-      var picks = (state.mafiaPicks || {})['n' + m.day] || {};
-      var mateIds = (state.secret && state.secret.teammateIds) || [];
-      var aliveMafia = [uid].concat(mateIds).filter(function (id) {
-        return state.players[id] && state.players[id].alive;
-      });
-      return !!G.mafiaKillDecided(picks, aliveMafia);
-    }
-    return !!mine.done;
   }
   function updateNightCover(mine, role, forceRemove) {
     nightCoverMine = mine; nightCoverRole = role;
@@ -2101,12 +2085,9 @@
       document.body.classList.remove('mk-covered');
       return;
     }
-    var key = nightCoverKeyNow();
-    if (nightFinished(mine, role)) {
-      if (nightCoverAutoKey !== key) { nightCoverAutoKey = key; nightCovered = true; }
-    } else {
-      nightCoverAutoKey = '';
-    }
+    // No auto-cover: every role ends the night on the same suspicion
+    // screen, so screens look alike. Covering is manual (button) for all.
+    nightCoverAutoKey = '';
     var cover = document.getElementById('night-cover');
     if (nightCovered) {
       if (!cover) {
@@ -2158,12 +2139,40 @@
     }
   }
 
+  // True once this player's real night action is complete; from then on
+  // every role sits on the same suspicion-pick screen so nobody's screen
+  // (or idle time) gives their role away. Suspicion never blocks night.
+  function suspicionReady(mine, role) {
+    var m = state.meta;
+    if (role === 'citizen' || role === 'politician') return true;
+    if (role === 'loverA' || role === 'loverB') return m.day > 1 || !!mine.done;
+    if (m.day === 1 && (role === 'doctor' || role === 'medium' || role === 'soldier')) return true;
+    if (role === 'police') return !!mine.done && nightAckKey === nightCoverKeyNow();
+    if (role === 'traitor') {
+      if (!mine.done) return false;
+      var det = state.secret && state.secret.traitorDetect;
+      if (mine.pick && !det) return false; // result not arrived yet
+      if (det) return nightAckKey === nightCoverKeyNow();
+      return true; // skipped detection
+    }
+    if (role === 'mafia' && m.day > 1) {
+      var picks = (state.mafiaPicks || {})['n' + m.day] || {};
+      var mateIds = (state.secret && state.secret.teammateIds) || [];
+      var aliveMafia = [uid].concat(mateIds).filter(function (id) {
+        return state.players[id] && state.players[id].alive;
+      });
+      return !!G.mafiaKillDecided(picks, aliveMafia);
+    }
+    return !!mine.done; // doctor, medium, soldier, night-1 mafia
+  }
+
   function renderPlayerNight(head) {
     var m = state.meta, role = state.secret ? state.secret.role : 'citizen';
     var acts = ((state.allActions || {})['n' + m.day]) || {};
     var mine = acts[uid] || {};
     var alive = alivePlayers();
     updateNightCover(mine, role);
+    if (suspicionReady(mine, role)) return renderSuspicion(head, mine, alive);
 
     // --- first night ---
     if (m.day === 1) {
@@ -2189,8 +2198,7 @@
         tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
         return;
       }
-      if (role === 'citizen') return renderSuspicion(head, mine, alive);
-      return renderDummy(head, mine, alive, role);
+      return renderSuspicion(head, mine, alive);
     }
 
     // --- regular nights ---
@@ -2328,8 +2336,7 @@
       tap(document.getElementById('btn-done'), function () { setNightAction({ done: true }); });
       return;
     }
-    if (role === 'citizen') return renderSuspicion(head, mine, alive);
-    return renderDummy(head, mine, alive, role);
+    return renderSuspicion(head, mine, alive);
   }
 
   function renderTraitor(head, mine, alive) {
@@ -2368,6 +2375,8 @@
 
   function renderSuspicion(head, mine, alive) {
     var m = state.meta;
+    var mySus = (((state.allActions || {})['sus' + m.day] || {})[uid] || {}).pick ||
+      (state.secret && state.secret.role === 'citizen' ? mine.pick : null);
     var dots = ((state.pub || {}).suspicion || {})['n' + m.day] || {};
     var myColor = dotColorIndex(uid);
     var total = 0;
@@ -2376,7 +2385,7 @@
       var list = dots[p.id] || [];
       total += list.length;
       tags[p.id] = '<div class="mk-dots">' + list.map(function (ci) {
-        var own = mine.pick === p.id && ci === myColor;
+        var own = mySus === p.id && ci === myColor;
         return '<span class="mk-dot' + (own ? ' own' : '') + '" style="background:' +
           DOT_COLORS[ci % DOT_COLORS.length] + '"></span>';
       }).join('') + '</div>';
@@ -2384,14 +2393,20 @@
     var targets = alive.filter(function (p) { return p.id !== uid; });
     app.innerHTML = head + '<div class="mk-h" style="font-size:26px">' + t('suspicionTitle') + '</div>' +
       '<p class="mk-sub">' + t('suspicionDesc') + '</p><div style="height:16px"></div>' +
-      targetGrid(targets, { selected: mine.pick, tags: tags }) +
+      targetGrid(targets, { selected: mySus, tags: tags }) +
       '<div class="mk-fixed-pad"></div>' + holdRoleBtn() +
       '<div class="mk-vbox" style="font-size:14px;font-weight:800">' +
       esc(t('suspicionStatus', { n: total })) + '</div>';
     bindTargets(function (id) {
       // Changeable, never blocks the night, no auto-cover: watching the
       // anonymous dots move is the point. Cover button is manual.
-      setNightAction({ pick: id });
+      // Stored apart from the role action so it cannot overwrite it.
+      var k = 'sus' + m.day;
+      state.allActions = state.allActions || {};
+      state.allActions[k] = state.allActions[k] || {};
+      state.allActions[k][uid] = { pick: id };
+      render();
+      roomRef.child('actions/' + k + '/' + uid).set({ pick: id });
     });
     bindHoldRole();
   }
