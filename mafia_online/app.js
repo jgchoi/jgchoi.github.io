@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.75';
+  var APP_VERSION = '1.3.76';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -17,6 +17,22 @@
   // night actions done, morning announcement, vote result, yes/no result.
   // No Got it fast-skip anywhere; the centered ring is the only indicator.
   var AUTO_SEC = 5, MORNING_SEC = AUTO_SEC, RESULT_SEC = AUTO_SEC, NIGHT_END_SEC = AUTO_SEC;
+  // Store both ends of every auto-advance countdown. The ring fraction
+  // is (endsAt-now)/(endsAt-startedAt), so it always starts at 100%
+  // and reaches 0% exactly 5s later on every device, instead of
+  // depending on each client's local AUTO_SEC matching the host's.
+  function autoCountdown(extra) {
+    var now = Date.now(), patch = extra || {};
+    patch.phaseStartedAt = now;
+    patch.phaseEndsAt = now + AUTO_SEC * 1000;
+    return patch;
+  }
+  function autoRingFraction(m, now) {
+    if (!m || !m.phaseEndsAt) return 0;
+    var total = (typeof m.phaseStartedAt === 'number' && m.phaseEndsAt > m.phaseStartedAt)
+      ? m.phaseEndsAt - m.phaseStartedAt : AUTO_SEC * 1000;
+    return Math.max(0, Math.min(1, (m.phaseEndsAt - (now || Date.now())) / total));
+  }
 
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth(), db = firebase.database();
@@ -451,7 +467,7 @@
       return roomRef.set({
         meta: { hostUid: uid, hostLang: lang, status: 'lobby', phase: 'lobby', day: 1, version: 2,
                 hostProof: HOST_PASS,
-                phaseEndsAt: null, announcement: null, defenseTarget: null, createdAt: Date.now() },
+                phaseStartedAt: null, phaseEndsAt: null, announcement: null, defenseTarget: null, createdAt: Date.now() },
         players: players, pub: { waiting: [] }
       });
     }).then(function () {
@@ -653,7 +669,12 @@
   }
 
   // ---------- host adjudication ----------
-  function setMeta(patch) { return roomRef.child('meta').update(patch); }
+  function setMeta(patch) {
+    if ('phaseEndsAt' in patch && !('phaseStartedAt' in patch)) {
+      patch.phaseStartedAt = patch.phaseEndsAt ? Date.now() : null;
+    }
+    return roomRef.child('meta').update(patch);
+  }
   function aliveIds() { return alivePlayers().map(function (p) { return p.id; }); }
   function yesnoVoters() {
     return aliveIds().filter(function (id) { return id !== state.meta.defenseTarget; });
@@ -829,7 +850,7 @@
       secret: secret, players: players, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: {} },
       'meta/status': 'playing', 'meta/phase': 'roleCheck', 'meta/day': 1,
-      'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
+      'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
       'meta/lastExecuted': null, 'meta/setup': setup, 'meta/gameId': gameId
     };
     // explicitly erase stale entries from the previous game (deep-merge safe)
@@ -854,7 +875,7 @@
       players: players, secret: null, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: [], notices: {} },
       'meta/status': 'lobby', 'meta/phase': 'lobby', 'meta/day': 1,
-      'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
+      'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
     });
   }
   function endGame(winner) {
@@ -862,7 +883,7 @@
       return { nick: p.nick, role: (state.allSecret[p.id] || {}).role || 'citizen', alive: !!p.alive };
     });
     roomRef.update({
-      'meta/status': 'ended', 'meta/phase': 'ended', 'meta/phaseEndsAt': null,
+      'meta/status': 'ended', 'meta/phase': 'ended', 'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null,
       'pub/reveal': reveal, 'pub/result': { winner: winner }, 'pub/waiting': []
     });
   }
@@ -906,7 +927,7 @@
       // All roles checked: same 5s countdown as night end before
       // night 1 begins, so the last checker can actually read the card.
       if (!m.phaseEndsAt) {
-        setMeta({ phaseEndsAt: Date.now() + NIGHT_END_SEC * 1000 });
+        setMeta(autoCountdown());
         return;
       }
       scheduleHost(m.phaseEndsAt - Date.now(), function () {
@@ -963,7 +984,7 @@
       }) || (agreed && agreed !== 'night1');
       if (!anyNightAct) { resolveNightPhase(agreed); return; }
       if (!m.phaseEndsAt) {
-        setMeta({ phaseEndsAt: Date.now() + NIGHT_END_SEC * 1000 });
+        setMeta(autoCountdown());
         return;
       }
       scheduleHost(m.phaseEndsAt - Date.now(), function () {
@@ -1017,8 +1038,8 @@
         };
         voteUpd['actions/ackV' + day] = null; // never inherit a stale ack
         roomRef.update(voteUpd);
-        setMeta({ phase: 'voteResult', phaseEndsAt: Date.now() + RESULT_SEC * 1000,
-                  defenseTarget: tally.topId || null });
+        setMeta(autoCountdown({ phase: 'voteResult',
+                  defenseTarget: tally.topId || null }));
       }
       return;
     }
@@ -1039,7 +1060,7 @@
     }
     if (phase === 'voteResult' || phase === 'result') {
       syncWaiting([]); // nobody gates result screens any more (no Got it)
-      if (!m.phaseEndsAt) { setMeta({ phaseEndsAt: Date.now() + AUTO_SEC * 1000 }); return; }
+      if (!m.phaseEndsAt) { setMeta(autoCountdown()); return; }
       var advance = function () {
         if (state.meta.phase !== phase) return;
         if (phase === 'voteResult') {
@@ -1100,7 +1121,7 @@
     var roles = rolesMap();
     var mediumIds = Object.keys(roles).filter(function (id) { return roles[id] === 'medium'; });
     var updates = {
-      'meta/phase': 'night', 'meta/day': day, 'meta/phaseEndsAt': null,
+      'meta/phase': 'night', 'meta/day': day, 'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null,
       'meta/announcement': null, 'meta/defenseTarget': null,
       'pub/waiting': aliveIds(), 'pub/result': null
     };
@@ -1233,9 +1254,11 @@
       res = { killedId: agreedTarget, shieldUsedNow: false, savedByDoctor: false };
     }
     pushNotice(res.killedId ? 'killed' : 'none', res.killedId ? nickOf(res.killedId) : null);
+    var morningNow = Date.now();
     var updates = {
       'meta/phase': 'morning',
-      'meta/phaseEndsAt': Date.now() + MORNING_SEC * 1000,
+      'meta/phaseStartedAt': morningNow,
+      'meta/phaseEndsAt': morningNow + MORNING_SEC * 1000,
       'meta/announcement': res.killedId
         ? { kind: 'killed', name: nickOf(res.killedId) }
         : { kind: 'none' },
@@ -1255,8 +1278,10 @@
     var m = state.meta, target = m.defenseTarget, roles = rolesMap();
     var votes = Object.assign({}, yn); delete votes[target];
     var tally = G.tallyYesNo(votes, roles);
+    var resultNow = Date.now();
     var updates = { 'pub/waiting': aliveIds().filter(function (id) { return !(tally.execute && roles[target] !== 'politician' && id === target); }), 'meta/phase': 'result',
-                    'meta/phaseEndsAt': Date.now() + RESULT_SEC * 1000 };
+                    'meta/phaseStartedAt': resultNow,
+                    'meta/phaseEndsAt': resultNow + RESULT_SEC * 1000 };
     updates['actions/ackR' + m.day] = null; // never inherit a stale ack
     if (!tally.execute) {
       updates['pub/result'] = { kind: 'noExecution', yes: tally.yes, no: tally.no };
@@ -1596,10 +1621,10 @@
     if (['night', 'roleCheck', 'morning', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
       var ncMs2 = Math.max(0, m.phaseEndsAt - Date.now());
       var ncNum = document.querySelector('.mk-auto-num');
-      if (ncNum) ncNum.textContent = Math.ceil(ncMs2 / 1000);
+      if (ncNum) ncNum.textContent = Math.min(AUTO_SEC, Math.ceil(ncMs2 / 1000));
       var ncRing = document.querySelector('.mk-auto-ring-fg');
       if (ncRing) ncRing.style.strokeDashoffset =
-        (125.6 * (1 - Math.min(1, ncMs2 / (AUTO_SEC * 1000)))).toFixed(1);
+        (125.6 * (1 - autoRingFraction(m))).toFixed(1);
       return;
     }
     var el = document.querySelector('.mk-timer');
@@ -2496,12 +2521,12 @@
     var m = state.meta || {};
     if (!m.phaseEndsAt) return '';
     var ms = Math.max(0, m.phaseEndsAt - Date.now());
-    var off = (125.6 * (1 - Math.min(1, ms / (AUTO_SEC * 1000)))).toFixed(1);
+    var off = (125.6 * (1 - autoRingFraction(m))).toFixed(1);
     return '<div class="mk-auto-ring" aria-hidden="true">' +
       '<svg width="46" height="46"><circle cx="23" cy="23" r="20" fill="rgba(10,14,22,.85)" stroke="#39465e" stroke-width="3"/>' +
       '<circle class="mk-auto-ring-fg" cx="23" cy="23" r="20" fill="none" stroke="#c9a227" stroke-width="3" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="' + off + '"/></svg>' +
       '<div class="mk-auto-ico">\u23ED\uFE0F</div>' +
-      '<div class="mk-auto-num">' + Math.ceil(ms / 1000) + '</div></div>';
+      '<div class="mk-auto-num">' + Math.min(AUTO_SEC, Math.ceil(ms / 1000)) + '</div></div>';
   }
   function nightSegmentHtml(mode) {
     // Glow chain: a pending pick OR unseen skill info lights the
