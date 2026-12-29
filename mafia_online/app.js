@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.32';
+  var APP_VERSION = '1.3.33';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -597,8 +597,11 @@
       return roles.reduce(function (sum, r) { return sum + c[r]; }, 0);
     };
     var col = function (side, roles) {
+      // Participants only see roles actually in the game; the host
+      // keeps every row so counts can be raised from zero.
+      var shown = editable ? roles : roles.filter(function (r) { return c[r] > 0; });
       return '<div class="mk-role-col ' + side + '">' + sideHeadHtml(side, sideTotal(roles)) +
-        roles.map(rowHtml).join('') + '</div>';
+        shown.map(rowHtml).join('') + '</div>';
     };
     return '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
       t('roleConfig') + '</div><div class="mk-role-cols">' +
