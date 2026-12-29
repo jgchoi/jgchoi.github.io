@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.18';
+  var APP_VERSION = '1.3.19';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -712,7 +712,8 @@
         var r = roles[id];
         // Suspicion-pick-only roles never block the night.
         if (r === 'citizen' || r === 'politician' || r === 'traitor' || r === 'medium') return false;
-        if (r === 'loverA' || r === 'loverB') return day === 1 && !(acts[id] && acts[id].done);
+        if (r === 'loverA' || r === 'loverB' || r === 'soldier') return false;
+        if (r === 'mafia' && day === 1) return false;
         if (day === 1 && (r === 'doctor' || r === 'medium' || r === 'soldier')) return false;
         if (r === 'mafia' && day > 1) return !agreed;
         return !(acts[id] && acts[id].done);
@@ -2195,17 +2196,12 @@
   // (or idle time) gives their role away. Suspicion never blocks night.
   function suspicionReady(mine, role) {
     var m = state.meta;
-    if (role === 'citizen' || role === 'politician' || role === 'medium') return true;
-    if (role === 'loverA' || role === 'loverB') return m.day > 1 || !!mine.done;
+    if (role === 'citizen' || role === 'politician' || role === 'medium' || role === 'soldier') return true;
+    if (role === 'loverA' || role === 'loverB') return true;
+    if (role === 'mafia' && m.day === 1) return true;
     if (m.day === 1 && (role === 'doctor' || role === 'medium' || role === 'soldier')) return true;
-    if (role === 'police') return !!mine.done && nightAckKey === nightAckKeyNow();
-    if (role === 'traitor') {
-      if (!mine.done) return false;
-      var det = state.secret && state.secret.traitorDetect;
-      if (mine.pick && !det) return false; // result not arrived yet
-      if (det) return nightAckKey === nightAckKeyNow();
-      return true; // skipped detection
-    }
+    if (role === 'police') return !!mine.done;
+    if (role === 'traitor') return !!mine.done;
     if (role === 'mafia' && m.day > 1) {
       var picks = (state.mafiaPicks || {})['n' + m.day] || {};
       var mateIds = (state.secret && state.secret.teammateIds) || [];
@@ -2405,16 +2401,6 @@
     // in the Skill drawer.
     return btnHtml || '';
   }
-  function nightGotIt(disabled) {
-    return '<button class="mk-btn' + (disabled ? '' : ' glow-btn') +
-      '" id="btn-done" style="margin-top:10px;padding:12px' +
-      (disabled ? ';opacity:.45' : '') + '"' + (disabled ? ' disabled' : '') + '>' +
-      t('gotIt') + '</button>';
-  }
-  function bindNightGotIt(fn) {
-    var b = document.getElementById('btn-done');
-    tap(b, function () { if (b && !b.disabled) fn(); });
-  }
 
   function showNightTransition() {
     if (navigator.vibrate) navigator.vibrate(80);
@@ -2452,21 +2438,6 @@
     lastNightMode = modeNow;
     if (readySus && !nightViewSpecial) return renderSuspicion(head, mine, alive);
 
-    // --- first night: mafia / lovers meet, on the same circle ---
-    if (m.day === 1 && (role === 'mafia' || role === 'loverA' || role === 'loverB')) {
-      var names = role === 'mafia' ? (state.secret.teammates || [])
-        : [state.secret.loverName].filter(Boolean);
-      var dis1 = {}; alive.forEach(function (p) { dis1[p.id] = true; });
-      app.innerHTML = nightArenaHtml(head, {
-        title: t(role === 'mafia' ? 'suspicionTitle' : 'yourLover'),
-        desc: t(role === 'mafia' ? 'suspicionDesc' : 'night1NoKill'),
-        list: alive, disabled: dis1, tags: tags, mySus: mySus,
-        sub: t('nightSubMeet'), bottom: nightBottom(role === 'mafia' ? t('historyHint')
-          : (names.length ? names.join(', ') : t('soloMafia')),
-          t(mine.done ? 'doneWaitMorning' : 'pickToContinue'), nightGotIt(mine.done)) });
-      bindNightGotIt(function () { setNightAction({ done: true }); });
-      bindHoldRole(); return;
-    }
     if (role === 'mafia' && m.day > 1) return renderMafiaNight(head, mine, alive, tags, mySus);
     if (role === 'police') return renderPolice(head, mine, alive, tags, mySus);
     if (role === 'traitor') return renderTraitor(head, mine, alive, tags, mySus);
@@ -2481,21 +2452,6 @@
         if (mine.locked) return;
         confirmPick(nickOf(id), function () { setNightAction({ pick: id, locked: true, done: true }); });
       });
-      bindHoldRole(); return;
-    }
-    if (role === 'soldier') {
-      // No pick of their own: suspicion circle right away; tapping a
-      // suspect (or Got it) marks them done so the night can move on.
-      var sub = (state.secret.investigatedBy
-          ? t('policeInvestigatedYouNight', { name: state.secret.investigatedBy.name, n: state.secret.investigatedBy.night })
-          : t('nobodyInvestigatedYou')) + ' · ' +
-          t(state.secret.soldierShieldUsed ? 'shieldUsed' : 'shieldReady');
-      var disS = {}; alive.forEach(function (p) { disS[p.id] = true; });
-      app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
-        desc: t('suspicionDesc'), list: alive, selected: null, disabled: disS,
-        tags: tags, mySus: null, glow: false, showDots: false, sub: t('nightSubCheck'),
-        bottom: nightBottom(sub, t('historyHint'), nightGotIt(mine.done)) });
-      bindNightGotIt(function () { setNightAction({ done: true }); });
       bindHoldRole(); return;
     }
     return renderSuspicion(head, mine, alive);
@@ -2568,19 +2524,6 @@
 
   function renderTraitor(head, mine, alive, tags, mySus) {
     var det = state.secret && state.secret.traitorDetect;
-    if (det) {
-      var disT = {}; alive.forEach(function (p) { disT[p.id] = true; });
-      app.innerHTML = nightArenaHtml(head, { title: t('traitorTitle'),
-        desc: t('traitorUsed'), list: alive, disabled: disT, tags: tags, mySus: mySus, sub: t('nightSubCheck'),
-        bottom: nightBottom(
-          t(det.result === 'mafia' ? 'traitorIsMafia' : 'traitorNotMafia', { name: det.name }),
-          '', nightGotIt(nightAckKey === nightAckKeyNow())) });
-      bindNightGotIt(function () {
-        nightAckKey = nightAckKeyNow();
-        setNightAction({ done: true });
-      });
-      bindHoldRole(); return;
-    }
     var disabled = {};
     alive.forEach(function (p) { if (p.id === uid || mine.locked) disabled[p.id] = true; });
     app.innerHTML = nightArenaHtml(head, { title: t('traitorTitle'),
@@ -2627,18 +2570,9 @@
     });
     if (lockedTonight) alive.forEach(function (p) { disabled[p.id] = true; });
     alive.forEach(function (p) { if (hist[p.id]) disabled[p.id] = true; });
-    var hasResult = mine.pick && hist[mine.pick];
-    var bottom;
-    if (hasResult && nightAckKey !== nightAckKeyNow()) {
-      var r = hist[mine.pick].result;
-      bottom = nightBottom(t(r === 'mafia' ? 'isMafia' : 'isCitizen', { name: nickOf(mine.pick) }),
-        t('onlyYouSee'), nightGotIt(false));
-    } else {
-      bottom = nightBottom(t(mine.done ? 'onlyYouSee' : 'pickToContinue'), '');
-    }
     app.innerHTML = nightArenaHtml(head, { title: t('whoInvestigate'),
       desc: t('policeDesc'), list: alive, selected: mine.pick, disabled: disabled,
-      tags: tags, mySus: mySus, glow: !mine.pick, sub: t('nightSubCheck'), bottom: bottom });
+      tags: tags, mySus: mySus, glow: !mine.pick, sub: t('nightSubCheck'), bottom: '' });
     bindNightArena(function (id) {
       if (lockedTonight || mine.locked) return;
       confirmPick(nickOf(id), function () {
@@ -2646,10 +2580,6 @@
         if (cur.locked) return;
         setNightAction({ pick: id, locked: true, done: true });
       });
-    });
-    bindNightGotIt(function () {
-      nightAckKey = nightAckKeyNow();
-      setNightAction({ done: true });
     });
     bindHoldRole();
   }
