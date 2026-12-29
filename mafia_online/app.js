@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.72';
+  var APP_VERSION = '1.3.73';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -313,10 +313,11 @@
     // A tap whose pointerup is cancelled/moved (scrolling home page,
     // iOS Safari) must never read as a dead button (v1.3.72).
     function homeBtn(id, fn) {
-      var el = document.getElementById(id), last = 0;
-      var run = function () { var now = Date.now(); if (now - last < 800) return; last = now; fn(); };
-      tapScroll(el, run);
-      el.addEventListener('click', run);
+      // Plain native click only (v1.3.73): pointerup/click double-path
+      // could open the password sheet and have the trailing click land
+      // on its backdrop, closing it instantly = dead button.
+      var el = document.getElementById(id);
+      el.onclick = function () { fn(); };
     }
     function nickOrWarn() {
       var inp = document.getElementById('in-nick');
@@ -341,7 +342,9 @@
   }
 
   function askHostPassword(nick) {
+    document.querySelectorAll('.mk-menu').forEach(function (m) { m.remove(); });
     var el = document.createElement('div'); el.className = 'mk-menu';
+    el.style.zIndex = '200'; el.style.justifyContent = 'center';
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('hostPassTitle') + '</div>' +
@@ -353,9 +356,9 @@
     document.body.appendChild(el);
     function close() { el.remove(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
     var inp = el.querySelector('#in-hostpass');
-    inp.focus();
     function submit() {
       if (inp.value === HOST_PASS) { close(); createRoom(nick); }
       else { el.querySelector('#hostpass-err').textContent = t('hostPassWrong'); inp.value = ''; inp.focus(); }
@@ -367,7 +370,15 @@
   function homeProgress(msg) {
     var e = document.getElementById('home-err');
     if (e) { e.style.color = '#ffd97a'; e.textContent = msg; }
+    var toast = document.getElementById('home-toast');
+    if (!toast) {
+      toast = document.createElement('div'); toast.id = 'home-toast';
+      toast.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));z-index:210;background:rgba(20,24,48,.96);border:1px solid rgba(232,179,75,.5);color:#ffd97a;font-weight:800;font-size:14px;padding:12px 18px;border-radius:999px;box-shadow:0 14px 36px rgba(0,0,0,.5)';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
   }
+  function homeToastClear() { var toast = document.getElementById('home-toast'); if (toast) toast.remove(); }
   function createRoom(nick, retried) {
     mode = 'host'; code = FIXED_CODE; myNick = nick;
     homeProgress(t('creatingRoom'));
@@ -402,6 +413,7 @@
         players: players, pub: { waiting: [] }
       });
     }).then(function () {
+      homeToastClear();
       joinedOnce = true;
       localStorage.setItem('mafia-host-room', code);
       localStorage.setItem('mafia-session', JSON.stringify({ mode: 'host', code: code }));
@@ -434,7 +446,7 @@
           }).catch(function () { alert(t('takeoverFailed')); });
         return;
       }
-      if (e.message !== 'room-in-use') alert(e.message);
+      homeToastClear(); alert(e.message || t('takeoverFailed'));
     });
   }
 
@@ -698,7 +710,8 @@
     document.body.appendChild(el);
     function close() { el.remove(); if (!document.querySelector('.mk-menu')) render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
   }
   function bindRoleHelp(root) {
     (root || document).querySelectorAll('.mk-qbtn').forEach(function (b) {
@@ -1388,7 +1401,8 @@
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
     el.querySelectorAll('[data-setlang]').forEach(function (b) {
       b.onclick = function () {
         lang = b.dataset.setlang; localStorage.setItem('mafia-lang', lang);
@@ -2163,7 +2177,8 @@
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
     bindRoleHelp(el);
   }
 
@@ -2182,7 +2197,8 @@
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
   }
   // Menu: role card / initial role setup / notices. Replaces the
   // three old top-banner buttons; settings gear stays in the banner.
@@ -2199,7 +2215,8 @@
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
     el.querySelectorAll('[data-menu]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.menu; el.remove();
@@ -2554,7 +2571,8 @@
       }
     }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
-    el.onclick = function (e) { if (e.target === el) close(); };
+    var openedAt = Date.now();
+    el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
   }
   // Check-only roles (medium / soldier / lovers) have nothing to pick:
   // when there is something to check tonight, open the skill result
