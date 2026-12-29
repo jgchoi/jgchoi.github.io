@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.41';
+  var APP_VERSION = '1.3.42';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -22,7 +22,6 @@
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
   var histOpen = false, lastBannerKey = '', homeNotice = '', roleViewed = false;
-  var seenRulebookBtn = localStorage.getItem('mafia-seen-rulebook-btn') === '1';
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
   var nightAckKey = '';
@@ -1329,26 +1328,27 @@
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
       '<p class="rd">' + esc(t(descKey)) + extra + '</p>';
   }
-  function bindHoldRole() {
-    var b = document.getElementById('btn-rolecard');
-    if (!b || b.dataset.holdBound) return;
-    b.dataset.holdBound = '1';
-    var peek = null;
-    var hide = function () { if (peek) { peek.remove(); peek = null; } roleCardHeld = false; };
-    b.addEventListener('pointerdown', function (e) {
-      e.preventDefault(); e.stopPropagation();
-      if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); b.classList.remove('mk-icon-glow'); }
-      if (!state.secret || peek) return;
-      roleCardHeld = true;
-      peek = document.createElement('div'); peek.className = 'mk-menu mk-peekwrap';
-      peek.innerHTML = '<div class="mk-rolecard mk-peekcard">' + roleCardHtml(state.secret.role) + '</div>';
-      document.body.appendChild(peek);
+  // Role card, opened from the menu (the old top-banner card icon
+  // is gone). Tap outside or the x to close.
+  function showRoleCard() {
+    var open = function () {
+      if (!state.secret) return;
+      var el = document.createElement('div');
+      el.className = 'mk-menu mk-peekwrap mk-rolewrap';
+      el.innerHTML = '<div class="mk-rolecard mk-peekcard">' +
+        '<button class="mk-close" data-close aria-label="' + esc(t('close')) + '">\u00d7</button>' +
+        roleCardHtml(state.secret.role) + '</div>';
+      document.body.appendChild(el);
+      var close = function () { el.remove(); render(); };
+      el.querySelector('[data-close]').onclick = close;
+      el.onclick = function (e) { if (e.target === el) close(); };
+    };
+    if (state.secret) { open(); return; }
+    if (!roomRef) return;
+    roomRef.child('secret/' + uid).once('value').then(function (s) {
+      state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); open();
     });
-    ['pointerup','pointerleave','pointercancel'].forEach(function (ev) { b.addEventListener(ev, hide); });
-    window.addEventListener('pointerup', hide);
   }
-  var CARD_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.7"/><circle cx="12" cy="16.6" r="1.15" fill="currentColor" stroke="none"/></svg>';
-  function holdRoleBtn() { return ''; } // role peek lives in the top banner card icon
   function gotItBtn(id, disabled) {
     return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
       '<button class="mk-btn' + (disabled ? '' : ' glow-btn') + '" id="' + id + '" ' +
@@ -2011,19 +2011,15 @@
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
-      '<button class="mk-gear inbar" id="sb-notice" aria-label="' + esc(t('notice')) + '">\uD83D\uDCE2</button>' +
-      '<button class="mk-gear inbar' + (seenRulebookBtn ? '' : ' mk-icon-glow') + '" id="btn-rulebook" aria-label="' + esc(t('rulebook')) + '">' +
-      BOOK_SVG + '</button>' +
-      '<button class="mk-gear inbar' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-rolecard" aria-label="' +
-        esc(t('historyBtn')) + '">' + CARD_SVG + '</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
+      (m.phase === 'night' ? '' :
+      '<button class="mk-menu-fab' + (['morning','discuss','vote','voteResult','defense','yesno','result'].indexOf(m.phase) >= 0 ? ' raised' : '') + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>') +
       (['vote','defense','yesno'].indexOf(m.phase) >= 0 ? '' :
-      '<button class="mk-skill-fab' + (['voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>') +
+      '<button class="mk-skill-fab' + (['voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : m.phase === 'night' ? ' above-nightbar' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>') +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
-  var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
   function showRulebook() {
     var setup = (state.meta && state.meta.setup) || null;
     var counts = {};
@@ -2079,14 +2075,37 @@
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
     el.onclick = function (e) { if (e.target === el) close(); };
   }
+  // Menu: role card / initial role setup / notices. Replaces the
+  // three old top-banner buttons; settings gear stays in the banner.
+  function showGameMenu() {
+    if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); }
+    var el = document.createElement('div'); el.className = 'mk-menu';
+    el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\u2630 ' + esc(t('menuBtn')) + '</div>' +
+      '<button class="mk-opt" data-menu="role">\uD83C\uDFB4 ' + esc(t('menuRole')) + '</button>' +
+      '<button class="mk-opt" data-menu="setup">\uD83D\uDCD6 ' + esc(t('menuSetup')) + '</button>' +
+      '<button class="mk-opt" data-menu="notice">\uD83D\uDCE2 ' + esc(t('menuNotice')) + '</button>' +
+      '</div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); render(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
+    el.querySelectorAll('[data-menu]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.menu; el.remove();
+        if (k === 'role') showRoleCard();
+        else if (k === 'setup') showRulebook();
+        else showNotice();
+      };
+    });
+  }
   function bindCommon() {
-    bindGear(); bindHoldRole();
-    var rb = document.getElementById('btn-rulebook');
-    tap(rb, function (e) { e.stopPropagation(); if (!seenRulebookBtn) { seenRulebookBtn = true; localStorage.setItem('mafia-seen-rulebook-btn', '1'); rb.classList.remove('mk-icon-glow'); } showRulebook(); });
+    bindGear();
+    var menuEl = document.getElementById('btn-menu');
+    tap(menuEl, function (e) { e.stopPropagation(); showGameMenu(); });
     var sr = document.getElementById('btn-skillresult');
     tap(sr, function (e) { e.stopPropagation(); markSkillSeen(); recordSkillCheck(); showSkillResult(); });
-    var noticeEl = document.getElementById('sb-notice');
-    tap(noticeEl, function (e) { e.stopPropagation(); showNotice(); });
     maybeBanner();
   }
   function maybeBanner() {
@@ -2198,7 +2217,7 @@
 
   var roleFlyDone = false;
   function flyCardToRoleIcon(cardEl) {
-    var icon = document.getElementById('btn-rolecard');
+    var icon = document.getElementById('btn-menu');
     if (!cardEl || !icon) return;
     var r = cardEl.getBoundingClientRect(), ir = icon.getBoundingClientRect();
     var clone = cardEl.cloneNode(true);
@@ -2219,7 +2238,7 @@
     });
     setTimeout(function () {
       clone.remove();
-      var ic = document.getElementById('btn-rolecard');
+      var ic = document.getElementById('btn-menu');
       if (ic) {
         ic.classList.add('mk-icon-pulse');
         setTimeout(function () { ic.classList.remove('mk-icon-pulse'); }, 1200);
@@ -2274,7 +2293,7 @@
     if (m.phase === 'night') return renderPlayerNight(head);
     if (['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'].indexOf(m.phase) >= 0) {
       app.innerHTML = voteArenaHtml(head, spectating);
-      bindVoteArena(spectating); bindHoldRole(); return;
+      bindVoteArena(spectating); return;
     }
     app.innerHTML = head + '<p class="mk-sub">…</p>';
   }
@@ -2381,9 +2400,9 @@
     if (nightViewSpecial === 'special' || nightViewSpecial === 'suspect') return nightViewSpecial;
     return suspicionReady(mine, role) ? 'suspect' : 'special';
   }
-  // Segmented control at the top of the night main screen, shown to
-  // everyone. Players with no special pick can switch too; both sides
-  // render the identical suspicion screen for them.
+  // Segmented control in the night bottom bar, shown to everyone, with
+  // the menu button beside it. Players with no special pick can
+  // switch too; both sides render the identical suspicion screen.
   // True while my special pick still needs doing tonight. Drives the
   // glow on the ⚡ segment and on the selectable people, so a pending
   // action is visible even from the suspicion side.
@@ -2409,9 +2428,11 @@
         (view === 'special' && pending ? ' glow-seg' : '') +
         '" data-night-view="' + view + '">' + label + '</button>';
     };
-    return '<div class="mk-segment">' +
+    return '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
-      btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>';
+      btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>' +
+      '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') +
+      '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button></div>';
   }
   // Unseen new Skill-result info for me, as a stable key (or null).
   // Drives the floating button sparkle; tapping the button marks it seen.
@@ -2541,12 +2562,13 @@
     // any Got it / skip button live in the guidance area under the title.
     // No title/subtitle on the night main screen: every role's screen
     // looks identical. Explanations live in the role card / skill result instead.
-    return head + nightSegmentHtml(cfg.mode || 'suspect') +
+    return head +
       '<div class="mk-night-sub">' + esc(cfg.sub || t('nightSubSuspect')) + '</div>' +
       (cfg.bottom ? '<div class="mk-night-head"><div class="mk-night-status">' +
         cfg.bottom + '</div></div>' : '') +
       '<div class="mk-arena night" style="--vpw:' + (labelW / 362 * 100).toFixed(1) +
-      'cqw;--av:' + avSize + 'cqw">' + (cfg.skipBtn || '') + nodes + '</div>';
+      'cqw;--av:' + avSize + 'cqw">' + (cfg.skipBtn || '') + nodes + '</div>' +
+      nightSegmentHtml(cfg.mode || 'suspect');
   }
   function bindNightArena(fn) {
     app.querySelectorAll('[data-night-view]').forEach(function (b) {
@@ -2594,7 +2616,7 @@
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
         desc: t('spectateDesc'), list: alive, disabled: allDis, tags: {},
         mySus: null, showDots: true, mode: nightViewSpecial === 'special' ? 'special' : 'suspect', sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
-      bindNightArena(function () {}); bindHoldRole(); return;
+      bindNightArena(function () {}); return;
     }
     var viewKey = (state.meta.gameId || '') + ':' + m.day;
     if (nightViewKey !== viewKey) { nightViewKey = viewKey; nightViewSpecial = ''; lastNightMode = ''; }
@@ -2620,7 +2642,7 @@
         if (mine.locked) return;
         confirmPick(nickOf(id), function () { setNightAction({ pick: id, locked: true, done: true }); });
       });
-      bindHoldRole(); return;
+      return;
     }
     return renderSuspicion(head, mine, alive);
   }
@@ -2687,7 +2709,7 @@
         setNightAction({ touched: true });
       }
     });
-    bindHoldRole();
+   
   }
 
   function renderTraitor(head, mine, alive, tags, mySus) {
@@ -2714,7 +2736,7 @@
       e.preventDefault();
       if (!mine.locked) setNightAction({ done: true });
     };
-    bindHoldRole();
+   
   }
 
   function renderSuspicion(head, mine, alive) {
@@ -2734,7 +2756,7 @@
       // anonymous dots move is the point.
       if (id !== uid) suspicionPick(id);
     });
-    bindHoldRole();
+   
   }
 
   function renderPolice(head, mine, alive, tags, mySus) {
@@ -2756,7 +2778,7 @@
         setNightAction({ pick: id, locked: true, done: true });
       });
     });
-    bindHoldRole();
+   
   }
 
   // ---------- boot ----------
