@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.59';
+  var APP_VERSION = '1.3.60';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -186,7 +186,7 @@
       vote: t('day') + ' ' + m.day + ' · ' + t('vote'),
       defense: t('finalDefense'), yesno: t('defenseOver'),
       voteResult: t('voteResults'), result: t('voteResults'), ended: t('voteResults') };
-    var emoji = m.phase === 'roleCheck' ? DAWN_SVG  : m.phase === 'night' ? '\uD83C\uDF19 '
+    var emoji = m.phase === 'roleCheck' ? CARD_SVG + ' '  : m.phase === 'night' ? '\uD83C\uDF19 '
       : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
     return emoji + esc(names[m.phase] || m.phase || '');
   }
@@ -2011,7 +2011,7 @@
     var names = { roleCheck: t('roleCheck'), night: t('night'), morning: t('morningShort'),
       discuss: t('discussion'), vote: t('vote'), defense: t('finalDefense'),
       yesno: t('yesNoVote'), voteResult: t('voteResults'), result: t('voteResults'), ended: t('gameOver') };
-    var emoji = m.phase === 'roleCheck' ? DAWN_SVG  : m.phase === 'night' ? '\uD83C\uDF19 '
+    var emoji = m.phase === 'roleCheck' ? CARD_SVG + ' '  : m.phase === 'night' ? '\uD83C\uDF19 '
       : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
     return emoji + esc(names[m.phase] || m.phase || '');
   }
@@ -2020,7 +2020,7 @@
     var selecting = ['roleCheck', 'morning', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + phaseName() + '</span>' +
-      '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
+      (m.phase === 'roleCheck' ? '' : '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>') +
       '<button class="mk-gear inbar' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-rolecard" aria-label="' +
         esc(t('historyBtn')) + '">' + CARD_SVG + '</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
