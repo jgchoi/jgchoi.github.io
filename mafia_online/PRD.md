@@ -149,3 +149,6 @@
 ## v1.3.65
 - UI light mode removed: always dark UI; day/night bg crossfade, sun/moon orbit, stars kept.
 - Night end: after all night actions complete, 10s countdown (small pill above night bottom bar) before advancing, so police etc. can check results. Cancels if someone is acting again / mafia kill un-decides. Nights with nothing to do still advance immediately.
+
+## v1.3.66
+- 낮 배경(마을광장) 위에 검은 레이어 alpha 0.5 추가(크로스페이드 레이어와 폴백 모두), 다크 UI 가독성 확보.
