@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.50';
+  var APP_VERSION = '1.3.51';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1374,12 +1374,10 @@
   setInterval(function () {
     var m = state.meta;
     if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result'].indexOf(m.phase) < 0)) return;
-    var ackEl = document.querySelector('.mk-ack-sec');
-    if (ackEl) {
+    var ackBar = document.querySelector('.mk-ack-bar i');
+    if (ackBar && ['morning', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
       var ackMs = Math.max(0, m.phaseEndsAt - Date.now());
-      ackEl.textContent = Math.ceil(ackMs / 1000);
-      var ackBar = document.querySelector('.mk-ack-bar i');
-      if (ackBar) ackBar.style.width = Math.min(100, ackMs / ((m.phase === 'morning' ? 7000 : RESULT_SEC * 1000)) * 100) + '%';
+      ackBar.style.width = Math.min(100, ackMs / ((m.phase === 'morning' ? MORNING_SEC * 1000 : RESULT_SEC * 1000)) * 100) + '%';
       return;
     }
     var el = document.querySelector('.mk-timer');
@@ -1750,6 +1748,14 @@
   // defense -> yesno -> result all share one circle-avatar arena;
   // only the bottom fixed box changes per phase. Dead players stay on
   // the circle, dimmed with a skull mark.
+  // Long one-line summary (morning announcement etc.) shrinks its
+  // font to fit the pill instead of truncating.
+  function summaryFont(html) {
+    var text = String(html).replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, 'x');
+    var w = 0;
+    for (var i = 0; i < text.length; i++) w += text.charCodeAt(i) > 0x1100 ? 1 : 0.58;
+    return Math.max(10, Math.min(15, 330 / Math.max(w, 1))).toFixed(1);
+  }
   function voteArenaHtml(head, spectating) {
     var m = state.meta, phase = m.phase;
     var isResult = phase === 'voteResult' || phase === 'result';
@@ -1826,14 +1832,11 @@
     var voters = alive.filter(function (p) { return p.id !== m.defenseTarget; });
     var yesN = voters.filter(function (p) { return yn[p.id] === 'yes'; }).length;
     var noN = voters.filter(function (p) { return yn[p.id] === 'no'; }).length;
-    var timerBox = '', summary = '';
+    var timerBox = '', summary = '', summaryPct = null;
     if (isMorning) {
       var mRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       summary = esc(announcementHtml());
-      timerBox = '<div class="mk-day-timerbox"><div class="s"><b class="mk-ack-sec">' +
-        Math.ceil(mRemainMs / 1000) + '</b>s</div>' +
-        '<div class="mk-bar mk-ack-bar"><i style="width:' +
-        Math.min(100, mRemainMs / 70) + '%"></i></div></div>';
+      summaryPct = Math.min(100, mRemainMs / (MORNING_SEC * 10));
     } else if (isDiscuss) {
       var dRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var dRemain = dRemainMs / 1000;
@@ -1875,10 +1878,8 @@
       var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
       summary = esc(resultHtml());
-      timerBox = '<div class="mk-day-timerbox"><div class="s"><b class="mk-ack-sec">' +
-        Math.ceil(remainMs / 1000) + '</b>s</div>' +
-        '<div class="mk-bar mk-ack-bar"><i style="width:' + pct + '%"></i></div>' +
-        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>\u2705 ' + t('gotIt') + '</button>' : '') + '</div>';
+      summaryPct = pct;
+      timerBox = myPlayer().alive ? '<div class="mk-day-timerbox"><button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>\u2705 ' + t('gotIt') + '</button></div>' : '';
     }
     var tall = isMorning || isDiscuss || isResult || isDefense || isYesNo;
     return head +
@@ -1896,7 +1897,10 @@
       all.map(node).join('') +
       '</div>' +
       '<div class="mk-day-bottombar">' + timerBox +
-      '<div class="mk-day-row"><div class="mk-day-summary">' + summary + '</div>' +
+      '<div class="mk-day-row"><div class="mk-day-summary' + (summaryPct != null ? ' has-bar' : '') +
+      '" style="font-size:' + summaryFont(summary) + 'px"><span>' + summary + '</span>' +
+      (summaryPct != null ? '<i class="mk-summary-bar mk-ack-bar"><i style="width:' + summaryPct + '%"></i></i>' : '') +
+      '</div>' +
       '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
       '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button></div></div>';
   }
@@ -2001,7 +2005,7 @@
   }
   function commonSection() {
     var m = state.meta;
-    var selecting = ['roleCheck', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
+    var selecting = ['roleCheck', 'morning', 'discuss', 'night', 'vote', 'defense', 'yesno', 'voteResult', 'result'].indexOf(m.phase) >= 0;
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
