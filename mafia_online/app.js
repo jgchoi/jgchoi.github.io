@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.54';
+  var APP_VERSION = '1.3.55';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -25,6 +25,7 @@
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
   var nightAckKey = '';
+  var skillAutoOpenedKey = '', skillFlyDone = false;
   var nightViewSpecial = '', nightViewKey = '', lastNightMode = ''; // ''=auto
   var attachedRefs = []; // every Firebase ref we .on() while in a room
   var ownListened = {}; // participant action paths already listened to
@@ -37,6 +38,7 @@
     histOpen = false; lastWaitingJson = '';
     resolvedNightKey = ''; begunNightKey = '';
     nightAckKey = ''; nightViewSpecial = ''; nightViewKey = ''; lastNightMode = '';
+    skillAutoOpenedKey = ''; skillFlyDone = false;
     clearTimeout(hostTimer); hostTimer = null;
   }
   // BGM: host device only, starts after host taps Start (autoplay policy)
@@ -1440,9 +1442,9 @@
       tapScroll(bl, toLobby);
       return;
     }
-    if (m.phase !== 'night')    if (m.phase === 'lobby') { roleViewed = false; roleFlyDone = false; return renderLobby(); }
-    if (m.phase === 'ended') { roleViewed = false; roleFlyDone = false; return renderEnded(); }
-    renderPlayerPhase(); bindCommon();
+    if (m.phase !== 'night')    if (m.phase === 'lobby') { roleViewed = false; roleFlyDone = false; skillFlyDone = false; skillAutoOpenedKey = ''; return renderLobby(); }
+    if (m.phase === 'ended') { roleViewed = false; roleFlyDone = false; skillFlyDone = false; skillAutoOpenedKey = ''; return renderEnded(); }
+    renderPlayerPhase(); bindCommon(); maybeAutoOpenSkill();
   }
 
   function leaveRoom(keepNotice) {
@@ -2206,34 +2208,41 @@
   }
 
   var roleFlyDone = false;
-  function flyCardToRoleIcon(cardEl) {
-    var icon = document.getElementById('btn-rolecard') || document.getElementById('btn-menu');
-    if (!cardEl || !icon) return;
-    var r = cardEl.getBoundingClientRect(), ir = icon.getBoundingClientRect();
-    var clone = cardEl.cloneNode(true);
+  // Same fly-to-button animation as the role card: shrink into the
+  // button that reopens it, then pulse that button.
+  function flyCloneToButton(clone, r, icon, scale) {
+    if (!clone || !icon) return;
+    var ir = icon.getBoundingClientRect();
     clone.removeAttribute('id');
-    clone.className = 'mk-rolecard mk-fly-card';
     clone.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top +
       'px;width:' + r.width + 'px;height:' + r.height +
-      'px;margin:0;z-index:60;pointer-events:none;transform-origin:center center;' +
+      'px;margin:0;z-index:60;pointer-events:none;transform-origin:center center;animation:none;' +
       'transition:transform 1.45s cubic-bezier(.45,-0.05,.25,1),opacity 1.45s ease';
     document.body.appendChild(clone);
     var dx = (ir.left + ir.width / 2) - (r.left + r.width / 2);
     var dy = (ir.top + ir.height / 2) - (r.top + r.height / 2);
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        clone.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(0.07) rotate(8deg)';
+        clone.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ') rotate(8deg)';
         clone.style.opacity = '0.92';
       });
     });
+    var targetId = icon.id;
     setTimeout(function () {
       clone.remove();
-      var ic = document.getElementById('btn-rolecard') || document.getElementById('btn-menu');
+      var ic = document.getElementById(targetId);
       if (ic) {
         ic.classList.add('mk-icon-pulse');
         setTimeout(function () { ic.classList.remove('mk-icon-pulse'); }, 1200);
       }
     }, 1480);
+  }
+  function flyCardToRoleIcon(cardEl) {
+    var icon = document.getElementById('btn-rolecard') || document.getElementById('btn-menu');
+    if (!cardEl || !icon) return;
+    var clone = cardEl.cloneNode(true);
+    clone.className = 'mk-rolecard mk-fly-card';
+    flyCloneToButton(clone, cardEl.getBoundingClientRect(), icon, 0.07);
   }
   function renderPlayerPhase() {
     var m = state.meta, me = myPlayer();
@@ -2492,7 +2501,7 @@
     state.allActions[k][uid] = { done: true };
     roomRef.child('actions/' + k + '/' + uid).set({ done: true });
   }
-  function showSkillResult() {
+  function showSkillResult(auto) {
     var rows = historyRowsHtml();
     var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
     el.innerHTML = '<div class="sheet mk-drawer"><button class="mk-close" data-close aria-label="' +
@@ -2501,9 +2510,44 @@
       esc(t('skillResultBtn')) + '</div>' +
       (rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>') + '</div>';
     document.body.appendChild(el);
-    function close() { el.remove(); render(); }
+    var closed = false;
+    function close() {
+      if (closed) return; closed = true;
+      var sheet = el.querySelector('.sheet');
+      var fly = auto && !skillFlyDone && sheet;
+      var clone = fly ? sheet.cloneNode(true) : null;
+      var rect = fly ? sheet.getBoundingClientRect() : null;
+      if (fly) { skillFlyDone = true; clone.classList.add('mk-fly-card'); }
+      el.remove();
+      if (auto) { markSkillSeen(); recordSkillCheck(); }
+      render();
+      if (fly) {
+        var icon = document.getElementById('btn-skillresult') ||
+          document.getElementById('btn-menu');
+        if (icon) flyCloneToButton(clone, rect, icon,
+          Math.max(0.07, icon.getBoundingClientRect().width / rect.width));
+      }
+    }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
     el.onclick = function (e) { if (e.target === el) close(); };
+  }
+  // Check-only roles (medium / soldier / lovers) have nothing to pick:
+  // when there is something to check tonight, open the skill result
+  // by default. Once per night per new info; closing it records the
+  // check (the old Got it), so the night waits until they close it.
+  function maybeAutoOpenSkill() {
+    var m = state.meta, sec = state.secret || {}, role = sec.role;
+    if (!m || m.phase !== 'night' || !role || !myPlayer() || !myPlayer().alive) return;
+    if (['medium', 'soldier', 'loverA', 'loverB'].indexOf(role) < 0) return;
+    if (!G.skillCheckNeeded(role, m.day, sec,
+        m.lastExecuted ? m.lastExecuted.day : null)) return;
+    var mine = (((state.allActions || {})['n' + m.day] || {})[uid]) || {};
+    if (mine.done) return;
+    var key = (m.gameId || '') + ':' + m.day + ':' + role + ':' +
+      (unseenSkillKey() || 'check');
+    if (skillAutoOpenedKey === key) return;
+    skillAutoOpenedKey = key;
+    showSkillResult(true);
   }
   function suspicionPick(id) {
     var m = state.meta, k = 'sus' + m.day;
