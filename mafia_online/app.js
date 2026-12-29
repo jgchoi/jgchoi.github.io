@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.2';
+  var APP_VERSION = '1.3.3';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2149,7 +2149,7 @@
   }
 
   // ---- Unified night screen: every role sees the same circle of
-  // avatars, the same anonymous suspicion dots, the same bottom box and
+  // avatars, the same anonymous suspicion dots and
   // the same history button. Only the instruction line and what a tap
   // means differ by role, so a neighbour's screen gives nothing away.
   function nightTags(role) {
@@ -2279,13 +2279,15 @@
         fitNameFont(label, labelW / 362 * 100, nameBase).toFixed(2) + 'cqw">' +
         esc(label) + '</div></button>';
     }).join('');
+    // No bottom fixed box at night: status (incl. mafia consensus) and
+    // any Got it / skip button live in the guidance area under the title.
     return head +
       '<div class="mk-night-head"><div class="mk-night-title">' + esc(cfg.title) + '</div>' +
-      '<p class="mk-sub">' + esc(cfg.desc || '') + '</p></div>' +
+      '<p class="mk-sub">' + esc(cfg.desc || '') + '</p>' +
+      (cfg.bottom ? '<div class="mk-night-status">' + cfg.bottom + '</div>' : '') +
+      '</div>' +
       '<div class="mk-arena night" style="--vpw:' + (labelW / 362 * 100).toFixed(1) +
-      'cqw;--av:' + avSize + 'cqw">' + nodes + '</div>' +
-      '<div class="mk-vbox night"><div class="t">' + esc(t('night')) + ' · ' +
-      esc(t('dayN', { n: m.day })) + '</div>' + cfg.bottom + '</div>';
+      'cqw;--av:' + avSize + 'cqw">' + nodes + '</div>';
   }
   function bindNightArena(fn) {
     app.querySelectorAll('.mk-arena.night .mk-vp').forEach(function (b) {
@@ -2492,8 +2494,7 @@
       desc: t('suspicionDesc'), list: alive, selected: mySus, disabled: dis,
       tags: nightTags(state.secret ? state.secret.role : 'citizen'), mySus: mySus,
       glow: !mySus,
-      bottom: nightBottom(t('suspicionStatus', { n: total }),
-        mySus ? nickOf(mySus) : '') });
+      bottom: '' });
     bindNightArena(function (id) {
       // Changeable, never blocks the night, no auto-cover: watching the
       // anonymous dots move is the point.

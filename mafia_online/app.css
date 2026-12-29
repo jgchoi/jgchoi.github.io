@@ -269,7 +269,11 @@ button{font-family:inherit}
   .mk-night-head{text-align:center;margin:4px auto 0;max-width:460px}
   .mk-night-title{font-size:24px;font-weight:900}
   .mk-night-head .mk-sub{margin-top:4px}
-  .mk-arena.night{width:min(400px,100%,calc((100dvh - 430px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
+  .mk-night-status{margin-top:6px}
+  .mk-night-status .r{font-size:16px;font-weight:800;line-height:1.4}
+  .mk-night-status .s{font-size:12.5px;color:#aab2d6;margin-top:2px;line-height:1.5}
+  .mk-night-status .mk-btn{width:min(320px,100%)}
+  .mk-arena.night{width:min(400px,100%,calc((100dvh - 340px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
   .mk-vp.ndis{cursor:default}
   .mk-vp.ndis .av{opacity:.75}
   .mk-ndots{position:absolute;top:-7px;right:-14px;display:flex;gap:3px;z-index:4}
