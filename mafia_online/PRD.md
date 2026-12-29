@@ -145,3 +145,7 @@
 - 낮/밤 전환 애니메이션(승인 목업 적용): 해·달 180도 반대편에서 항상 시계방향 +180도, 6초(목업 최고 느린 속도). 정지 위치 좌상단(배너 패딩 정렬, 배너 아래 12px), 화면 밖에서는 완전히 투명. 밤 별, 배경 크로스페이드(밤 골목↔낮 마을광장), 새벽/노을 틴트.
 - UI 낮 라이트 모드/밤 다크 모드 보간, 아바타 이름은 배경 칩으로 표시.
 - 오버레이는 pointer-events 없음 + #app 밖 고정이라 게임 조작을 막지 않고 리렌더에도 재시작되지 않음.
+
+## v1.3.65
+- UI light mode removed: always dark UI; day/night bg crossfade, sun/moon orbit, stars kept.
+- Night end: after all night actions complete, 10s countdown (small pill above night bottom bar) before advancing, so police etc. can check results. Cancels if someone is acting again / mafia kill un-decides. Nights with nothing to do still advance immediately.

@@ -3,8 +3,8 @@ html,body{margin:0;padding:0;background:#070912;font-family:'Noto Sans KR',-appl
 button{font-family:inherit}
 
                     .mk-screen{position:relative;overflow:hidden;min-height:100dvh;color:#eef0ff;background:linear-gradient(180deg,rgba(4,5,10,.62) 0%,rgba(4,5,10,.48) 42%,rgba(4,5,10,.82) 100%),url('assets/bg-alley.webp') center 28%/cover no-repeat #0b0e1f}
-.mk-screen.day-bg{background:linear-gradient(180deg,rgba(4,5,10,.48) 0%,rgba(4,5,10,.34) 42%,rgba(4,5,10,.76) 100%),url('assets/bg-day.webp?v=1.3.64') center/cover no-repeat #0b0e1f}
-.mk-screen.rolecheck-bg{background:linear-gradient(180deg,rgba(4,5,10,.45) 0%,rgba(4,5,10,.28) 42%,rgba(4,5,10,.72) 100%),url('assets/bg-rolecheck.webp?v=1.3.64') center/cover no-repeat #0b0e1f}
+.mk-screen.day-bg{background:linear-gradient(180deg,rgba(4,5,10,.48) 0%,rgba(4,5,10,.34) 42%,rgba(4,5,10,.76) 100%),url('assets/bg-day.webp?v=1.3.65') center/cover no-repeat #0b0e1f}
+.mk-screen.rolecheck-bg{background:linear-gradient(180deg,rgba(4,5,10,.45) 0%,rgba(4,5,10,.28) 42%,rgba(4,5,10,.72) 100%),url('assets/bg-rolecheck.webp?v=1.3.65') center/cover no-repeat #0b0e1f}
         .mk-body{position:relative;padding:30px 24px 26px;display:flex;flex-direction:column;min-height:100dvh;max-width:520px;margin:0 auto;width:100%}
   .mk-brand{font-family:'Noto Serif KR',serif;font-weight:900;letter-spacing:.14em;font-size:13px;color:#e8b34b}
   .mk-brand small{display:block;letter-spacing:.34em;font-size:9.5px;color:#9aa3c7;margin-top:3px;font-family:'Noto Sans KR',sans-serif;font-weight:700}
@@ -417,12 +417,12 @@ button{font-family:inherit}
 
   .mk-dawn-icon{display:inline-block;vertical-align:-4px;flex:none}
 
-  /* v1.3.64: day/night sky + light(day)/dark(night) UI + name chips */
+  /* v1.3.64 sky; v1.3.65 UI always dark (dn vars stay at dark values) + name chips */
   .mk-screen{--dn-panel:rgba(10,13,28,.92);--dn-border:rgba(255,255,255,.16);--dn-ink:#eef0ff;--dn-accent:#f3d489;--dn-muted:#cdd5f2;--dn-avbg:#1a1f3d;--dn-avborder:#4a5288}
   .mk-sky{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   .mk-sky>div{position:absolute;inset:0;pointer-events:none}
   .mk-sky-night{background:url('assets/bg-alley.webp') center 28%/cover no-repeat #0b0e1f}
-  .mk-sky-day{opacity:0;background:url('assets/bg-day.webp?v=1.3.64') center/cover no-repeat #dfe9f5}
+  .mk-sky-day{opacity:0;background:url('assets/bg-day.webp?v=1.3.65') center/cover no-repeat #dfe9f5}
   .mk-sky-dusk{opacity:0;background:linear-gradient(180deg,rgba(58,38,110,.45) 0%,rgba(214,90,60,.32) 46%,rgba(255,166,66,.48) 68%,rgba(20,10,30,.18) 100%);mix-blend-mode:screen}
   .mk-sky-stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#dfe7ff;box-shadow:0 0 5px #bcd0ff;animation:mk-tw 2.6s ease-in-out infinite alternate}
   @keyframes mk-tw{from{opacity:.25}to{opacity:1}}
@@ -444,3 +444,6 @@ button{font-family:inherit}
   /* Name chips everywhere avatars are labelled (readable on day bg) */
   .mk-vp .nm,.mk-defp .nm,.mk-avp .nm{display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(8,10,22,.72);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);color:#fff;text-shadow:none;box-shadow:0 2px 10px rgba(0,0,0,.35);line-height:1.25}
   .mk-vp .nm{margin-top:5px}
+
+  .mk-night-countdown{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:56;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 16px 9px;border-radius:999px;background:rgba(10,13,28,.88);border:1px solid rgba(255,255,255,.18);color:#eef0ff;font-size:14px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45);overflow:hidden;min-width:96px}
+  .mk-night-countdown i{display:block;height:3px;border-radius:2px;background:#f3d489;align-self:flex-start;transition:width .1s linear}

@@ -5,14 +5,14 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.64';
+  var APP_VERSION = '1.3.65';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
-  var DISCUSS_SEC = 120, DEFENSE_SEC = 30, MORNING_SEC = 7, RESULT_SEC = 10;
+  var DISCUSS_SEC = 120, DEFENSE_SEC = 30, MORNING_SEC = 7, RESULT_SEC = 10, NIGHT_END_SEC = 10;
 
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth(), db = firebase.database();
@@ -27,7 +27,7 @@
   // opposite, always clockwise +180 per transition over 6s (slowest
   // mockup speed), rest top-left aligned to banner padding, fully
   // invisible off-screen, stars at night, bg crossfade alley<->square,
-  // UI light by day / dark by night. Overlay is pointer-events:none
+  // UI always dark (v1.3.65: light mode removed). Overlay is pointer-events:none
   // and lives outside #app, so re-renders never restart it and it
   // never blocks gameplay taps.
   var DAY_PHASES = ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'];
@@ -49,12 +49,6 @@
     window.addEventListener('resize', function () { renderSky(); });
     return skyEl;
   }
-  function skyMix(a, b, t) { return a + (b - a) * t; }
-  function skyRgba(c1, c2, t) {
-    return 'rgba(' + c1.slice(0, 3).map(function (v, i) {
-      return Math.round(skyMix(v, c2[i], t));
-    }).join(',') + ',' + skyMix(c1[3], c2[3], t).toFixed(2) + ')';
-  }
   function renderSky() {
     if (!skyEl) return;
     var W = window.innerWidth, H = window.innerHeight;
@@ -63,7 +57,7 @@
     skyEl.querySelector('.mk-sky-day').style.opacity = p;
     skyEl.querySelector('.mk-sky-dusk').style.opacity = Math.sin(p * Math.PI) * 0.95;
     skyEl.querySelector('.mk-sky-stars').style.opacity = 1 - p;
-    skyEl.querySelector('.mk-sky-shade').style.opacity = 1 - p * 0.82;
+    skyEl.querySelector('.mk-sky-shade').style.opacity = 1 - p * 0.3; // dark UI stays readable on day bg
     var banner = document.querySelector('.mk-statusbar');
     var screenW = Math.min(520, W), screenX = (W - screenW) / 2;
     var restX = screenX + 12 + 23;
@@ -80,14 +74,6 @@
     }
     orb(skyEl.querySelector('.mk-sun'), skyTheta);
     orb(skyEl.querySelector('.mk-moon'), skyTheta + 180);
-    var st = app.parentElement.style;
-    st.setProperty('--dn-panel', skyRgba([10,13,28,.92],[255,252,246,.88], p));
-    st.setProperty('--dn-border', skyRgba([255,255,255,.16],[120,90,40,.30], p));
-    st.setProperty('--dn-ink', skyRgba([238,240,255,1],[38,32,24,1], p));
-    st.setProperty('--dn-accent', skyRgba([243,212,137,1],[176,116,20,1], p));
-    st.setProperty('--dn-muted', skyRgba([205,213,242,1],[110,96,72,1], p));
-    st.setProperty('--dn-avbg', skyRgba([26,31,61,1],[255,252,246,.85], p));
-    st.setProperty('--dn-avborder', skyRgba([74,82,136,1],[150,120,70,.65], p));
   }
   function animateSky(toDay) {
     cancelAnimationFrame(skyRaf);
@@ -861,8 +847,28 @@
         acts: acts, agreed: agreed, policeHistory: policeHistory,
         skillCheck: skillCheck });
       syncWaiting(waitingN);
-      if (day > 1 && aliveMafia.length && !agreed) return;
-      if (!waitingN.length) resolveNightPhase(agreed);
+      if (day > 1 && aliveMafia.length && !agreed) {
+        if (m.phaseEndsAt) setMeta({ phaseEndsAt: null }); // kill un-decided: cancel countdown
+        return;
+      }
+      if (waitingN.length) {
+        if (m.phaseEndsAt) setMeta({ phaseEndsAt: null }); // someone still acting: cancel countdown
+        return;
+      }
+      // All night actions complete: 10s countdown before advancing so
+      // police/traitor/etc. can actually see their result. A night
+      // where nobody had anything to do still advances immediately.
+      var anyNightAct = Object.keys(acts).some(function (id) {
+        return acts[id] && (acts[id].done || acts[id].locked);
+      }) || (agreed && agreed !== 'night1');
+      if (!anyNightAct) { resolveNightPhase(agreed); return; }
+      if (!m.phaseEndsAt) {
+        setMeta({ phaseEndsAt: Date.now() + NIGHT_END_SEC * 1000 });
+        return;
+      }
+      scheduleHost(m.phaseEndsAt - Date.now(), function () {
+        if (state.meta.phase === 'night') resolveNightPhase(agreed);
+      });
       return;
     }
 
@@ -1495,7 +1501,15 @@
   // so CSS animations (status badge, glow) are not restarted every second.
   setInterval(function () {
     var m = state.meta;
-    if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result'].indexOf(m.phase) < 0)) return;
+    if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result', 'night'].indexOf(m.phase) < 0)) return;
+    if (m.phase === 'night') {
+      var ncMs2 = Math.max(0, m.phaseEndsAt - Date.now());
+      var ncNum = document.querySelector('.mk-nc-num');
+      if (ncNum) ncNum.textContent = Math.ceil(ncMs2 / 1000);
+      var ncBar = document.querySelector('.mk-night-countdown i');
+      if (ncBar) ncBar.style.width = Math.min(100, ncMs2 / (NIGHT_END_SEC * 1000) * 100) + '%';
+      return;
+    }
     var ackBar = document.querySelector('.mk-ack-bar i');
     if (ackBar && ['morning', 'voteResult', 'result'].indexOf(m.phase) >= 0) {
       var ackMs = Math.max(0, m.phaseEndsAt - Date.now());
@@ -2542,7 +2556,15 @@
         '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>'
       : '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
         '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>';
-    return '<div class="mk-night-bottombar"><div class="mk-segment">' +
+    var mNc = state.meta || {};
+    var nc = '';
+    if (mNc.phase === 'night' && mNc.phaseEndsAt) {
+      var ncMs = Math.max(0, mNc.phaseEndsAt - Date.now());
+      nc = '<div class="mk-night-countdown" aria-hidden="true"><span>\uD83C\uDF05 <b class="mk-nc-num">' +
+        Math.ceil(ncMs / 1000) + '</b></span><i style="width:' +
+        Math.min(100, ncMs / (NIGHT_END_SEC * 1000) * 100) + '%"></i></div>';
+    }
+    return nc + '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +
       btn('suspect', '\uD83D\uDD0D ' + esc(t('segSuspect'))) + '</div>' + sideBtn + '</div>';
   }
