@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.81';
+  var APP_VERSION = '1.3.82';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -1629,15 +1629,26 @@
     rolePeekEl = el;
   }
   var rolePeekHeld = false;
-  window.addEventListener('pointerup', function () { if (rolePeekHeld) { rolePeekHeld = false; hideRolePeek(); } });
-  window.addEventListener('pointercancel', function () { rolePeekHeld = false; hideRolePeek(); });
+  // Desktop mouse hold (v1.3.82): unlike touch, a mouse has no implicit
+  // pointer capture, so pointerleave fired the moment the cursor drifted
+  // off the small ? button (or a re-render replaced it) and the card
+  // flickered away while still held. Capture the pointer on press and
+  // hide only on release/cancel; render() is also suppressed while held
+  // (below) so the button is never replaced mid-hold.
+  function endRolePeek() {
+    if (!rolePeekHeld) return;
+    rolePeekHeld = false; hideRolePeek(); render();
+  }
+  window.addEventListener('pointerup', endRolePeek);
+  window.addEventListener('pointercancel', endRolePeek);
+  window.addEventListener('blur', endRolePeek);
   var CARD_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.7"/><circle cx="12" cy="16.6" r="1.15" fill="currentColor" stroke="none"/></svg>';
   function bindRolePeek() {
     var b = document.getElementById('btn-rolecard');
     if (!b) return;
-    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); b.classList.remove('mk-icon-glow'); } rolePeekHeld = true; showRolePeek(); });
-    ['pointerup','pointerleave','pointercancel'].forEach(function (ev) {
-      b.addEventListener(ev, function () { rolePeekHeld = false; hideRolePeek(); });
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (err) {} if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); b.classList.remove('mk-icon-glow'); } rolePeekHeld = true; showRolePeek(); });
+    ['pointerup','pointercancel'].forEach(function (ev) {
+      b.addEventListener(ev, endRolePeek);
     });
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
@@ -1695,6 +1706,7 @@
     updateScreenBg();
     refreshSkillSheet(); // open skill sheet follows late-arriving secret data
     if (document.querySelector('.mk-menu')) return;
+    if (rolePeekHeld) return; // catch-up render runs on release (endRolePeek)
     if (roleCardHeld && state.meta && state.meta.phase === 'roleCheck') return;
     if (!state.meta || state.meta.phase !== 'night')    if (!mode) { renderHome(); return; }
     if (!state.meta) { app.innerHTML = brand() + '<p class="mk-sub">…</p>'; return; }
@@ -2400,7 +2412,8 @@
         (m.phaseEndsAt ? autoRingHtml() : ''); // role check -> night
       var card = document.getElementById('rolecard'), inner = document.getElementById('role-inner');
       var orig = inner.innerHTML;
-      var show = function () {
+      var show = function (e) {
+        if (e) { e.preventDefault(); try { card.setPointerCapture(e.pointerId); } catch (err) {} }
         roleCardHeld = true;
         if (!state.secret) {
           inner.innerHTML = '<div class="q">?</div><p class="rd" style="margin-top:14px">' + t('loadingRole') + '</p>';
@@ -2415,6 +2428,7 @@
         }
       };
       var hide = function () {
+        if (!roleCardHeld) return;
         var wasHeld = roleCardHeld;
         roleCardHeld = false;
         inner.innerHTML = orig;
@@ -2423,8 +2437,12 @@
         render();
         if (fly) flyCardToRoleIcon(document.getElementById('rolecard'));
       };
+      // No pointerleave (v1.3.82): mouse has no implicit capture, so
+      // drifting off the card hid it mid-hold; capture + release only.
       card.addEventListener('pointerdown', show);
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) { card.addEventListener(e, hide); });
+      ['pointerup', 'pointercancel'].forEach(function (e) { card.addEventListener(e, hide); });
+      card.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      card.addEventListener('dragstart', function (e) { e.preventDefault(); });
       return;
     }
     if (m.phase === 'night') return renderPlayerNight(head);

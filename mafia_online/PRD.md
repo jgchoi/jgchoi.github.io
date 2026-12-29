@@ -195,3 +195,6 @@
 
 ## v1.3.81
 - Sky sync fix: participants could show moon/night bg during day (host correct). Orbit was a blind +180 accumulation, so a missed/doubled transition (screen off, backgrounded) left the sky 180deg off. animateSky now targets the absolute rest angle (sun 225 / moon 45, clockwise delta), updateScreenBg self-heals a settled wrong-side sky, and visibilitychange re-syncs on wake.
+
+## v1.3.82
+- Desktop role-card hold fix: mouse has no implicit pointer capture (touch does), so pointerleave hid the peek card / role-check card the moment the cursor drifted off while held, and a re-render replacing the ? button did the same. Both hold surfaces now setPointerCapture on press and hide only on pointerup/pointercancel; render() is suppressed while the peek is held (catch-up render on release); card drag/context-menu prevented.
