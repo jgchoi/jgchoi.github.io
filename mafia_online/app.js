@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.79';
+  var APP_VERSION = '1.3.80';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -262,7 +262,14 @@
         if (ev.pointerId !== pid) return;
         document.removeEventListener('pointerup', up);
         document.removeEventListener('pointercancel', cancel);
-        if (Math.abs(ev.clientX - x) < 14 && Math.abs(ev.clientY - y) < 14) fn(ev);
+        if (Math.abs(ev.clientX - x) < 14 && Math.abs(ev.clientY - y) < 14) {
+          // Suppress the trailing click (v1.3.80 audit): fn may open a
+          // bottom sheet under the finger (kick/leave/photo-delete/
+          // role-help), and that click would land on its backdrop --
+          // or worse, on a confirm/cancel button at the same spot.
+          ev.preventDefault();
+          fn(ev);
+        }
       };
       var cancel = function (ev) {
         if (ev.pointerId !== pid) return;
@@ -1556,10 +1563,14 @@
         return '<button class="' + b.cls + '" data-i="' + i + '">' + esc(b.label) + '</button>';
       }).join('') + '</div></div>';
     document.body.appendChild(m);
+    var sheetOpenedAt = Date.now();
     var cb = m.querySelector('[data-close]');
-    if (cb) cb.onclick = function () { m.remove(); render(); };
+    if (cb) cb.onclick = function () { if (Date.now() - sheetOpenedAt > 400) { m.remove(); render(); } };
     m.querySelectorAll('button[data-i]').forEach(function (el) {
-      el.onclick = function () { var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); render(); };
+      el.onclick = function () {
+        if (Date.now() - sheetOpenedAt <= 400) return; // trailing click of the opening tap
+        var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); render();
+      };
     });
     // Same guard as every other sheet (v1.3.79): kick/photo-delete/
     // leave open this sheet on pointerup (tapScroll), and the trailing

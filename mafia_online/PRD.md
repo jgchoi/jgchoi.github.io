@@ -189,3 +189,6 @@
 - v1.3.75: 모든 자동 이동 타이머 10초→5초 (역할 확인 완료, 밤 행동 완료, 아침 발표, 처형투표 결과, 찬반 결과). 메뉴 버튼(☰) 이모지 20px→25px, 가운데 정렬, 버튼 모양 유지.
 
 - v1.3.76: 자동 이동 카운트다운 링이 절반에서 시작하던 문제 수정. 시작·종료 시각을 함께 저장해 모든 기기에서 100%→0%가 정확히 5초에 걸쳐 줄도록 함.
+
+## v1.3.80
+- Dialog audit: all 8 sheets (password, role help, settings, confirm, rulebook, log, menu, skill result) have the 600ms backdrop guard. Remaining hole was tapScroll's trailing click landing on a bottom sheet's confirm/cancel button (leave/kick/photo-delete). tapScroll now preventDefaults the successful pointerup, and confirm-sheet buttons ignore clicks in the first 400ms.
