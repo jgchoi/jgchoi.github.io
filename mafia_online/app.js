@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.63';
+  var APP_VERSION = '1.3.64';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -23,12 +23,109 @@
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
   // Role-check and day phases get their own backgrounds; night and
   // lobby/home keep the rainy-alley background.
+  // Day/night sky (v1.3.64, from approved mockup): sun/moon 180deg
+  // opposite, always clockwise +180 per transition over 6s (slowest
+  // mockup speed), rest top-left aligned to banner padding, fully
+  // invisible off-screen, stars at night, bg crossfade alley<->square,
+  // UI light by day / dark by night. Overlay is pointer-events:none
+  // and lives outside #app, so re-renders never restart it and it
+  // never blocks gameplay taps.
+  var DAY_PHASES = ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'];
+  var skyTheta = 45, skyTarget = null, skyRaf = null, skyEl = null;
+  function ensureSky() {
+    if (skyEl) return skyEl;
+    skyEl = document.createElement('div');
+    skyEl.className = 'mk-sky';
+    skyEl.setAttribute('aria-hidden', 'true');
+    var stars = '';
+    for (var i = 0; i < 70; i++) {
+      stars += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;top:' +
+        (Math.random() * 55).toFixed(1) + '%;animation-delay:' + (Math.random() * 2.6).toFixed(2) + 's"></i>';
+    }
+    skyEl.innerHTML = '<div class="mk-sky-night"></div><div class="mk-sky-day"></div>' +
+      '<div class="mk-sky-dusk"></div><div class="mk-sky-stars">' + stars + '</div>' +
+      '<div class="mk-orb mk-moon"></div><div class="mk-orb mk-sun"></div><div class="mk-sky-shade"></div>';
+    app.parentElement.insertBefore(skyEl, app);
+    window.addEventListener('resize', function () { renderSky(); });
+    return skyEl;
+  }
+  function skyMix(a, b, t) { return a + (b - a) * t; }
+  function skyRgba(c1, c2, t) {
+    return 'rgba(' + c1.slice(0, 3).map(function (v, i) {
+      return Math.round(skyMix(v, c2[i], t));
+    }).join(',') + ',' + skyMix(c1[3], c2[3], t).toFixed(2) + ')';
+  }
+  function renderSky() {
+    if (!skyEl) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    var rad = skyTheta * Math.PI / 180;
+    var p = 0.5 - 0.5 * Math.sin(rad + Math.PI / 4);
+    skyEl.querySelector('.mk-sky-day').style.opacity = p;
+    skyEl.querySelector('.mk-sky-dusk').style.opacity = Math.sin(p * Math.PI) * 0.95;
+    skyEl.querySelector('.mk-sky-stars').style.opacity = 1 - p;
+    skyEl.querySelector('.mk-sky-shade').style.opacity = 1 - p * 0.82;
+    var banner = document.querySelector('.mk-statusbar');
+    var screenW = Math.min(520, W), screenX = (W - screenW) / 2;
+    var restX = screenX + 12 + 23;
+    var restY = banner ? banner.getBoundingClientRect().bottom + 12 + 23 : 110;
+    var oppX = W + 110, oppY = H + 110;
+    var cx = (restX + oppX) / 2, cy = (restY + oppY) / 2;
+    var rx = Math.abs(restX - cx) / Math.SQRT1_2, ry = Math.abs(restY - cy) / Math.SQRT1_2;
+    function orb(el, deg) {
+      var a = deg * Math.PI / 180;
+      var x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+      el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      var out = Math.max(-x, x - W, -y, y - H, 0);
+      el.style.opacity = Math.max(0, Math.min(1, 1 - out / 23));
+    }
+    orb(skyEl.querySelector('.mk-sun'), skyTheta);
+    orb(skyEl.querySelector('.mk-moon'), skyTheta + 180);
+    var st = app.parentElement.style;
+    st.setProperty('--dn-panel', skyRgba([10,13,28,.92],[255,252,246,.88], p));
+    st.setProperty('--dn-border', skyRgba([255,255,255,.16],[120,90,40,.30], p));
+    st.setProperty('--dn-ink', skyRgba([238,240,255,1],[38,32,24,1], p));
+    st.setProperty('--dn-accent', skyRgba([243,212,137,1],[176,116,20,1], p));
+    st.setProperty('--dn-muted', skyRgba([205,213,242,1],[110,96,72,1], p));
+    st.setProperty('--dn-avbg', skyRgba([26,31,61,1],[255,252,246,.85], p));
+    st.setProperty('--dn-avborder', skyRgba([74,82,136,1],[150,120,70,.65], p));
+  }
+  function animateSky(toDay) {
+    cancelAnimationFrame(skyRaf);
+    var from = skyTheta, t0 = performance.now(), dur = 6000;
+    function step(now) {
+      var t = Math.min(1, (now - t0) / dur);
+      var e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      skyTheta = from + 180 * e;
+      renderSky();
+      if (t < 1) skyRaf = requestAnimationFrame(step);
+    }
+    skyRaf = requestAnimationFrame(step);
+  }
   function updateScreenBg() {
     var s = app.parentElement;
     if (!s) return;
     var phase = mode && state.meta ? state.meta.phase : "";
     s.classList.toggle('rolecheck-bg', phase === 'roleCheck');
-    s.classList.toggle('day-bg', ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'].indexOf(phase) >= 0);
+    var isDay = DAY_PHASES.indexOf(phase) >= 0;
+    var isNight = phase === 'night';
+    s.classList.toggle('day-bg', isDay);
+    ensureSky();
+    var active = isDay || isNight;
+    skyEl.style.display = active ? '' : 'none';
+    s.classList.toggle('dn-active', active);
+    if (!active) { skyTarget = null; cancelAnimationFrame(skyRaf); skyTheta = 45; return; }
+    var target = isDay ? 1 : 0;
+    if (skyTarget === null) {
+      // First entry (roleCheck -> night, or refresh mid-game): snap.
+      skyTheta = target ? 225 : 45;
+      skyTarget = target;
+      renderSky();
+    } else if (skyTarget !== target) {
+      skyTarget = target;
+      animateSky(target);
+    } else {
+      renderSky();
+    }
   }
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
