@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.78';
+  var APP_VERSION = '1.3.79';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -1561,7 +1561,11 @@
     m.querySelectorAll('button[data-i]').forEach(function (el) {
       el.onclick = function () { var fn = buttons[+el.dataset.i].fn; m.remove(); if (fn) fn(); render(); };
     });
-    m.onclick = function (e) { if (e.target === m) { m.remove(); render(); } };
+    // Same guard as every other sheet (v1.3.79): kick/photo-delete/
+    // leave open this sheet on pointerup (tapScroll), and the trailing
+    // click lands on the backdrop, closing it instantly = dead button.
+    var openedAt = Date.now();
+    m.onclick = function (e) { if (e.target === m && Date.now() - openedAt > 600) { m.remove(); render(); } };
   }
   function confirmPick(name, fn) {
     showSheet(t('confirmAsk', { name: name }), t('confirmSub'), [
