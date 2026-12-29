@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.45';
+  var APP_VERSION = '1.3.46';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1844,8 +1844,7 @@
         '<div class="mk-timer calm mk-discuss-timer">' +
         String(Math.floor(dRemain / 60)).padStart(2, '0') + ':' +
         String(Math.floor(dRemain % 60)).padStart(2, '0') + '</div>' +
-        '<div class="mk-bar" style="margin-top:6px"><i style="width:' + dPct + '%"></i></div>' +
-        '<div class="s">' + t('discussDesc') + ' ' + t('voteAutoStart') + '</div>';
+        '<div class="mk-bar" style="margin-top:6px"><i style="width:' + dPct + '%"></i></div>';
     } else if (phase === 'vote') {
       boxTitle = '';
       box = '<div class="r">' + (leadId
