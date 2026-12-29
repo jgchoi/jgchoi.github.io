@@ -331,6 +331,8 @@ button{font-family:inherit}
   .mk-optgrid .mk-opt{margin-top:0;text-align:center;padding:13px 6px}
 
   .mk-lang.inline{position:static;display:inline-flex;margin-top:8px}
+  .mk-lang.inline{padding:4px;margin-top:10px}
+  .mk-lang.inline button{padding:10px 18px;font-size:13px}
   .mk-sheet-btns{display:flex;gap:10px}
   .mk-sheet-btns .mk-btn{flex:1;padding:16px 6px}
   .mk-opt.gold{background:linear-gradient(180deg,#f0c268,#dd9f35);color:#241703;border:0;font-weight:900;box-shadow:0 10px 24px rgba(221,159,53,.28)}

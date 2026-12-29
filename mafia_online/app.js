@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.35';
+  var APP_VERSION = '1.3.36';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -110,8 +110,8 @@
   function brand() { return '<div class="mk-brand" style="font-size:19px">MAFIA</div>'; }
   function topBar(right) { return '<div class="mk-topbar">' + brand() + right + '</div>'; }
   function langToggle() {
-    return '<div class="mk-lang"><button data-lang="ko" class="' + (lang === 'ko' ? 'on' : '') + '">한글</button>' +
-      '<button data-lang="en" class="' + (lang === 'en' ? 'on' : '') + '">English</button></div>';
+    return '<div class="mk-lang"><button data-lang="ko" class="' + (lang === 'ko' ? 'on' : '') + '">\uD83C\uDDF0\uD83C\uDDF7 한글</button>' +
+      '<button data-lang="en" class="' + (lang === 'en' ? 'on' : '') + '">\uD83C\uDF10 English</button></div>';
   }
   function bindLang() {
     app.querySelectorAll('.mk-lang button').forEach(function (b) {
@@ -167,10 +167,10 @@
       tapScroll(el, function () {
         var pid = el.dataset.kick, nick = el.dataset.nick;
         showSheet(t('kickAsk', { name: nick }), t('kickDesc'), [
-          { label: t('kick'), cls: 'mk-btn danger', fn: function () {
+          { label: '\uD83D\uDC62 ' + t('kick'), cls: 'mk-btn danger', fn: function () {
               roomRef.child('players/' + pid).remove();
             } },
-          { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+          { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
         ]);
       });
     });
@@ -202,10 +202,10 @@
       '<p class="mk-sub">' + t('joinDesc') + '</p><div style="height:18px"></div>' +
       '<div class="mk-label" style="text-align:left;margin-bottom:8px">' + t('nickname') + '</div>' +
       '<input class="mk-input" id="in-nick" maxlength="10" value="' + esc(myNick) + '">' +
-      '<div style="height:14px"></div><button class="mk-btn" id="btn-join">' + t('join') + '</button>' +
+      '<div style="height:14px"></div><button class="mk-btn" id="btn-join">\uD83D\uDEAA ' + t('join') + '</button>' +
       '<div style="height:110px"></div><div class="mk-h" style="font-size:26px">' + t('hostRoom') + '</div>' +
       '<p class="mk-sub">' + t('hostDesc') + '</p>' +
-      '<div style="height:14px"></div><button class="mk-btn" id="btn-host">' + t('createRoom') + '</button>' +
+      '<div style="height:14px"></div><button class="mk-btn" id="btn-host">\uD83C\uDFE0 ' + t('createRoom') + '</button>' +
       '<p class="mk-note" id="home-err" style="color:#ff9a9a;margin-top:12px">' + esc(homeNotice) + '</p>' +
       '<div class="mk-spacer"></div>' + versionFooter();
     bindLang();
@@ -230,8 +230,8 @@
       '<p class="mk-sub" style="margin-bottom:12px">' + t('hostPassDesc') + '</p>' +
       '<input class="mk-input" id="in-hostpass" type="password" inputmode="numeric" autocomplete="off">' +
       '<p class="mk-note" id="hostpass-err" style="color:#ff9a9a;margin-top:10px"></p>' +
-      '<div style="height:12px"></div><div class="mk-sheet-btns"><button class="mk-btn" id="btn-hostpass">' + t('createRoom') + '</button>' +
-      '<button class="mk-btn ghost" data-close>' + t('cancel') + '</button></div></div>';
+      '<div style="height:12px"></div><div class="mk-sheet-btns"><button class="mk-btn" id="btn-hostpass">\uD83C\uDFE0 ' + t('createRoom') + '</button>' +
+      '<button class="mk-btn ghost" data-close>\u21A9\uFE0F ' + t('cancel') + '</button></div></div>';
     document.body.appendChild(el);
     function close() { el.remove(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
@@ -355,7 +355,7 @@
       '<div class="mk-h">' + t('waitingHost') + '</div>' +
       '<p class="mk-sub">' + t('waitingHostDesc') + '</p>' +
       '<div class="mk-spacer"></div>' +
-      '<button class="mk-btn ghost" id="btn-cancel-wait">' + t('cancel') + '</button>';
+      '<button class="mk-btn ghost" id="btn-cancel-wait">\u21A9\uFE0F ' + t('cancel') + '</button>';
     bindLang();
     var ref = db.ref('rooms/' + FIXED_CODE + '/meta');
     waitingHostRef = ref;
@@ -1168,26 +1168,27 @@
     var hostOpts = '';
     if (mode === 'host' && m.status === 'playing') {
       if (m.phase === 'discuss') {
-        hostOpts += '<button class="mk-opt gold" data-act="vote">' + t('startVoteNow') + '</button>';
+        hostOpts += '<button class="mk-opt gold" data-act="vote">\uD83D\uDDF3\uFE0F ' + t('startVoteNow') + '</button>';
       }
       if (m.phase === 'defense') {
-        hostOpts += '<button class="mk-opt gold" data-act="yesno">' + t('startYesNoNow') + '</button>';
+        hostOpts += '<button class="mk-opt gold" data-act="yesno">\u2696\uFE0F ' + t('startYesNoNow') + '</button>';
       }
-      hostOpts += '<button class="mk-opt danger" data-act="stop">' + t('stopGame') + '</button>';
+      hostOpts += '<button class="mk-opt danger" data-act="stop">\uD83D\uDED1 ' + t('stopGame') + '</button>';
     }
     if (mode === 'host') {
       hostOpts += '<button class="mk-opt" data-act="bgm">' +
-        t(bgmMuted ? 'bgmOff' : 'bgmOn') + '</button>';
+        (bgmMuted ? '\uD83D\uDD07 ' : '\uD83D\uDD0A ') + t(bgmMuted ? 'bgmOff' : 'bgmOn') + '</button>';
     }
     if (mode === 'host') {
       hostOpts += '<button class="mk-opt" data-act="debug">' +
-        t(debugMode ? 'debugOn' : 'debugOff') + '</button>';
+        '\uD83D\uDC1E ' + t(debugMode ? 'debugOn' : 'debugOff') + '</button>';
       if (debugMode) {
         hostOpts += '</div><div class="mk-optgrid cols3">' +
           ['mafia','traitor','police','doctor','medium','soldier','politician','loverA','citizen'].map(function (r) {
             var on = state.secret && state.secret.role === r;
             return '<button class="mk-opt" data-debug-role="' + r + '" style="padding:10px 4px;text-align:center' +
               (on ? ';border-color:#e8c15a;color:#e8c15a' : '') + '">' +
+              ({ mafia: '\uD83D\uDD74\uFE0F', traitor: '\uD83C\uDFAD', police: '\uD83D\uDC6E', doctor: '\uD83E\uDE7A', medium: '\uD83D\uDD2E', soldier: '\uD83E\uDE96', politician: '\uD83D\uDCE3', loverA: '\uD83D\uDC95', citizen: '\uD83D\uDC64' }[r] || '') + ' ' +
               esc(G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en) + '</button>';
           }).join('') + '</div>';
       }
@@ -1206,10 +1207,10 @@
       blocking +
       '<div class="mk-seclabel">LANGUAGE</div>' +
       '<div class="mk-lang inline"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
-      '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
-      '">English</button></div>' +
+      '">\uD83C\uDDF0\uD83C\uDDF7 \ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
+      '">\uD83C\uDF10 English</button></div>' +
       (hostOpts ? '<div class="mk-seclabel">HOST</div><div class="mk-optgrid">' + hostOpts + (debugMode && mode === 'host' ? '' : '</div>') : '') +
-      '<div style="height:12px"></div><button class="mk-btn danger" data-act="leave">' +
+      '<div style="height:16px"></div><button class="mk-btn danger" data-act="leave" style="padding:18px">\uD83D\uDEAA ' +
         t('leaveRoom') + '</button>' +
       '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p></div>';
     document.body.appendChild(el);
@@ -1238,8 +1239,8 @@
           setMeta({ phase: 'yesno', phaseEndsAt: null });
         } else if (act === 'stop') {
           showSheet(t('stopAsk'), t('stopDesc2'), [
-            { label: t('stopGame'), cls: 'mk-btn danger', fn: toLobby },
-            { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+            { label: '\uD83D\uDED1 ' + t('stopGame'), cls: 'mk-btn danger', fn: toLobby },
+            { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
           return;
         } else if (act === 'debug') {
@@ -1256,8 +1257,8 @@
           return;
         } else if (act === 'leave') {
           showSheet(t('leaveAsk'), t(mode === 'host' ? 'hostLeaveSub' : 'leaveDesc'), [
-            { label: t('leaveRoom'), cls: 'mk-btn danger', fn: mode === 'host' ? deleteRoom : participantLeave },
-            { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+            { label: '\uD83D\uDEAA ' + t('leaveRoom'), cls: 'mk-btn danger', fn: mode === 'host' ? deleteRoom : participantLeave },
+            { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
           ]);
           return;
         }
@@ -1299,8 +1300,8 @@
   }
   function confirmPick(name, fn) {
     showSheet(t('confirmAsk', { name: name }), t('confirmSub'), [
-      { label: t('confirm'), cls: 'mk-btn glow-btn', fn: fn },
-      { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+      { label: '\u2705 ' + t('confirm'), cls: 'mk-btn glow-btn', fn: fn },
+      { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
     ]);
   }
   function roleCardHtml(role) {
@@ -1335,7 +1336,7 @@
   function gotItBtn(id, disabled) {
     return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
       '<button class="mk-btn' + (disabled ? '' : ' glow-btn') + '" id="' + id + '" ' +
-      (disabled ? 'disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button></div>';
+      (disabled ? 'disabled style="opacity:.45"' : '') + '>\u2705 ' + t('gotIt') + '</button></div>';
   }
   function timerHtml() {
     var m = state.meta || {};
@@ -1408,7 +1409,7 @@
     if (m.status === 'stopped') {
       app.innerHTML = topBar(gearRow()) + '<div class="mk-h">' + t('gameStopped') + '</div>' +
         '<div class="mk-spacer"></div>' +
-        (mode === 'host' ? '<button class="mk-btn" id="btn-lobby">' + t('backLobby') + '</button>' : '');
+        (mode === 'host' ? '<button class="mk-btn" id="btn-lobby">\uD83C\uDFE0 ' + t('backLobby') + '</button>' : '');
       bindGear();
       var bl = document.getElementById('btn-lobby');
       tapScroll(bl, toLobby);
@@ -1440,7 +1441,7 @@
     renderHome();
   }
   function leaveBtn() {
-    return '<div style="height:10px"></div><button class="mk-btn danger" id="btn-leave">' +
+    return '<div style="height:10px"></div><button class="mk-btn danger" id="btn-leave">\uD83D\uDEAA ' +
       t('leaveRoom') + '</button>';
   }
   function bindLeave() {
@@ -1483,7 +1484,7 @@
         '<div class="mk-lobby-editrow">' +
         '<label class="mk-btn ghost mk-photo-btn" for="in-photo">\uD83D\uDCF7 ' +
         t(validPhoto(me) ? 'photoChange' : 'photoUpload') + '</label>' +
-        '<button class="mk-btn" id="btn-lobby-rename">' + t('saveNick') + '</button>' +
+        '<button class="mk-btn" id="btn-lobby-rename">\uD83D\uDCBE ' + t('saveNick') + '</button>' +
         '</div></div>' : '') +
       '<input type="file" id="in-photo" accept="image/*" style="display:none">' +
       '</div>' +
@@ -1501,7 +1502,8 @@
     if (inp) inp.oninput = function () { lobbyNickDraft = inp.value; };
     tapScroll(document.getElementById('btn-lobby-rename'), function () {
       var v = (inp ? inp.value : '').trim();
-      if (!v) return;
+      var cur = (playersList().filter(function (pl) { return pl.id === uid; })[0] || {}).nick || myNick;
+      if (!v || v === cur) { lobbyNickDraft = null; lobbyEditOpen = false; render(); return; }
       var taken = playersList().some(function (pl) { return pl.id !== uid && pl.nick === v; });
       if (taken) { alert(t('nickTaken')); return; }
       myNick = v; localStorage.setItem('mafia-nick', v);
@@ -1548,7 +1550,7 @@
         roleConfigHtml(true) +
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
-        (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
+        (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>\u25B6\uFE0F ' + t('startGame') + '</button>' +
         '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
       bindGear();
       drawQr();
@@ -1560,8 +1562,8 @@
       var blh = document.getElementById('btn-leave');
       tapScroll(blh, function () {
         showSheet(t('leaveAsk'), t('hostLeaveSub'), [
-          { label: t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
-          { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+          { label: '\uD83D\uDEAA ' + t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
+          { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
         ]);
       });
     } else {
@@ -1610,16 +1612,16 @@
       '<div style="height:10px"></div>' + revealColsHtml(reveal) +
       '<div class="mk-spacer"></div>' +
       (mode === 'host'
-        ? '<button class="mk-btn" id="btn-again">' + t('playAgain') + '</button>' +
-          '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-lobby">' + t('backLobby') + '</button>'
+        ? '<button class="mk-btn" id="btn-again">\uD83D\uDD01 ' + t('playAgain') + '</button>' +
+          '<div style="height:10px"></div><button class="mk-btn ghost" id="btn-lobby">\uD83C\uDFE0 ' + t('backLobby') + '</button>'
         : '<p class="mk-note">' + t('waitingStart') + '</p>') + leaveBtn();
     bindGear(); bindLeave();
     if (mode === 'host') {
       var blv = document.getElementById('btn-leave');
       tapScroll(blv, function () {
         showSheet(t('leaveAsk'), t('hostLeaveSub'), [
-          { label: t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
-          { label: t('cancel'), cls: 'mk-btn ghost', fn: null }
+          { label: '\uD83D\uDEAA ' + t('leaveRoom'), cls: 'mk-btn danger', fn: deleteRoom },
+          { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
         ]);
       });
     }
@@ -1850,7 +1852,7 @@
         '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
         Math.ceil(remainMs / 1000) + '</b>s</div>' +
         '<div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
-        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>' + t('gotIt') + '</button>' : '');
+        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>\u2705 ' + t('gotIt') + '</button>' : '');
     }
     var tall = isMorning || isDiscuss || isResult || isDefense || isYesNo;
     return head +
@@ -2147,7 +2149,7 @@
       var acked = !!(acks[uid] && acks[uid].done);
       bottom = myPlayer().alive
         ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack"' +
-          (acked ? ' disabled style="opacity:.45"' : '') + '>' + t('gotIt') + '</button>'
+          (acked ? ' disabled style="opacity:.45"' : '') + '>\u2705 ' + t('gotIt') + '</button>'
         : '<p class="mk-note" style="text-align:center">' + t('spectateDesc') + '</p>';
     } else {
       var dis = canVote ? '' : ' disabled';
