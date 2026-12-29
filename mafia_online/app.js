@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.8';
+  var APP_VERSION = '1.3.9';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2413,11 +2413,10 @@
             names: leadIds.length, target: nickOf(leadId) }) +
           (agreed ? ' · ' + t('agreed') : '')
         : t('mafiaAgreeStatus', { n: 0, total: aliveMafiaIds.length, names: 0, target: '-' }));
-    // Teammate picks as anonymous count tags only: no names on screen,
-    // so an over-shoulder glance cannot tell who the mafia are.
+    // Teammate picks as nickname labels: who is targeting whom.
     var mtags = {};
     Object.keys(byTarget).forEach(function (tid) {
-      mtags[tid] = { cls: 'bad', label: String(byTarget[tid].length) };
+      mtags[tid] = { cls: 'bad', label: byTarget[tid].map(nickOf).join(', ') };
     });
     // Show everyone (self + fellow mafia included) so the headcount matches
     // other players' screens; self/mates are simply unselectable.
