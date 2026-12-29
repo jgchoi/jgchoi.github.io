@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.11';
+  var APP_VERSION = '1.3.12';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2218,12 +2218,20 @@
   function skillExplainHtml() {
     var sec = state.secret || {}, role = sec.role || 'citizen';
     var key = { mafia: 'mafiaPickDesc', police: 'policeDesc', doctor: 'doctorDesc',
-      medium: 'mediumDesc', traitor: 'traitorDesc', citizen: 'citizenPickDesc',
-      politician: 'citizenPickDesc', soldier: 'suspicionDesc',
-      loverA: 'suspicionDesc', loverB: 'suspicionDesc' }[role] || 'suspicionDesc';
-    return '<p class="mk-sub" style="text-align:left;margin:0 0 8px">' + esc(t(key)) +
-      '</p><p class="mk-sub" style="text-align:left;margin:0 0 14px">' +
-      esc(t('suspicionDesc')) + '</p>';
+      medium: 'mediumDesc', traitor: 'traitorDesc' }[role] || roleDescKey(role);
+    // Numbered sequence for my own role, so it is clear what happens
+    // first, what happens next, and which step I am on right now.
+    var m = state.meta || {};
+    var mine = ((state.allActions || {})['n' + m.day] || {})[uid] || {};
+    var onStep2 = m.phase === 'night' && suspicionReady(mine, role) && !nightViewSpecial;
+    function section(n, head, desc, now) {
+      return '<div class="mk-skill-sec' + (now ? ' now' : '') + '">' +
+        '<div class="mk-skill-head"><span class="mk-skill-num">' + n + '</span>' +
+        esc(head) + (now ? '<span class="mk-skill-now">' + esc(t('skillNow')) + '</span>' : '') +
+        '</div><p class="mk-sub">' + esc(desc) + '</p></div>';
+    }
+    return section(1, roleName(role), t(key), m.phase === 'night' && !onStep2) +
+      section(2, t('skillSuspicionHead'), t('suspicionDesc'), onStep2);
   }
   function showHistory() {
     var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
