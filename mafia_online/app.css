@@ -405,3 +405,9 @@ button{font-family:inherit}
   .mk-day-summary.has-bar>span{transform:translateY(-3px)}
   .mk-summary-bar{position:absolute;left:16px;right:16px;bottom:5px;height:3px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
   .mk-summary-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#e8b34b,#e35d5d)}
+
+  /* v1.3.52: defense timer tight top (label removed) */
+  .mk-day-timerbox:has(.mk-defslot){padding-top:6px}
+  .mk-day-timerbox .mk-defslot{height:auto;margin:0}
+  .mk-day-timerbox .mk-defbar{margin-top:8px}
+  .mk-day-timerbox .mk-defslot + .mk-defbtns{margin-top:8px}
