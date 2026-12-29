@@ -412,3 +412,5 @@ button{font-family:inherit}
   .mk-day-timerbox .mk-defbar{margin-top:8px}
   .mk-day-timerbox .mk-defslot + .mk-defbtns{margin-top:8px}
 
+
+  .mk-dawn-icon{display:inline-block;vertical-align:-4px;flex:none}
