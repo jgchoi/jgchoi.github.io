@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.29';
+  var APP_VERSION = '1.3.30';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -133,9 +133,8 @@
     return '<div class="mk-players">' + list.map(function (p) {
       var wait = waitingIds && waitingIds.indexOf(p.id) >= 0;
       var kick = kickable && p.id !== uid;
-      return '<span class="mk-p' + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '"' +
-        (kick ? ' data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" style="cursor:pointer" title="' + esc(t('kick')) + '"' : '') + '>' +
-        esc(p.nick) + (kick ? ' \u00d7' : '') + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
+      return '<span class="mk-p' + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '">' +
+        esc(p.nick) + (kick ? '<button class="mk-kickbtn" data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" aria-label="' + esc(t('kick')) + '" title="' + esc(t('kick')) + '">\u00d7</button>' : '') + (wait ? '<span class="mk-dot off"></span>' : '') + '</span>';
     }).join('') + '</div>';
   }
   function yesnoChips() {

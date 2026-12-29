@@ -333,3 +333,4 @@ button{font-family:inherit}
   .mk-sheet-btns{display:flex;gap:10px}
   .mk-sheet-btns .mk-btn{flex:1;padding:16px 6px}
   .mk-opt.gold{background:linear-gradient(180deg,#f0c268,#dd9f35);color:#241703;border:0;font-weight:900;box-shadow:0 10px 24px rgba(221,159,53,.28)}
+  .mk-kickbtn{width:20px;height:20px;border-radius:999px;border:1px solid rgba(227,93,93,.55);background:rgba(227,93,93,.16);color:#ff9a9a;font:inherit;font-size:13px;font-weight:900;line-height:1;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
