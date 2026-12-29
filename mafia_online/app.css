@@ -3,7 +3,8 @@ html,body{margin:0;padding:0;background:#070912;font-family:'Noto Sans KR',-appl
 button{font-family:inherit}
 
                     .mk-screen{position:relative;overflow:hidden;min-height:100dvh;color:#eef0ff;background:linear-gradient(180deg,rgba(4,5,10,.62) 0%,rgba(4,5,10,.48) 42%,rgba(4,5,10,.82) 100%),url('assets/bg-alley.webp') center 28%/cover no-repeat #0b0e1f}
-.mk-screen.rolecheck-bg{background:linear-gradient(180deg,rgba(4,5,10,.45) 0%,rgba(4,5,10,.28) 42%,rgba(4,5,10,.72) 100%),url('assets/bg-rolecheck.webp?v=1.3.62') center/cover no-repeat #0b0e1f}
+.mk-screen.day-bg{background:linear-gradient(180deg,rgba(4,5,10,.48) 0%,rgba(4,5,10,.34) 42%,rgba(4,5,10,.76) 100%),url('assets/bg-day.webp?v=1.3.63') center/cover no-repeat #0b0e1f}
+.mk-screen.rolecheck-bg{background:linear-gradient(180deg,rgba(4,5,10,.45) 0%,rgba(4,5,10,.28) 42%,rgba(4,5,10,.72) 100%),url('assets/bg-rolecheck.webp?v=1.3.63') center/cover no-repeat #0b0e1f}
         .mk-body{position:relative;padding:30px 24px 26px;display:flex;flex-direction:column;min-height:100dvh;max-width:520px;margin:0 auto;width:100%}
   .mk-brand{font-family:'Noto Serif KR',serif;font-weight:900;letter-spacing:.14em;font-size:13px;color:#e8b34b}
   .mk-brand small{display:block;letter-spacing:.34em;font-size:9.5px;color:#9aa3c7;margin-top:3px;font-family:'Noto Sans KR',sans-serif;font-weight:700}

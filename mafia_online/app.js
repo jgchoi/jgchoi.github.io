@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.62';
+  var APP_VERSION = '1.3.63';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -21,11 +21,14 @@
   var code = null, roomRef = null;
   var awaitingClaim = false, joinedOnce = false, waitingHostRef = null;
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
-  // Role-check phase gets its own spotlight background; every other
-  // screen keeps the rainy-alley background.
+  // Role-check and day phases get their own backgrounds; night and
+  // lobby/home keep the rainy-alley background.
   function updateScreenBg() {
     var s = app.parentElement;
-    if (s) s.classList.toggle('rolecheck-bg', !!(mode && state.meta && state.meta.phase === 'roleCheck'));
+    if (!s) return;
+    var phase = mode && state.meta ? state.meta.phase : "";
+    s.classList.toggle('rolecheck-bg', phase === 'roleCheck');
+    s.classList.toggle('day-bg', ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'].indexOf(phase) >= 0);
   }
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
