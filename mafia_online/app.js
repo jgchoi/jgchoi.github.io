@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.10';
+  var APP_VERSION = '1.3.11';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -26,6 +26,7 @@
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
   var nightAckKey = '';
+  var nightViewSpecial = false, nightViewKey = '', lastNightMode = '';
   var attachedRefs = []; // every Firebase ref we .on() while in a room
   var ownListened = {}; // participant action paths already listened to
   var lastGameId = null; // detect game change on participant devices too
@@ -36,7 +37,7 @@
     roleViewed = false; roleFlyDone = false; roleCardHeld = false;
     histOpen = false; lastBannerKey = ''; lastWaitingJson = '';
     resolvedNightKey = '';
-    nightAckKey = '';
+    nightAckKey = ''; nightViewSpecial = false; nightViewKey = ''; lastNightMode = '';
     clearTimeout(hostTimer); hostTimer = null;
   }
   // BGM: host device only, starts after host taps Start (autoplay policy)
@@ -2229,12 +2230,28 @@
     el.innerHTML = '<div class="sheet mk-drawer"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\u26A1 ' +
-      esc(t('historyBtn')) + '</div>' + skillExplainHtml() + historyRowsHtml() +
+      esc(t('historyBtn')) + '</div>' + skillExplainHtml() +
+      (canToggleNightView() ? '<button class="mk-btn" id="btn-night-toggle" style="margin-bottom:14px">' +
+        t(nightViewSpecial ? 'backToSuspicion' : 'backToSpecial') + '</button>' : '') +
+      historyRowsHtml() +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
     el.onclick = function (e) { if (e.target === el) close(); };
+    var tg = el.querySelector('#btn-night-toggle');
+    if (tg) tg.onclick = function () {
+      nightViewSpecial = !nightViewSpecial;
+      lastNightMode = nightViewSpecial ? 'special' : 'suspect';
+      close();
+    };
+  }
+  function canToggleNightView() {
+    var m = state.meta, role = state.secret ? state.secret.role : '';
+    if (!m || m.phase !== 'night') return false;
+    if (['mafia','police','doctor','traitor'].indexOf(role) < 0) return false;
+    var mine = ((state.allActions || {})['n' + m.day] || {})[uid] || {};
+    return suspicionReady(mine, role);
   }
   function suspicionPick(id) {
     var m = state.meta, k = 'sus' + m.day;
@@ -2315,6 +2332,16 @@
     tap(b, function () { if (b && !b.disabled) fn(); });
   }
 
+  function showNightTransition() {
+    if (navigator.vibrate) navigator.vibrate(80);
+    var prev = document.querySelector('.mk-banner');
+    if (prev) prev.remove();
+    var el = document.createElement('div'); el.className = 'mk-banner';
+    el.innerHTML = '<span class="mk-banner-title">' + esc(t('nowSuspicion')) + '</span>';
+    document.body.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 1600);
+    setTimeout(function () { el.remove(); }, 1900);
+  }
   function renderPlayerNight(head) {
     var m = state.meta, role = state.secret ? state.secret.role : 'citizen';
     var acts = ((state.allActions || {})['n' + m.day]) || {};
@@ -2330,7 +2357,16 @@
         mySus: null, showDots: true, sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
       bindHoldRole(); return;
     }
-    if (suspicionReady(mine, role)) return renderSuspicion(head, mine, alive);
+    var viewKey = (state.meta.gameId || '') + ':' + m.day;
+    if (nightViewKey !== viewKey) { nightViewKey = viewKey; nightViewSpecial = false; lastNightMode = ''; }
+    var readySus = suspicionReady(mine, role);
+    var modeNow = readySus && !nightViewSpecial ? 'suspect' : 'special';
+    if (lastNightMode === 'special' && modeNow === 'suspect' &&
+        ['mafia','police','doctor','traitor'].indexOf(role) >= 0) {
+      showNightTransition();
+    }
+    lastNightMode = modeNow;
+    if (readySus && !nightViewSpecial) return renderSuspicion(head, mine, alive);
 
     // --- first night: mafia / lovers meet, on the same circle ---
     if (m.day === 1 && (role === 'mafia' || role === 'loverA' || role === 'loverB')) {
