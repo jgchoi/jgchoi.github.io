@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.82';
+  var APP_VERSION = '1.3.83';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -53,6 +53,23 @@
   var DAY_PHASES = ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'];
   var skyTheta = 45, skyTarget = null, skyRaf = null, skyEl = null, skyOrbEl = null;
   var skyRole = 0, skyPrevPhase = '', skyRoleRaf = null; // lobby<->roleCheck<->night/day crossfade (v1.3.74)
+  // v1.3.83: a transition animation that ran behind a sheet, a held
+  // role card, or a backgrounded tab was simply missed - the player
+  // who did the last action (skill sheet open, card held) arrived at
+  // discussion with the sun already settled and no animation seen.
+  // Track whether this device actually saw the orbit; if it was
+  // covered for most of it, replay it once the screen is uncovered.
+  var skyAnimKey = '', skyAnimUnseen = false, skyAnimReplays = 0, skyAnimAt = 0;
+  function skyCovered() {
+    return document.visibilityState === 'hidden' ||
+      !!document.querySelector('.mk-menu') ||
+      (typeof roleCardHeld !== 'undefined' && roleCardHeld) ||
+      (typeof rolePeekHeld !== 'undefined' && rolePeekHeld);
+  }
+  function skyKeyFor(target) {
+    var m = state.meta || {};
+    return (m.gameId || '') + ':' + (m.day || 0) + ':' + target;
+  }
   function ensureSky() {
     if (skyEl) return skyEl;
     skyEl = document.createElement('div');
@@ -112,26 +129,59 @@
   }
   var skyAnimating = false;
   function skyRestTheta(toDay) { return toDay ? 225 : 45; } // sun rest / moon rest
-  function animateSky(toDay) {
+  function animateSky(toDay, elapsedMs) {
     cancelAnimationFrame(skyRaf);
     // Absolute destination, not a blind +180 (v1.3.81): a participant
     // phone that misses or doubles a transition (screen off, sheet
     // open, backgrounded tab) used to end up 180deg off - moon and
     // night bg during the day - while the host stayed correct.
     // Clockwise delta to the rest angle is 180 in the normal flow.
+    // elapsedMs (v1.3.83): a device that only observes the phase a
+    // moment after the host wrote it (meta/skyAt) joins the orbit at
+    // the matching point instead of restarting or snapping.
     var from = skyTheta, base = skyRestTheta(toDay);
     var delta = ((base - from) % 360 + 360) % 360;
     var t0 = performance.now(), dur = 6000 * Math.max(delta, 1) / 180;
+    var offset = Math.max(0, Math.min(1, (elapsedMs || 0) / 6000));
     skyAnimating = true;
+    skyAnimUnseen = false;
+    var lastStep = t0, coveredMs = 0;
     function step(now) {
-      var t = Math.min(1, (now - t0) / dur);
+      var dt = now - lastStep; lastStep = now;
+      // rAF pauses while hidden, so a long gap means the orbit ran
+      // unseen; a sheet / held card over the screen counts the same.
+      if (dt > 1000 || skyCovered()) coveredMs += Math.min(dt, 6000);
+      if (coveredMs > 1500) skyAnimUnseen = true;
+      var t = Math.min(1, offset + (now - t0) / dur);
       var e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       skyTheta = from + delta * e;
       renderSky();
       if (t < 1) skyRaf = requestAnimationFrame(step);
-      else { skyTheta = from + delta; skyAnimating = false; renderSky(); }
+      else {
+        skyTheta = from + delta; skyAnimating = false; renderSky();
+        if (skyCovered() && coveredMs > 500) skyAnimUnseen = true;
+        maybeReplaySky();
+      }
     }
     skyRaf = requestAnimationFrame(step);
+  }
+  // Replay an orbit this device never saw (covered/backgrounded),
+  // once the screen is uncovered and still in the same day/night.
+  function maybeReplaySky() {
+    if (!skyAnimUnseen || skyAnimating || skyTarget === null) return;
+    if (skyCovered() || skyAnimReplays >= 2) return;
+    var m = state.meta || {};
+    var phase = mode && m ? m.phase : '';
+    var isDay = DAY_PHASES.indexOf(phase) >= 0;
+    if (!isDay && phase !== 'night') return;
+    if ((isDay ? 1 : 0) !== skyTarget) return;
+    if (skyKeyFor(skyTarget) !== skyAnimKey) return;
+    // Only while the transition is still fresh; a sheet closed
+    // minutes into discussion must not restart a sunrise.
+    if (skyAnimAt && Date.now() - skyAnimAt > 45000) { skyAnimUnseen = false; return; }
+    skyAnimReplays++;
+    skyTheta = skyTarget ? 45 : -135; // opposite rest, orbit in again
+    animateSky(skyTarget);
   }
   function animateSkyRole(to, dur) {
     cancelAnimationFrame(skyRoleRaf);
@@ -166,34 +216,69 @@
     if (skyOrbEl) skyOrbEl.style.display = inRoom ? '' : 'none';
     s.classList.toggle('dn-active', active);
     var prev = skyPrevPhase;
+    // Host-stamped transition time (meta/skyAt, v1.3.83): every
+    // device can tell a just-started orbit from a mid-phase refresh,
+    // even when it never observed the intermediate phase (night 1
+    // with no actors used to coalesce roleCheck -> discuss on
+    // participant phones, and who acted last decided who saw what).
+    var skyAt = (state.meta && typeof state.meta.skyAt === 'number')
+      ? state.meta.skyAt : null;
+    var skyElapsed = skyAt === null ? null : Date.now() - skyAt;
+    var skyFresh = skyElapsed !== null && skyElapsed > -2000 && skyElapsed < 6000;
     if (phase !== prev) {
       skyPrevPhase = phase;
       if (prev === 'lobby' && phase === 'roleCheck') {
         skyTheta = -135; skyTarget = null; // moon waits opposite; rises into night
+        skyAnimKey = ''; skyAnimUnseen = false;
         animateSkyRole(1, 1400); phaseEnterFx();
       } else if (prev === 'roleCheck' && active) {
         // Card bg melts away while sun/moon orbit in (6s, like day/night).
-        if (isDay) skyTheta = 45; // sunrise from night state
+        // Both first-night cases: night = moonrise from opposite,
+        // day (night 1 already resolved) = sunrise from night rest.
+        skyTheta = isDay ? 45 : -135;
         skyTarget = isDay ? 1 : 0;
-        animateSkyRole(0, 2200); phaseEnterFx(); animateSky(skyTarget);
+        skyAnimKey = skyKeyFor(skyTarget); skyAnimReplays = 0;
+        skyAnimAt = skyAt || Date.now();
+        animateSkyRole(0, 2200); phaseEnterFx();
+        animateSky(skyTarget, skyFresh ? Math.max(0, skyElapsed) : 0);
         return;
       } else if (phase === 'roleCheck') {
         skyTheta = -135; skyTarget = null; skyRole = 1;
+        skyAnimKey = ''; skyAnimUnseen = false;
       } else if (phase === 'lobby') {
         skyTarget = null; cancelAnimationFrame(skyRaf); skyAnimating = false; skyTheta = 45;
+        skyAnimKey = ''; skyAnimUnseen = false;
         if (prev) animateSkyRole(0, 900); else skyRole = 0;
       }
     }
     if (!active) { renderSky(); return; }
     var target = isDay ? 1 : 0;
+    var key = skyKeyFor(target);
     if (skyTarget === null) {
-      // Refresh mid-game: snap to current day/night.
-      skyTheta = target ? 225 : 45;
       skyTarget = target; skyRole = 0;
-      renderSky();
+      if (skyFresh || prev === 'roleCheck') {
+        // Joined/reconnected right at the transition: orbit in from
+        // the opposite rest at the shared progress point.
+        skyTheta = target ? 45 : -135;
+        skyAnimKey = key; skyAnimReplays = 0; skyAnimAt = skyAt || Date.now();
+        animateSky(target, skyFresh ? Math.max(0, skyElapsed) : 0);
+      } else {
+        // Refresh mid-game: snap to current day/night.
+        skyTheta = target ? 225 : 45;
+        skyAnimKey = key; skyAnimAt = skyAt || 0;
+        renderSky();
+      }
     } else if (skyTarget !== target) {
       skyTarget = target;
-      animateSky(target);
+      skyAnimKey = key; skyAnimReplays = 0; skyAnimAt = skyAt || Date.now();
+      animateSky(target, skyFresh ? Math.max(0, skyElapsed) : 0);
+    } else if (key !== skyAnimKey && skyFresh && !skyAnimating) {
+      // Same day/night side as before but a new game/day transition
+      // this device never observed (missed lobby/roleCheck/night):
+      // still orbit in naturally instead of showing it settled.
+      skyTheta = target ? 45 : -135;
+      skyAnimKey = key; skyAnimReplays = 0; skyAnimAt = skyAt;
+      animateSky(target, Math.max(0, skyElapsed));
     } else if (!skyAnimating &&
         ((skyTheta - skyRestTheta(target)) % 360 + 360) % 360 !== 0) {
       // Self-heal (v1.3.81): sky settled on the wrong side (missed
@@ -201,6 +286,7 @@
       animateSky(target);
     } else {
       renderSky();
+      maybeReplaySky(); // sheet closed / tab visible again
     }
   }
   var myNick = localStorage.getItem('mafia-nick') || '';
@@ -885,7 +971,7 @@
       secret: secret, players: players, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: list.map(function (p) { return p.id; }), votes: {}, yesno: {}, reveal: null, result: null, notices: {} },
       'meta/status': 'playing', 'meta/phase': 'roleCheck', 'meta/day': 1,
-      'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
+      'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/skyAt': null, 'meta/announcement': null, 'meta/defenseTarget': null,
       'meta/lastExecuted': null, 'meta/setup': setup, 'meta/gameId': gameId
     };
     // explicitly erase stale entries from the previous game (deep-merge safe)
@@ -910,7 +996,7 @@
       players: players, secret: null, actions: null, mafiaPicks: null, claims: null,
       pub: { waiting: [], notices: {} },
       'meta/status': 'lobby', 'meta/phase': 'lobby', 'meta/day': 1,
-      'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
+      'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/skyAt': null, 'meta/announcement': null, 'meta/defenseTarget': null
     });
   }
   function endGame(winner) {
@@ -918,7 +1004,7 @@
       return { nick: p.nick, role: (state.allSecret[p.id] || {}).role || 'citizen', alive: !!p.alive };
     });
     roomRef.update({
-      'meta/status': 'ended', 'meta/phase': 'ended', 'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null,
+      'meta/status': 'ended', 'meta/phase': 'ended', 'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/skyAt': null,
       'pub/reveal': reveal, 'pub/result': { winner: winner }, 'pub/waiting': []
     });
   }
@@ -1017,7 +1103,12 @@
       var anyNightAct = Object.keys(acts).some(function (id) {
         return acts[id] && (acts[id].done || acts[id].locked);
       }) || (agreed && agreed !== 'night1');
-      if (!anyNightAct) { resolveNightPhase(agreed); return; }
+      // Night 1 always dwells for the countdown (v1.3.83), even with
+      // no night actors (3-4 players): resolving instantly coalesced
+      // roleCheck -> night -> discuss into one update on participant
+      // phones, so the moonrise/sunrise was never seen there. Later
+      // no-actor nights still advance immediately.
+      if (!anyNightAct && day > 1) { resolveNightPhase(agreed); return; }
       if (!m.phaseEndsAt) {
         setMeta(autoCountdown());
         return;
@@ -1156,7 +1247,7 @@
     var roles = rolesMap();
     var mediumIds = Object.keys(roles).filter(function (id) { return roles[id] === 'medium'; });
     var updates = {
-      'meta/phase': 'night', 'meta/day': day, 'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null,
+      'meta/phase': 'night', 'meta/day': day, 'meta/phaseStartedAt': null, 'meta/phaseEndsAt': null, 'meta/skyAt': Date.now(),
       'meta/announcement': null, 'meta/defenseTarget': null,
       'pub/waiting': aliveIds(), 'pub/result': null
     };
@@ -1269,7 +1360,7 @@
     if (resolvedNightKey === nightResolveKey) return;
     resolvedNightKey = nightResolveKey;
     if (m.day === 1) { // no killing on night 1
-      setMeta({ phase: 'discuss', phaseEndsAt: Date.now() + DISCUSS_SEC * 1000, announcement: null });
+      setMeta({ phase: 'discuss', phaseEndsAt: Date.now() + DISCUSS_SEC * 1000, announcement: null, skyAt: Date.now() });
       roomRef.child('pub/waiting').set([]);
       return;
     }
@@ -1292,6 +1383,7 @@
     var morningNow = Date.now();
     var updates = {
       'meta/phase': 'morning',
+      'meta/skyAt': morningNow,
       'meta/phaseStartedAt': morningNow,
       'meta/phaseEndsAt': morningNow + MORNING_SEC * 1000,
       'meta/announcement': res.killedId
