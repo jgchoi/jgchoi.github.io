@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.46';
+  var APP_VERSION = '1.3.47';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1826,67 +1826,59 @@
     var voters = alive.filter(function (p) { return p.id !== m.defenseTarget; });
     var yesN = voters.filter(function (p) { return yn[p.id] === 'yes'; }).length;
     var noN = voters.filter(function (p) { return yn[p.id] === 'no'; }).length;
-    var box, boxTitle;
+    var timerBox = '', summary = '';
     if (isMorning) {
-      boxTitle = t('lastNight');
       var mRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
-      box = '<div class="r">' + esc(announcementHtml()) + '</div>' +
-        '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
+      summary = esc(announcementHtml());
+      timerBox = '<div class="mk-day-timerbox"><div class="s"><b class="mk-ack-sec">' +
         Math.ceil(mRemainMs / 1000) + '</b>s</div>' +
-        '<div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' +
-        Math.min(100, mRemainMs / 70) + '%"></i></div>';
+        '<div class="mk-bar mk-ack-bar"><i style="width:' +
+        Math.min(100, mRemainMs / 70) + '%"></i></div></div>';
     } else if (isDiscuss) {
-      boxTitle = t('discussion');
       var dRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var dRemain = dRemainMs / 1000;
       var dPct = Math.min(100, Math.round(dRemain / DISCUSS_SEC * 100));
-      box = (ann.kind === 'killed' ? '<div class="s">' + esc(announcementHtml()) + '</div>' : '') +
-        '<div class="mk-timer calm mk-discuss-timer">' +
+      summary = ann.kind === 'killed' ? esc(announcementHtml())
+        : esc(t('alive')) + ' ' + alive.length;
+      timerBox = '<div class="mk-day-timerbox"><div class="mk-timer calm mk-discuss-timer">' +
         String(Math.floor(dRemain / 60)).padStart(2, '0') + ':' +
         String(Math.floor(dRemain % 60)).padStart(2, '0') + '</div>' +
-        '<div class="mk-bar" style="margin-top:6px"><i style="width:' + dPct + '%"></i></div>';
+        '<div class="mk-bar"><i style="width:' + dPct + '%"></i></div></div>';
     } else if (phase === 'vote') {
-      boxTitle = '';
-      box = '<div class="r">' + (leadId
-          ? esc(t('topVotes', { name: nickOf(leadId), n: leadN })) : t('votingNow')) + '</div>' +
-        '<div class="s">' + esc(t('votedProgress', { n: votedN, total: alive.length })) +
-        (canVote && !myVote ? ' \u00B7 ' + t('tapToVote') : '') + '</div>';
+      summary = esc(t('votedProgress', { n: votedN, total: alive.length }));
     } else if (isDefense) {
-      boxTitle = '\u2696\uFE0F ' + t('defending') + ' \u00B7 ' + esc(nickOf(m.defenseTarget));
+      summary = '\u2696\uFE0F ' + esc(nickOf(m.defenseTarget));
       var fRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var fPct = Math.min(100, fRemainMs / (DEFENSE_SEC * 1000) * 100);
-      box = '<div class="mk-defslot' + (fRemainMs < 10000 ? ' low' : '') + '">' +
+      timerBox = '<div class="mk-day-timerbox"><div class="mk-defslot' + (fRemainMs < 10000 ? ' low' : '') + '">' +
         '<div class="mk-timer urgent mk-deftimer">' +
         String(Math.floor(fRemainMs / 1000)).padStart(2, '0') + '.' +
         String(Math.floor((fRemainMs % 1000) / 10)).padStart(2, '0') + '</div>' +
         '<div class="mk-bar mk-defbar"><i style="width:' + fPct + '%"></i></div></div>' +
-        '<div class="mk-defbtns" style="margin-top:10px">' +
+        '<div class="mk-defbtns">' +
         '<button class="mk-btn danger" disabled>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
-        '<button class="mk-btn ghost" disabled>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
+        '<button class="mk-btn ghost" disabled>\uD83D\uDC4D ' + t('noSpare') + '</button></div></div>';
     } else if (isYesNo) {
-      boxTitle = '';
       var mine = yn[uid];
       var canYn = !spectating && myPlayer().alive && uid !== m.defenseTarget;
       var dis = canYn ? '' : ' disabled';
-      box = '<div class="r">\uD83D\uDC4E ' + yesN + ' &nbsp;\u00B7&nbsp; \uD83D\uDC4D ' + noN +
-        ' &nbsp;\u00B7&nbsp; \u2753 ' + (voters.length - yesN - noN) + '</div>' +
-        '<div class="s">' + esc(t('votedProgress', { n: yesN + noN, total: voters.length })) + '</div>' +
-        '<div class="mk-defbtns" style="margin-top:10px">' +
+      summary = '\uD83D\uDC4E ' + yesN + ' \u00B7 \uD83D\uDC4D ' + noN +
+        ' \u00B7 \u2753 ' + (voters.length - yesN - noN);
+      timerBox = '<div class="mk-day-timerbox"><div class="mk-defbtns">' +
         '<button class="mk-btn danger' + (canYn && !mine ? ' glow-btn' : '') + '" id="btn-yes"' + dis +
         (mine === 'yes' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
         '<button class="mk-btn ghost' + (canYn && !mine ? ' glow-btn' : '') + '" id="btn-no"' + dis +
-        (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
+        (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div></div>';
     } else { // voteResult / result
-      boxTitle = '';
       var acks = (state.allActions || {})[ackKeyFor(phase)] || {};
       var acked = !!(acks[uid] && acks[uid].done);
       var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
-      box = '<div class="r">' + esc(resultHtml()) + '</div>' +
-        '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
+      summary = esc(resultHtml());
+      timerBox = '<div class="mk-day-timerbox"><div class="s"><b class="mk-ack-sec">' +
         Math.ceil(remainMs / 1000) + '</b>s</div>' +
-        '<div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
-        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>\u2705 ' + t('gotIt') + '</button>' : '');
+        '<div class="mk-bar mk-ack-bar"><i style="width:' + pct + '%"></i></div>' +
+        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>\u2705 ' + t('gotIt') + '</button>' : '') + '</div>';
     }
     var tall = isMorning || isDiscuss || isResult || isDefense || isYesNo;
     return head +
@@ -1903,7 +1895,10 @@
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
       all.map(node).join('') +
       '</div>' +
-      '<div class="mk-vbox">' + (boxTitle ? '<div class="t">' + boxTitle + '</div>' : '') + box + '</div>';
+      '<div class="mk-day-bottombar">' + timerBox +
+      '<div class="mk-day-row"><div class="mk-day-summary">' + summary + '</div>' +
+      '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
+      '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button></div></div>';
   }
   function bindVoteArena(spectating) {
     var phase = state.meta.phase;
@@ -2013,8 +2008,8 @@
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
-      (m.phase === 'night' ? '' :
-      '<button class="mk-menu-fab' + (['morning','discuss','vote','voteResult','defense','yesno','result'].indexOf(m.phase) >= 0 ? ' raised' : '') + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>') +
+      (['night','morning','discuss','vote','voteResult','defense','yesno','result'].indexOf(m.phase) >= 0 ? '' :
+      '<button class="mk-menu-fab' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>') +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   function showRulebook() {

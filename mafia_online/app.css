@@ -209,8 +209,8 @@ button{font-family:inherit}
   .mk-reveal-nick{font-weight:800;font-size:1em;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .mk-reveal-row .mk-tag{flex:none;font-size:.82em;padding:2px 7px}
   .mk-reveal-dead{flex:none;font-size:.82em;font-weight:900;color:#ff8a8a}
-  .mk-arena{position:relative;width:min(400px,100%,calc((100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392));aspect-ratio:362/392;margin:2px auto 0;container-type:inline-size}
-  .mk-arena.discuss,.mk-arena.result{width:min(400px,100%,calc((100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
+  .mk-arena{position:relative;width:min(400px,100%,calc((100dvh - 270px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392));aspect-ratio:362/392;margin:2px auto 0;container-type:inline-size}
+  .mk-arena.discuss,.mk-arena.result{width:min(400px,100%,calc((100dvh - 345px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
   .mk-arena svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
   .mk-arena.result .mk-vp{pointer-events:none}
   .mk-arrow{stroke:#e8b34b;stroke-width:2;stroke-dasharray:6 5;opacity:.85;animation:mkflow .7s linear infinite}
@@ -393,3 +393,15 @@ button{font-family:inherit}
   .mk-menu-btn,.mk-menu-fab{display:flex;align-items:center;justify-content:center;line-height:1;padding:0}
   .mk-menu-btn.glow-fab,.mk-menu-fab.glow-fab{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
   .mk-seg{padding:10px 8px}
+
+  /* v1.3.47: day bottom bar like night [timer][summary][menu] */
+  .mk-day-bottombar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(472px,calc(100vw - 32px));z-index:56;display:flex;flex-direction:column;gap:8px}
+  .mk-day-timerbox{background:rgba(20,24,48,.94);box-shadow:0 14px 36px rgba(0,0,0,.5);border:1px solid rgba(232,179,75,.35);border-radius:16px;padding:10px 13px;text-align:center;backdrop-filter:blur(6px)}
+  .mk-day-timerbox .s{font-size:13px;color:#aab2d6;font-weight:800}
+  .mk-day-timerbox .mk-bar{margin-top:6px}
+  .mk-day-timerbox .mk-defbtns{margin-top:0}
+  .mk-day-timerbox .mk-defslot + .mk-defbtns{margin-top:10px}
+  .mk-day-row{display:flex;gap:10px;align-items:stretch}
+  .mk-day-summary{flex:1;min-width:0;height:52px;display:flex;align-items:center;justify-content:center;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.14);background:rgba(16,20,40,.92);backdrop-filter:blur(6px);box-shadow:0 14px 36px rgba(0,0,0,.5);font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mk-day-row .mk-menu-btn{height:52px}
+  .mk-day-timerbox .mk-discuss-timer{font-size:40px;margin:0;line-height:1.1}
