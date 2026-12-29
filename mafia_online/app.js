@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.43';
+  var APP_VERSION = '1.3.44';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2067,7 +2067,7 @@
     var el = document.createElement('div'); el.className = 'mk-menu';
     el.innerHTML = '<div class="sheet mk-notice-sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
-      '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\uD83D\uDCE2 ' + esc(t('notice')) + '</div>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\uD83D\uDCDC ' + esc(t('notice')) + '</div>' +
       rows +
       '</div>';
     document.body.appendChild(el);
@@ -2085,7 +2085,7 @@
       '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\u2630 ' + esc(t('menuBtn')) + '</div>' +
       '<button class="mk-opt" data-menu="role">\uD83C\uDFB4 ' + esc(t('menuRole')) + '</button>' +
       '<button class="mk-opt" data-menu="setup">\uD83D\uDCD6 ' + esc(t('menuSetup')) + '</button>' +
-      '<button class="mk-opt" data-menu="notice">\uD83D\uDCE2 ' + esc(t('menuNotice')) + '</button>' +
+      '<button class="mk-opt" data-menu="notice">\uD83D\uDCDC ' + esc(t('menuNotice')) + '</button>' +
       '<button class="mk-opt" data-menu="skill">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
       '</div>';
     document.body.appendChild(el);
