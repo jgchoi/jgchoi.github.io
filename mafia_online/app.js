@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.5';
+  var APP_VERSION = '1.3.6';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1844,7 +1844,7 @@
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
-      (m.phase === 'night' ? '<button class="mk-gear inbar mk-histbtn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-history" aria-label="' + esc(t('historyBtn')) + '">\uD83D\uDCDC</button>' : '') +
+      (m.phase === 'night' ? '<button class="mk-gear inbar mk-histbtn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-history" aria-label="' + esc(t('historyBtn')) + '">\u26A1</button>' : '') +
       '<button class="mk-gear inbar' + (seenRulebookBtn ? '' : ' mk-icon-glow') + '" id="btn-rulebook" aria-label="' + esc(t('rulebook')) + '">' +
       BOOK_SVG + '</button>' +
       (state.secret ? '<button class="mk-gear inbar' + (seenRoleBtn ? '' : ' mk-icon-glow') + '" id="btn-hold-role" aria-label="' +
@@ -2220,12 +2220,22 @@
     if (!rows.length) rows.push(row(esc(t('noHistory')), esc(t('historyHint')), ''));
     return rows.join('');
   }
+  function skillExplainHtml() {
+    var sec = state.secret || {}, role = sec.role || 'citizen';
+    var key = { mafia: 'mafiaPickDesc', police: 'policeDesc', doctor: 'doctorDesc',
+      medium: 'mediumDesc', traitor: 'traitorDesc', citizen: 'citizenPickDesc',
+      politician: 'citizenPickDesc', soldier: 'suspicionDesc',
+      loverA: 'suspicionDesc', loverB: 'suspicionDesc' }[role] || 'suspicionDesc';
+    return '<p class="mk-sub" style="text-align:left;margin:0 0 8px">' + esc(t(key)) +
+      '</p><p class="mk-sub" style="text-align:left;margin:0 0 14px">' +
+      esc(t('suspicionDesc')) + '</p>';
+  }
   function showHistory() {
     var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
     el.innerHTML = '<div class="sheet mk-drawer"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
-      '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\uD83D\uDCDC ' +
-      esc(t('historyBtn')) + '</div>' + historyRowsHtml() +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\u26A1 ' +
+      esc(t('historyBtn')) + '</div>' + skillExplainHtml() + historyRowsHtml() +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
@@ -2279,11 +2289,11 @@
     }).join('');
     // No bottom fixed box at night: status (incl. mafia consensus) and
     // any Got it / skip button live in the guidance area under the title.
+    // No title/subtitle on the night main screen: every role's screen
+    // looks identical. Explanations live in the Skill drawer instead.
     return head +
-      '<div class="mk-night-head"><div class="mk-night-title">' + esc(cfg.title) + '</div>' +
-      '<p class="mk-sub">' + esc(cfg.desc || '') + '</p>' +
-      (cfg.bottom ? '<div class="mk-night-status">' + cfg.bottom + '</div>' : '') +
-      '</div>' +
+      (cfg.bottom ? '<div class="mk-night-head"><div class="mk-night-status">' +
+        cfg.bottom + '</div></div>' : '') +
       '<div class="mk-arena night" style="--vpw:' + (labelW / 362 * 100).toFixed(1) +
       'cqw;--av:' + avSize + 'cqw">' + nodes + '</div>';
   }
@@ -2428,8 +2438,7 @@
       desc: t(aliveMafiaIds.length === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc'),
       list: alive, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus,
       glow: false,
-      bottom: '<div class="r"' + (agreed ? ' style="color:#8fe6ae"' : '') + '>' +
-        esc(agreeLine) + '</div>' });
+      bottom: '' });
     bindNightArena(function (id) {
       if (aliveMafiaIds.length === 1 && mine.locked) return;
       if (aliveMafiaIds.length === 1) {
