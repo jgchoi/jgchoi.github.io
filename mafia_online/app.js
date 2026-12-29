@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.33';
+  var APP_VERSION = '1.3.34';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1530,7 +1530,7 @@
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
         (list.length < 3 ? 'disabled style="opacity:.45"' : '') + '>' + t('startGame') + '</button>' +
-        '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn() + versionFooter();
+        '<p class="mk-note" style="margin-top:11px">' + t('startHint') + '</p>' + leaveBtn();
       bindGear();
       drawQr();
       tapScroll(document.getElementById('btn-start'), startGame);
@@ -1548,7 +1548,7 @@
     } else {
       app.innerHTML = topBar(gearRow()) +
         '<div style="height:16px"></div>' + lobbyPlayersHtml(list, false) + roleConfigHtml(false) +
-        '<div class="mk-spacer"></div>' + leaveBtn() + versionFooter();
+        '<div class="mk-spacer"></div>' + leaveBtn();
       bindGear(); bindLeave(); bindLobbyMe(); bindRoleHelp(document);
     }
   }
