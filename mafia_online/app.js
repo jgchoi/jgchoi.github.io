@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.87';
+  var APP_VERSION = '1.3.88';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -733,7 +733,10 @@
         want['own:' + k] = { ref: roomRef.child('actions/' + k + '/' + uid), cb: function (s) {
           state.allActions = state.allActions || {};
           state.allActions[k] = state.allActions[k] || {};
-          state.allActions[k][uid] = s.val() || {};
+          // ready is a boolean: storing {} for null made local ready
+          // truthy before the card was ever opened, so show() skipped
+          // the ready write and roleCheck stalled (v1.3.88).
+          state.allActions[k][uid] = k === 'ready' ? s.val() : (s.val() || {});
           onState();
         } };
       });
@@ -2543,11 +2546,10 @@
           return;
         }
         inner.innerHTML = roleCardHtml(state.secret.role);
-        if (!roleViewed) {
-          roleViewed = true;
-          card.classList.remove('glow-card');
-          if (!ready) roomRef.child('actions/ready/' + uid).set(true);
-        }
+        if (!roleViewed) { roleViewed = true; card.classList.remove('glow-card'); }
+        // Always (re)write ready on card open: self-heals a lost or
+        // skipped write from an earlier open (v1.3.88).
+        if (ready !== true) roomRef.child('actions/ready/' + uid).set(true);
       };
       var hide = function () {
         if (!roleCardHeld) return;
