@@ -273,7 +273,7 @@ button{font-family:inherit}
   .mk-night-status .r{font-size:16px;font-weight:800;line-height:1.4}
   .mk-night-status .s{font-size:12.5px;color:#aab2d6;margin-top:2px;line-height:1.5}
   .mk-night-status .mk-btn{width:min(320px,100%)}
-  .mk-arena.night{width:min(400px,100%,calc((100dvh - 278px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
+  .mk-arena.night{width:min(400px,100%,calc((100dvh - 326px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 362 / 392))}
   .mk-vp.ndis{cursor:default}
   .mk-vp.ndis .av{opacity:1}
   .mk-ndots{position:absolute;top:-7px;right:-14px;display:flex;gap:3px;z-index:4}
@@ -316,3 +316,7 @@ button{font-family:inherit}
   .mk-night-tgl.now{border-color:#e8c15a;background:rgba(232,193,90,.14);color:#f3d489}
   .mk-night-tgl:disabled{opacity:.55;cursor:default}
   .mk-night-tgl.now:disabled{opacity:1}
+
+  .mk-segment{display:flex;gap:4px;margin:2px 0 6px;padding:4px;border:1.5px solid rgba(255,255,255,.14);border-radius:999px;background:rgba(255,255,255,.04)}
+  .mk-seg{flex:1;border:none;background:transparent;color:#aab2d6;border-radius:999px;padding:9px 8px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
+  .mk-seg.now{background:rgba(232,193,90,.18);color:#f3d489;box-shadow:inset 0 0 0 1.5px #e8c15a}

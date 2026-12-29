@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.20';
+  var APP_VERSION = '1.3.21';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -26,7 +26,7 @@
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
   var nightAckKey = '';
-  var nightViewSpecial = false, nightViewKey = '', lastNightMode = '';
+  var nightViewSpecial = '', nightViewKey = '', lastNightMode = ''; // ''=auto
   var attachedRefs = []; // every Firebase ref we .on() while in a room
   var ownListened = {}; // participant action paths already listened to
   var lastGameId = null; // detect game change on participant devices too
@@ -37,7 +37,7 @@
     roleViewed = false; roleFlyDone = false; roleCardHeld = false;
     histOpen = false; lastBannerKey = ''; lastWaitingJson = '';
     resolvedNightKey = '';
-    nightAckKey = ''; nightViewSpecial = false; nightViewKey = ''; lastNightMode = '';
+    nightAckKey = ''; nightViewSpecial = ''; nightViewKey = ''; lastNightMode = '';
     clearTimeout(hostTimer); hostTimer = null;
   }
   // BGM: host device only, starts after host taps Start (autoplay policy)
@@ -1126,7 +1126,7 @@
     // Clear leftover night state from the previous role, or a stale
     // done/ack makes the new role jump straight to the suspicion
     // screen (dots visible on what should be the special screen).
-    nightAckKey = ''; nightViewSpecial = false; lastNightMode = 'special';
+    nightAckKey = ''; nightViewSpecial = ''; lastNightMode = 'special';
     if (state.meta && state.meta.phase === 'night') {
       roomRef.child('actions/n' + day + '/' + uid).remove();
       roomRef.child('actions/sus' + day + '/' + uid).remove();
@@ -1300,13 +1300,7 @@
   function roleCardHtml(role) {
     var info = G.ROLE_INFO[role] || G.ROLE_INFO.citizen;
     var descKey = 'roleDesc' + role.charAt(0).toUpperCase() + role.slice(1).replace(/[AB]$/, '');
-    var extra = '';
-    if (role === 'mafia' && state.secret && state.secret.teammates) {
-      extra = '<br><br>' + t('teammate') + ': ' + esc(state.secret.teammates.join(', '));
-    }
-    if ((role === 'loverA' || role === 'loverB') && state.secret && state.secret.loverName) {
-      extra = '<br><br>' + t('yourLover') + ': ' + esc(state.secret.loverName);
-    }
+    var extra = ''; // results (lover/teammates/...) live behind the Skill result button only
     var side = info.team === 'mafia' ? 'mafia' : 'citizen';
     return '<div class="rt ' + side + '">' + sideIcon(side) + '<span>' + esc(sideLabel(side)) + '</span></div>' +
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
@@ -1897,6 +1891,7 @@
       BOOK_SVG + '</button>' +
       '<button class="mk-gear inbar mk-histbtn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + '" id="btn-myinfo" aria-label="' +
         esc(t('historyBtn')) + '">\uD83E\uDEAA</button>' +
+      '<button class="mk-gear inbar" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '">\u26A1</button>' +
       '<button class="mk-gear inbar" id="sb-notice" aria-label="' + esc(t('notice')) + '">\uD83D\uDCE2</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
@@ -1966,6 +1961,8 @@
     tap(rb, function (e) { e.stopPropagation(); if (!seenRulebookBtn) { seenRulebookBtn = true; localStorage.setItem('mafia-seen-rulebook-btn', '1'); rb.classList.remove('mk-icon-glow'); } showRulebook(); });
     var hb = document.getElementById('btn-myinfo');
     tap(hb, function (e) { e.stopPropagation(); if (!seenHistoryBtn) { seenHistoryBtn = true; localStorage.setItem('mafia-seen-history-btn', '1'); hb.classList.remove('mk-icon-glow'); } showHistory(); });
+    var sr = document.getElementById('btn-skillresult');
+    tap(sr, function (e) { e.stopPropagation(); showSkillResult(); });
     var noticeEl = document.getElementById('sb-notice');
     tap(noticeEl, function (e) { e.stopPropagation(); showNotice(); });
     maybeBanner();
@@ -2263,7 +2260,6 @@
     } else if ((role === 'loverA' || role === 'loverB') && sec.loverName) {
       rows.push(row(esc(t('yourLover')), esc(sec.loverName), 'good'));
     }
-    if (!rows.length) rows.push(row(esc(t('noHistory')), esc(t('historyHint')), ''));
     return rows.join('');
   }
   function skillExplainHtml() {
@@ -2274,7 +2270,7 @@
     // first, what happens next, and which step I am on right now.
     var m = state.meta || {};
     var mine = ((state.allActions || {})['n' + m.day] || {})[uid] || {};
-    var onStep2 = m.phase === 'night' && suspicionReady(mine, role) && !nightViewSpecial;
+    var onStep2 = m.phase === 'night' && nightModeNow(mine, role) === 'suspect';
     function section(n, head, desc, now) {
       return '<div class="mk-skill-sec' + (now ? ' now' : '') + '">' +
         '<div class="mk-skill-head"><span class="mk-skill-num">' + n + '</span>' +
@@ -2284,21 +2280,35 @@
     return section(1, roleName(role), t(key), m.phase === 'night' && !onStep2) +
       section(2, t('skillSuspicionHead'), t('suspicionDesc'), onStep2);
   }
-  function nightToggleHtml() {
-    var m = state.meta || {};
-    if (m.phase !== 'night') return '';
-    var role = state.secret ? state.secret.role : 'citizen';
-    var mine = ((state.allActions || {})['n' + m.day] || {})[uid] || {};
-    var onStep2 = suspicionReady(mine, role) && !nightViewSpecial;
-    var can = canToggleNightView();
-    var btn = function (view, label, now, enabled) {
-      return '<button class="mk-night-tgl' + (now ? ' now' : '') + '" data-night-view="' +
-        view + '"' + (enabled ? '' : ' disabled') + '>' + label + '</button>';
+  function nightModeNow(mine, role) {
+    if (nightViewSpecial === 'special' || nightViewSpecial === 'suspect') return nightViewSpecial;
+    return suspicionReady(mine, role) ? 'suspect' : 'special';
+  }
+  // Segmented control at the top of the night main screen, shown to
+  // everyone. Players with no special pick can switch too; both sides
+  // render the identical suspicion screen for them.
+  function nightSegmentHtml(mode) {
+    var btn = function (view, label) {
+      return '<button class="mk-seg' + (mode === view ? ' now' : '') +
+        '" data-night-view="' + view + '">' + label + '</button>';
     };
-    return '<div class="mk-night-toggle">' +
-      btn('special', '\u2460 ' + esc(t('skillPickBtn')), !onStep2, can && onStep2) +
-      btn('suspect', '\u2461 ' + esc(t('suspicionPickBtn')), onStep2, can && !onStep2) +
-      '</div>';
+    return '<div class="mk-segment">' +
+      btn('special', '\u2460 ' + esc(t('segSpecial'))) +
+      btn('suspect', '\u2461 ' + esc(t('segSuspect'))) + '</div>';
+  }
+  function showSkillResult() {
+    var rows = historyRowsHtml();
+    var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
+    el.innerHTML = '<div class="sheet mk-drawer"><button class="mk-close" data-close aria-label="' +
+      esc(t('close')) + '">\u00d7</button>' +
+      '<div style="font-weight:900;font-size:18px;margin-bottom:10px">\u26A1 ' +
+      esc(t('skillResultBtn')) + '</div>' +
+      (rows || '<p class="mk-sub">' + esc(t('noSkillInfo')) + '</p>') +
+      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
+    document.body.appendChild(el);
+    function close() { el.remove(); render(); }
+    el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.onclick = function (e) { if (e.target === el) close(); };
   }
   function showHistory() {
     var el = document.createElement('div'); el.className = 'mk-menu mk-drawerwrap';
@@ -2308,26 +2318,12 @@
       esc(t('historyBtn')) + '</div>' +
       (state.secret ? '<div class="mk-rolecard mk-info-card">' +
         roleCardHtml(state.secret.role) + '</div>' : '') +
-      nightToggleHtml() + skillExplainHtml() + historyRowsHtml() +
+      skillExplainHtml() +
       '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
     el.onclick = function (e) { if (e.target === el) close(); };
-    el.querySelectorAll('[data-night-view]').forEach(function (b) {
-      b.onclick = function () {
-        nightViewSpecial = b.dataset.nightView === 'special';
-        lastNightMode = nightViewSpecial ? 'special' : 'suspect';
-        close();
-      };
-    });
-  }
-  function canToggleNightView() {
-    var m = state.meta, role = state.secret ? state.secret.role : '';
-    if (!m || m.phase !== 'night') return false;
-    if (['mafia','police','doctor','traitor'].indexOf(role) < 0) return false;
-    var mine = ((state.allActions || {})['n' + m.day] || {})[uid] || {};
-    return suspicionReady(mine, role);
   }
   function suspicionPick(id) {
     var m = state.meta, k = 'sus' + m.day;
@@ -2345,7 +2341,7 @@
   // cfg: title, desc, list, selected, disabled{}, tags{}, bottom (html), glow
   function nightArenaHtml(head, cfg) {
     var m = state.meta, list = cfg.list;
-    var dots = (cfg.showDots && cfg.mode === 'suspect') ? (((state.pub || {}).suspicion || {})['n' + m.day] || {}) : {};
+    var dots = cfg.showDots ? (((state.pub || {}).suspicion || {})['n' + m.day] || {}) : {};
     var mySus = cfg.mySus, myColor = dotColorIndex(uid);
     var cx = 181, cy = 196, R = list.length <= 3 ? 128 : list.length <= 5 ? 134 : 148;
     var chord = list.length > 1 ? 2 * R * Math.sin(Math.PI / list.length) : 300;
@@ -2378,7 +2374,7 @@
     // any Got it / skip button live in the guidance area under the title.
     // No title/subtitle on the night main screen: every role's screen
     // looks identical. Explanations live in the My info drawer instead.
-    return head +
+    return head + nightSegmentHtml(cfg.mode || 'suspect') +
       '<div class="mk-night-sub">' + esc(cfg.sub || t('nightSubSuspect')) + '</div>' +
       (cfg.bottom ? '<div class="mk-night-head"><div class="mk-night-status">' +
         cfg.bottom + '</div></div>' : '') +
@@ -2386,6 +2382,14 @@
       'cqw;--av:' + avSize + 'cqw">' + nodes + '</div>';
   }
   function bindNightArena(fn) {
+    app.querySelectorAll('[data-night-view]').forEach(function (b) {
+      b.onpointerdown = function (e) {
+        e.preventDefault();
+        nightViewSpecial = b.dataset.nightView;
+        lastNightMode = nightViewSpecial;
+        render();
+      };
+    });
     app.querySelectorAll('.mk-arena.night .mk-vp').forEach(function (b) {
       b.onpointerdown = function (e) {
         e.preventDefault();
@@ -2422,19 +2426,18 @@
       var allDis = {}; alive.forEach(function (p) { allDis[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
         desc: t('spectateDesc'), list: alive, disabled: allDis, tags: {},
-        mySus: null, showDots: true, mode: 'suspect', sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
-      bindHoldRole(); return;
+        mySus: null, showDots: true, mode: nightViewSpecial === 'special' ? 'special' : 'suspect', sub: t('nightSubDead'), bottom: nightBottom(t('youDied'), t('rolesRevealedEnd')) });
+      bindNightArena(function () {}); bindHoldRole(); return;
     }
     var viewKey = (state.meta.gameId || '') + ':' + m.day;
-    if (nightViewKey !== viewKey) { nightViewKey = viewKey; nightViewSpecial = false; lastNightMode = ''; }
-    var readySus = suspicionReady(mine, role);
-    var modeNow = readySus && !nightViewSpecial ? 'suspect' : 'special';
+    if (nightViewKey !== viewKey) { nightViewKey = viewKey; nightViewSpecial = ''; lastNightMode = ''; }
+    var modeNow = nightModeNow(mine, role);
     if (lastNightMode === 'special' && modeNow === 'suspect' &&
         ['mafia','police','doctor','traitor'].indexOf(role) >= 0) {
       showNightTransition();
     }
     lastNightMode = modeNow;
-    if (readySus && !nightViewSpecial) return renderSuspicion(head, mine, alive);
+    if (modeNow === 'suspect') return renderSuspicion(head, mine, alive);
 
     if (role === 'mafia' && m.day > 1) return renderMafiaNight(head, mine, alive, tags, mySus);
     if (role === 'police') return renderPolice(head, mine, alive, tags, mySus);
@@ -2444,7 +2447,7 @@
       if (mine.locked) alive.forEach(function (p) { disD[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('whoSave'), desc: t('doctorDesc'),
         list: alive, selected: mine.pick, disabled: disD, tags: tags, mySus: mySus,
-        glow: !mine.pick, sub: t('nightSubDoctor'),
+        glow: !mine.pick, mode: 'special', sub: t('nightSubDoctor'),
         bottom: nightBottom(t(mine.done ? 'doneWaitMorning' : 'pickToContinue'), '') });
       bindNightArena(function (id) {
         if (mine.locked) return;
@@ -2496,7 +2499,7 @@
     }
     app.innerHTML = nightArenaHtml(head, { title: t('whoEliminate'),
       desc: t(aliveMafiaIds.length === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc'),
-      list: alive, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus, sub: t('nightSubMafia'),
+      list: alive, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus, mode: 'special', sub: t('nightSubMafia'),
       glow: false,
       bottom: '' });
     bindNightArena(function (id) {
@@ -2526,7 +2529,7 @@
     alive.forEach(function (p) { if (p.id === uid || mine.locked) disabled[p.id] = true; });
     app.innerHTML = nightArenaHtml(head, { title: t('traitorTitle'),
       desc: t('traitorDesc'), list: alive, selected: mine.pick, disabled: disabled,
-      tags: tags, mySus: mySus, glow: !mine.pick, sub: t('nightSubCheck'),
+      tags: tags, mySus: mySus, glow: !mine.pick, mode: 'special', sub: t('nightSubCheck'),
       bottom: nightBottom(t(mine.done ? 'doneWaitMorning' : 'pickToContinue'), '',
         '<button class="mk-btn ghost" id="btn-skip" style="margin-top:10px;padding:12px">' +
         t('traitorSkip') + '</button>') });
@@ -2549,8 +2552,8 @@
     var dis = {}; dis[uid] = true;
     app.innerHTML = nightArenaHtml(head, { title: t('suspicionTitle'),
       desc: t('suspicionDesc'), list: alive, selected: mySus, disabled: dis,
-      tags: nightTags(state.secret ? state.secret.role : 'citizen'), mySus: mySus,
-      glow: !mySus, showDots: true, mode: 'suspect',
+      tags: {}, mySus: mySus,
+      glow: !mySus, showDots: true, mode: nightViewSpecial === 'special' ? 'special' : 'suspect',
       bottom: '' });
     bindNightArena(function (id) {
       // Changeable, never blocks the night, no auto-cover: watching the
@@ -2570,7 +2573,7 @@
     alive.forEach(function (p) { if (hist[p.id]) disabled[p.id] = true; });
     app.innerHTML = nightArenaHtml(head, { title: t('whoInvestigate'),
       desc: t('policeDesc'), list: alive, selected: mine.pick, disabled: disabled,
-      tags: tags, mySus: mySus, glow: !mine.pick, sub: t('nightSubCheck'), bottom: '' });
+      tags: tags, mySus: mySus, glow: !mine.pick, mode: 'special', sub: t('nightSubCheck'), bottom: '' });
     bindNightArena(function (id) {
       if (lockedTonight || mine.locked) return;
       confirmPick(nickOf(id), function () {
