@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.2.1';
+  var APP_VERSION = '1.3.0';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1285,13 +1285,13 @@
   // so CSS animations (status badge, glow) are not restarted every second.
   setInterval(function () {
     var m = state.meta;
-    if (!mode || !m || !m.phaseEndsAt || (['discuss', 'defense', 'voteResult', 'result'].indexOf(m.phase) < 0)) return;
+    if (!mode || !m || !m.phaseEndsAt || (['morning', 'discuss', 'defense', 'voteResult', 'result'].indexOf(m.phase) < 0)) return;
     var ackEl = document.querySelector('.mk-ack-sec');
     if (ackEl) {
       var ackMs = Math.max(0, m.phaseEndsAt - Date.now());
       ackEl.textContent = Math.ceil(ackMs / 1000);
       var ackBar = document.querySelector('.mk-ack-bar i');
-      if (ackBar) ackBar.style.width = Math.min(100, ackMs / (RESULT_SEC * 1000) * 100) + '%';
+      if (ackBar) ackBar.style.width = Math.min(100, ackMs / ((m.phase === 'morning' ? 7000 : RESULT_SEC * 1000)) * 100) + '%';
       return;
     }
     var el = document.querySelector('.mk-timer');
@@ -1564,27 +1564,42 @@
   function fitNameFont(label, widthUnits, base) {
     return Math.min(base, widthUnits / nameWeight(label) * 0.96);
   }
+  // Unified day screen: morning -> discuss -> vote -> voteResult ->
+  // defense -> yesno -> result all share one circle-avatar arena;
+  // only the bottom fixed box changes per phase. Dead players stay on
+  // the circle, dimmed with a skull mark.
   function voteArenaHtml(head, spectating) {
-    var m = state.meta, isResult = m.phase === 'voteResult';
-    var isDiscuss = m.phase === 'discuss';
-    // Discussion shares the vote arena; stale votes from yesterday are
-    // hidden and voting stays disabled until the timer ends.
-    var votes = isDiscuss ? {} : ((state.pub || {}).votes || {});
+    var m = state.meta, phase = m.phase;
+    var isResult = phase === 'voteResult' || phase === 'result';
+    var isDiscuss = phase === 'discuss';
+    var isMorning = phase === 'morning';
+    var isDefense = phase === 'defense';
+    var isYesNo = phase === 'yesno';
+    var showVotes = phase === 'vote' || phase === 'voteResult';
+    var votes = showVotes ? ((state.pub || {}).votes || {}) : {};
+    var yn = (state.pub || {}).yesno || {};
+    var all = playersList();
     var alive = alivePlayers();
     var counts = {};
     Object.keys(votes).forEach(function (v) { if (state.players[v]) counts[votes[v]] = (counts[votes[v]] || 0) + 1; });
-    var cx = 181, cy = 196, R = alive.length <= 3 ? 128 : alive.length <= 5 ? 134 : 148;
-    var chord = alive.length > 1 ? 2 * R * Math.sin(Math.PI / alive.length) : 300;
-    var labelW = Math.min(chord * 0.98, 190); // arena units (362 wide)
-    var avSize = alive.length <= 4 ? 17 : alive.length <= 6 ? 15 : alive.length <= 9 ? 13.2 : 12.2; // cqw
-    var nameBase = alive.length <= 5 ? 4.7 : alive.length <= 8 ? 3.9 : 3.15; // cqw
+    var cx = 181, cy = 196, R = all.length <= 3 ? 128 : all.length <= 5 ? 134 : 148;
+    var chord = all.length > 1 ? 2 * R * Math.sin(Math.PI / all.length) : 300;
+    var labelW = Math.min(chord * 0.98, 190);
+    var avSize = all.length <= 4 ? 17 : all.length <= 6 ? 15 : all.length <= 9 ? 13.2 : 12.2;
+    var nameBase = all.length <= 5 ? 4.7 : all.length <= 8 ? 3.9 : 3.15;
     var pos = {};
-    alive.forEach(function (pl, i) {
-      var a = -Math.PI / 2 + i * 2 * Math.PI / alive.length;
+    all.forEach(function (pl, i) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / all.length;
       pos[pl.id] = [cx + R * Math.cos(a), cy + R * Math.sin(a)];
     });
     var myVote = votes[uid];
-    var canVote = !isDiscuss && !isResult && !spectating && myPlayer().alive;
+    var canVote = phase === 'vote' && !spectating && myPlayer().alive;
+    var ann = m.announcement || {};
+    var killedId = null;
+    if (ann.kind === 'killed') {
+      var kp = all.filter(function (p) { return p.nick === ann.name && !p.alive; })[0];
+      if (kp) killedId = kp.id;
+    }
     var arrows = Object.keys(votes).filter(function (v) { return pos[v] && pos[votes[v]]; }).map(function (v) {
       var from = pos[v], to = pos[votes[v]], cls = 'mk-arrow' + (v === uid ? ' me' : '');
       if (v === votes[v]) {
@@ -1597,15 +1612,24 @@
         '" x2="' + (to[0] - dx * e0) + '" y2="' + (to[1] - dy * e0) +
         '" marker-end="url(#mk-ah' + (v === uid ? '-me' : '') + ')"/>';
     }).join('');
-    var node = function (id, label, emoji, extra) {
-      var xy = pos[id], c = counts[id] || 0;
-      var cls = 'mk-vp' + (extra || '') +
+    var node = function (pl) {
+      var id = pl.id, label = pl.nick, xy = pos[id], c = counts[id] || 0;
+      var mark = '';
+      if (!pl.alive) mark = '<span class="deadmark">\uD83D\uDC80</span>';
+      else if ((isYesNo || phase === 'result') && id !== m.defenseTarget) {
+        mark = '<span class="skipmark">' +
+          (yn[id] === 'yes' ? '\uD83D\uDC4E' : yn[id] === 'no' ? '\uD83D\uDC4D' : '\u2753') + '</span>';
+      }
+      var cls = 'mk-vp' +
         (id === uid ? ' me' : '') + (myVote === id ? ' mine' : '') +
-        (isResult && m.defenseTarget === id ? ' lead' : '') +
-        (canVote && !myVote ? ' glow' : '');
+        (!pl.alive ? ' dead' : '') +
+        (isMorning && id === killedId ? ' killed' : '') +
+        ((isDefense || isYesNo || phase === 'result') && id === m.defenseTarget ? ' defender' : '') +
+        (phase === 'voteResult' && m.defenseTarget === id ? ' lead' : '') +
+        (canVote && pl.alive && !myVote ? ' glow' : '');
       return '<button class="' + cls + '" data-id="' + id + '" style="left:' +
         (xy[0] / 362 * 100) + '%;top:' + (xy[1] / 392 * 100) + '%">' +
-        '<div class="av">' + emoji +
+        '<div class="av">\uD83D\uDC64' + mark +
         (votes[id] === 'skip' ? '<span class="skipmark">\uD83D\uDEAB</span>' : '') +
         (c ? '<span class="cnt">' + c + '</span>' : '') + '</div>' +
         '<div class="nm" style="font-size:' +
@@ -1615,55 +1639,101 @@
     var leadId = null, leadN = 0;
     alive.forEach(function (pl) { if ((counts[pl.id] || 0) > leadN) { leadN = counts[pl.id]; leadId = pl.id; } });
     var votedN = alive.filter(function (pl) { return votes[pl.id]; }).length;
-    var box;
-    if (isResult) {
-      var acks = (state.allActions || {})[ackKeyFor(m.phase)] || {};
-      var acked = !!(acks[uid] && acks[uid].done);
-      var waiting = (state.pub || {}).waiting || [];
-      var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
-      var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
-      box = '<div class="r">' + esc(resultHtml()) + '</div>' +
+    var voters = alive.filter(function (p) { return p.id !== m.defenseTarget; });
+    var yesN = voters.filter(function (p) { return yn[p.id] === 'yes'; }).length;
+    var noN = voters.filter(function (p) { return yn[p.id] === 'no'; }).length;
+    var box, boxTitle;
+    if (isMorning) {
+      boxTitle = t('lastNight');
+      var mRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+      box = '<div class="r">' + esc(announcementHtml()) + '</div>' +
         '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
-        Math.ceil(remainMs / 1000) + '</b>s' +
-        '</div><div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
-        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>' + t('gotIt') + '</button>' : '');
+        Math.ceil(mRemainMs / 1000) + '</b>s</div>' +
+        '<div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' +
+        Math.min(100, mRemainMs / 70) + '%"></i></div>';
     } else if (isDiscuss) {
+      boxTitle = t('discussion');
       var dRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
       var dRemain = dRemainMs / 1000;
       var dPct = Math.min(100, Math.round(dRemain / DISCUSS_SEC * 100));
-      box = '<div class="mk-timer calm mk-discuss-timer">' +
+      box = (ann.kind === 'killed' ? '<div class="s">' + esc(announcementHtml()) + '</div>' : '') +
+        '<div class="mk-timer calm mk-discuss-timer">' +
         String(Math.floor(dRemain / 60)).padStart(2, '0') + ':' +
         String(Math.floor(dRemain % 60)).padStart(2, '0') + '</div>' +
         '<div class="mk-bar" style="margin-top:6px"><i style="width:' + dPct + '%"></i></div>' +
         '<div class="s">' + t('discussDesc') + ' ' + t('voteAutoStart') + '</div>';
-    } else {
+    } else if (phase === 'vote') {
+      boxTitle = t('voteStatusBox');
       box = '<div class="r">' + (leadId
           ? esc(t('topVotes', { name: nickOf(leadId), n: leadN })) : t('votingNow')) + '</div>' +
         '<div class="s">' + esc(t('votedProgress', { n: votedN, total: alive.length })) +
-        (canVote && !myVote ? ' · ' + t('tapToVote') : '') + '</div>';
+        (canVote && !myVote ? ' \u00B7 ' + t('tapToVote') : '') + '</div>';
+    } else if (isDefense) {
+      boxTitle = '\u2696\uFE0F ' + t('defending') + ' \u00B7 ' + esc(nickOf(m.defenseTarget));
+      var fRemainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+      var fPct = Math.min(100, fRemainMs / (DEFENSE_SEC * 1000) * 100);
+      box = '<div class="mk-defslot' + (fRemainMs < 10000 ? ' low' : '') + '">' +
+        '<div class="mk-timer urgent mk-deftimer">' +
+        String(Math.floor(fRemainMs / 1000)).padStart(2, '0') + '.' +
+        String(Math.floor((fRemainMs % 1000) / 10)).padStart(2, '0') + '</div>' +
+        '<div class="mk-bar mk-defbar"><i style="width:' + fPct + '%"></i></div></div>' +
+        '<div class="mk-defbtns" style="margin-top:10px">' +
+        '<button class="mk-btn danger" disabled>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
+        '<button class="mk-btn ghost" disabled>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
+    } else if (isYesNo) {
+      boxTitle = t('voteStatusBox');
+      var mine = yn[uid];
+      var canYn = !spectating && myPlayer().alive && uid !== m.defenseTarget;
+      var dis = canYn ? '' : ' disabled';
+      box = '<div class="r">\uD83D\uDC4E ' + yesN + ' &nbsp;\u00B7&nbsp; \uD83D\uDC4D ' + noN +
+        ' &nbsp;\u00B7&nbsp; \u2753 ' + (voters.length - yesN - noN) + '</div>' +
+        '<div class="s">' + esc(t('votedProgress', { n: yesN + noN, total: voters.length })) + '</div>' +
+        '<div class="mk-defbtns" style="margin-top:10px">' +
+        '<button class="mk-btn danger' + (canYn && !mine ? ' glow-btn' : '') + '" id="btn-yes"' + dis +
+        (mine === 'yes' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
+        '<button class="mk-btn ghost' + (canYn && !mine ? ' glow-btn' : '') + '" id="btn-no"' + dis +
+        (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
+    } else { // voteResult / result
+      boxTitle = t('voteStatusBox');
+      var acks = (state.allActions || {})[ackKeyFor(phase)] || {};
+      var acked = !!(acks[uid] && acks[uid].done);
+      var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
+      var pct = Math.min(100, remainMs / (RESULT_SEC * 1000) * 100);
+      box = '<div class="r">' + esc(resultHtml()) + '</div>' +
+        '<div class="s">' + t('autoNextIn') + ' <b class="mk-ack-sec">' +
+        Math.ceil(remainMs / 1000) + '</b>s</div>' +
+        '<div class="mk-bar mk-ack-bar" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>' +
+        (myPlayer().alive ? '<button class="mk-btn' + (acked ? '' : ' glow-btn') + '" id="btn-ack" style="margin-top:10px;padding:12px' + (acked ? ';opacity:.45' : '') + '"' + (acked ? ' disabled' : '') + '>' + t('gotIt') + '</button>' : '');
     }
+    var tall = isMorning || isDiscuss || isResult || isDefense || isYesNo;
     return head +
-      '<div class="mk-arena' + (isDiscuss ? ' discuss' : isResult ? ' result' : '') +
+      '<div class="mk-arena' + (tall ? ' discuss' : '') + (isResult ? ' result' : '') +
       '" style="--vpw:' + (labelW / 362 * 100).toFixed(1) + 'cqw;--av:' + avSize + 'cqw">' +
-      (isDiscuss || isResult ? '' :
+      (phase === 'vote' ?
         '<button class="mk-skipbtn' +
         (myVote === 'skip' ? ' mine' : '') + (canVote && !myVote ? ' glow' : '') +
-        '" id="btn-vote-skip" data-id="skip">\uD83D\uDEAB ' + t('skip') + '</button>') +
+        '" id="btn-vote-skip" data-id="skip">\uD83D\uDEAB ' + t('skip') + '</button>' : '') +
       '<svg viewBox="0 0 362 392" preserveAspectRatio="none">' +
       '<defs><marker id="mk-ah" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">' +
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#e8b34b"/></marker>' +
       '<marker id="mk-ah-me" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">' +
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
-      alive.map(function (pl) { return node(pl.id, pl.nick, '\uD83D\uDC64', ''); }).join('') +
+      all.map(node).join('') +
       '</div>' +
-      '<div class="mk-vbox"><div class="t">' +
-      (isDiscuss ? t('discussion') : t('voteStatusBox')) + '</div>' + box + '</div>';
+      '<div class="mk-vbox"><div class="t">' + boxTitle + '</div>' + box + '</div>';
   }
   function bindVoteArena(spectating) {
-    if (state.meta.phase === 'voteResult') { bindAck(); return; }
-    if (state.meta.phase === 'discuss') return; // arena is view-only while discussing
-    if (spectating || !myPlayer().alive) return;
-    app.querySelectorAll('.mk-vp, .mk-skipbtn').forEach(function (b) {
+    var phase = state.meta.phase;
+    if (phase === 'voteResult' || phase === 'result') { bindAck(); return; }
+    if (phase === 'yesno') {
+      if (spectating || !myPlayer().alive || uid === state.meta.defenseTarget) return;
+      var by = document.getElementById('btn-yes'), bn = document.getElementById('btn-no');
+      if (by) by.onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('yes'); };
+      if (bn) bn.onpointerdown = function (e) { e.preventDefault(); roomRef.child('pub/yesno/' + uid).set('no'); };
+      return;
+    }
+    if (phase !== 'vote' || spectating || !myPlayer().alive) return;
+    app.querySelectorAll('.mk-vp:not(.dead), .mk-skipbtn').forEach(function (b) {
       b.onpointerdown = function (e) {
         e.preventDefault();
         roomRef.child('pub/votes/' + uid).set(b.dataset.id);
@@ -2045,21 +2115,9 @@
       return;
     }
     if (m.phase === 'night') return renderPlayerNight(head);
-    if (m.phase === 'morning') {
-      app.innerHTML = head + '<div class="mk-h" style="text-align:center">' + t('morning') + '</div>' +
-        '<div style="height:14px"></div><div class="mk-card" style="text-align:center">' +
-        '<div class="mk-label">' + t('lastNight') + '</div>' +
-        '<p style="font-size:18px;line-height:1.65;margin:12px 0 4px">' + esc(announcementHtml()) + '</p></div>' +
-        '<div class="mk-spacer"></div>' + holdRoleBtn();
-      bindHoldRole(); return;
-    }
-    if (m.phase === 'discuss' || m.phase === 'vote' || m.phase === 'voteResult') {
+    if (['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'].indexOf(m.phase) >= 0) {
       app.innerHTML = voteArenaHtml(head, spectating);
       bindVoteArena(spectating); bindHoldRole(); return;
-    }
-    if (m.phase === 'defense' || m.phase === 'yesno' || m.phase === 'result') {
-      app.innerHTML = defensePageHtml(head, spectating);
-      bindDefensePage(spectating); bindHoldRole(); return;
     }
     app.innerHTML = head + '<p class="mk-sub">…</p>';
   }
