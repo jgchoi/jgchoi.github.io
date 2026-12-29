@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.52';
+  var APP_VERSION = '1.3.53';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1328,26 +1328,36 @@
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
       '<p class="rd">' + esc(t(descKey)) + extra + '</p>';
   }
-  // Role card, opened from the menu (the old top-banner card icon
-  // is gone). Tap outside or the x to close.
-  function showRoleCard() {
-    var open = function () {
-      if (!state.secret) return;
-      var el = document.createElement('div');
-      el.className = 'mk-menu mk-peekwrap mk-rolewrap';
-      el.innerHTML = '<div class="mk-rolecard mk-peekcard">' +
-        '<button class="mk-close" data-close aria-label="' + esc(t('close')) + '">\u00d7</button>' +
-        roleCardHtml(state.secret.role) + '</div>';
-      document.body.appendChild(el);
-      var close = function () { el.remove(); render(); };
-      el.querySelector('[data-close]').onclick = close;
-      el.onclick = function (e) { if (e.target === el) close(); };
-    };
-    if (state.secret) { open(); return; }
-    if (!roomRef) return;
-    roomRef.child('secret/' + uid).once('value').then(function (s) {
-      state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); open();
+  // Role card: ? icon beside settings in the banner; shown only
+  // while held, hides on release.
+  var rolePeekEl = null;
+  function hideRolePeek() { if (rolePeekEl) { rolePeekEl.remove(); rolePeekEl = null; } }
+  function showRolePeek() {
+    hideRolePeek();
+    if (!state.secret) {
+      if (roomRef) roomRef.child('secret/' + uid).once('value').then(function (sv) {
+        state.rawSecret = sv.val(); state.secret = freshSecret(state.rawSecret);
+        if (state.secret && rolePeekHeld) showRolePeek();
+      });
+      return;
+    }
+    var el = document.createElement('div');
+    el.className = 'mk-peekwrap mk-rolewrap';
+    el.innerHTML = '<div class="mk-rolecard mk-peekcard">' + roleCardHtml(state.secret.role) + '</div>';
+    document.body.appendChild(el);
+    rolePeekEl = el;
+  }
+  var rolePeekHeld = false;
+  window.addEventListener('pointerup', function () { if (rolePeekHeld) { rolePeekHeld = false; hideRolePeek(); } });
+  window.addEventListener('pointercancel', function () { rolePeekHeld = false; hideRolePeek(); });
+  function bindRolePeek() {
+    var b = document.getElementById('btn-rolepeek');
+    if (!b) return;
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); rolePeekHeld = true; showRolePeek(); });
+    ['pointerup','pointerleave','pointercancel'].forEach(function (ev) {
+      b.addEventListener(ev, function () { rolePeekHeld = false; hideRolePeek(); });
     });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   function gotItBtn(id, disabled) {
     return '<div class="mk-fixed-pad"></div><div class="mk-fixed-bottom">' +
@@ -2009,6 +2019,7 @@
     return '<div class="mk-statuswrap"><div class="mk-statusbar" id="statusbar">' +
       '<div class="mk-sb-row1"><span class="mk-phase">' + esc(phaseName()) + '</span>' +
       '<span class="mk-sb-day">' + esc(t('dayN', { n: m.day })) + '</span>' +
+      '<button class="mk-gear inbar mk-rolepeek-btn" id="btn-rolepeek" aria-label="' + esc(t('menuRole')) + '">?</button>' +
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
@@ -2079,7 +2090,6 @@
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:6px">\u2630 ' + esc(t('menuBtn')) + '</div>' +
-      '<button class="mk-opt" data-menu="role">\uD83C\uDFB4 ' + esc(t('menuRole')) + '</button>' +
       '<button class="mk-opt" data-menu="setup">\uD83D\uDCD6 ' + esc(t('menuSetup')) + '</button>' +
       '<button class="mk-opt" data-menu="notice">\uD83D\uDCDC ' + esc(t('menuNotice')) + '</button>' +
       '<button class="mk-opt' + (skillFabGlow() ? ' glow-opt' : '') + '" data-menu="skill">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
@@ -2091,8 +2101,7 @@
     el.querySelectorAll('[data-menu]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.menu; el.remove();
-        if (k === 'role') showRoleCard();
-        else if (k === 'setup') showRulebook();
+        if (k === 'setup') showRulebook();
         else if (k === 'skill') { markSkillSeen(); recordSkillCheck(); showSkillResult(); }
         else showNotice();
       };
@@ -2100,6 +2109,7 @@
   }
   function bindCommon() {
     bindGear();
+    bindRolePeek();
     var menuEl = document.getElementById('btn-menu');
     tap(menuEl, function (e) { e.stopPropagation(); showGameMenu(); });
     var sr = document.getElementById('btn-skillresult');
@@ -2195,7 +2205,7 @@
 
   var roleFlyDone = false;
   function flyCardToRoleIcon(cardEl) {
-    var icon = document.getElementById('btn-menu');
+    var icon = document.getElementById('btn-rolepeek') || document.getElementById('btn-menu');
     if (!cardEl || !icon) return;
     var r = cardEl.getBoundingClientRect(), ir = icon.getBoundingClientRect();
     var clone = cardEl.cloneNode(true);
@@ -2216,7 +2226,7 @@
     });
     setTimeout(function () {
       clone.remove();
-      var ic = document.getElementById('btn-menu');
+      var ic = document.getElementById('btn-rolepeek') || document.getElementById('btn-menu');
       if (ic) {
         ic.classList.add('mk-icon-pulse');
         setTimeout(function () { ic.classList.remove('mk-icon-pulse'); }, 1200);

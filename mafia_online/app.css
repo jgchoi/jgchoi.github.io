@@ -411,3 +411,5 @@ button{font-family:inherit}
   .mk-day-timerbox .mk-defslot{height:auto;margin:0}
   .mk-day-timerbox .mk-defbar{margin-top:8px}
   .mk-day-timerbox .mk-defslot + .mk-defbtns{margin-top:8px}
+
+.mk-rolepeek-btn{font-weight:900;font-size:17px;color:#e8b34b;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
