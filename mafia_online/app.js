@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.36';
+  var APP_VERSION = '1.3.37';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1466,13 +1466,17 @@
   function lobbyPlayersHtml(list, kickable) {
     var me = list.filter(function (pl) { return pl.id === uid; })[0] || { nick: myNick || '' };
     var others = list.filter(function (pl) { return pl.id !== uid; });
-    var face = validPhoto(me) ? avatarFace(me) : '\uD83D\uDCF7';
+    var hasPhoto = validPhoto(me);
+    var face = hasPhoto ? avatarFace(me) : '<span class="mk-camface">\uD83D\uDCF7\uFE0E</span>';
     return '<div class="mk-label" style="text-align:left;margin-bottom:9px">' +
       t('playersJoined') + ' \u00B7 ' + list.length + '</div>' +
       '<div class="mk-lobby-me">' +
       '<div class="mk-lobby-avwrap">' +
-      '<label class="mk-lobby-bigav" for="in-photo" aria-label="' +
-      esc(t(validPhoto(me) ? 'photoChange' : 'photoUpload')) + '">' + face + '</label>' +
+      (hasPhoto
+        ? '<button class="mk-lobby-bigav" id="btn-lobby-photo-del" aria-label="' +
+          esc(t('photoDelete')) + '" title="' + esc(t('photoDelete')) + '">' + face + '</button>'
+        : '<label class="mk-lobby-bigav" for="in-photo" aria-label="' +
+          esc(t('photoUpload')) + '">' + face + '</label>') +
       '<button class="mk-lobby-pencil" id="btn-lobby-edit" aria-label="' +
       esc(t('editProfile')) + '" title="' + esc(t('editProfile')) + '">\u270F\uFE0F</button>' +
       '</div>' +
@@ -1483,9 +1487,12 @@
         esc(lobbyNickDraft !== null ? lobbyNickDraft : me.nick) + '">' +
         '<div class="mk-lobby-editrow">' +
         '<label class="mk-btn ghost mk-photo-btn" for="in-photo">\uD83D\uDCF7 ' +
-        t(validPhoto(me) ? 'photoChange' : 'photoUpload') + '</label>' +
+        t(hasPhoto ? 'photoChange' : 'photoUpload') + '</label>' +
         '<button class="mk-btn" id="btn-lobby-rename">\uD83D\uDCBE ' + t('saveNick') + '</button>' +
-        '</div></div>' : '') +
+        '</div>' +
+        (hasPhoto ? '<button class="mk-btn ghost mk-photo-del" id="btn-lobby-photo-delete">\uD83D\uDDD1\uFE0F ' +
+          t('photoDelete') + '</button>' : '') +
+        '</div>' : '') +
       '<input type="file" id="in-photo" accept="image/*" style="display:none">' +
       '</div>' +
       '<div class="mk-lobby-others">' +
@@ -1511,6 +1518,16 @@
       if (mode === 'host') roomRef.child('players/' + uid + '/nick').set(v);
       else roomRef.child('claims/' + uid).set({ nick: v, at: Date.now() });
     });
+    var askDeletePhoto = function () {
+      showSheet(t('photoDeleteAsk'), t('photoDeleteDesc'), [
+        { label: '\uD83D\uDDD1\uFE0F ' + t('photoDelete'), cls: 'mk-btn danger', fn: function () {
+            roomRef.child('players/' + uid + '/photo').remove();
+          } },
+        { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
+      ]);
+    };
+    tapScroll(document.getElementById('btn-lobby-photo-del'), askDeletePhoto);
+    tapScroll(document.getElementById('btn-lobby-photo-delete'), askDeletePhoto);
     var file = document.getElementById('in-photo');
     if (file) file.onchange = function () {
       if (file.files && file.files[0]) uploadPhoto(file.files[0]);
