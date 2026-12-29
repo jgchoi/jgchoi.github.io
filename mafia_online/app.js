@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.80';
+  var APP_VERSION = '1.3.81';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -110,15 +110,26 @@
     skyOrbEl.querySelector('.mk-moon').style.display = orbsOn ? '' : 'none';
     if (orbsOn) { orb(skyOrbEl.querySelector('.mk-sun'), skyTheta); orb(skyOrbEl.querySelector('.mk-moon'), skyTheta + 180); }
   }
+  var skyAnimating = false;
+  function skyRestTheta(toDay) { return toDay ? 225 : 45; } // sun rest / moon rest
   function animateSky(toDay) {
     cancelAnimationFrame(skyRaf);
-    var from = skyTheta, t0 = performance.now(), dur = 6000;
+    // Absolute destination, not a blind +180 (v1.3.81): a participant
+    // phone that misses or doubles a transition (screen off, sheet
+    // open, backgrounded tab) used to end up 180deg off - moon and
+    // night bg during the day - while the host stayed correct.
+    // Clockwise delta to the rest angle is 180 in the normal flow.
+    var from = skyTheta, base = skyRestTheta(toDay);
+    var delta = ((base - from) % 360 + 360) % 360;
+    var t0 = performance.now(), dur = 6000 * Math.max(delta, 1) / 180;
+    skyAnimating = true;
     function step(now) {
       var t = Math.min(1, (now - t0) / dur);
       var e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      skyTheta = from + 180 * e;
+      skyTheta = from + delta * e;
       renderSky();
       if (t < 1) skyRaf = requestAnimationFrame(step);
+      else { skyTheta = from + delta; skyAnimating = false; renderSky(); }
     }
     skyRaf = requestAnimationFrame(step);
   }
@@ -169,7 +180,7 @@
       } else if (phase === 'roleCheck') {
         skyTheta = -135; skyTarget = null; skyRole = 1;
       } else if (phase === 'lobby') {
-        skyTarget = null; cancelAnimationFrame(skyRaf); skyTheta = 45;
+        skyTarget = null; cancelAnimationFrame(skyRaf); skyAnimating = false; skyTheta = 45;
         if (prev) animateSkyRole(0, 900); else skyRole = 0;
       }
     }
@@ -182,6 +193,11 @@
       renderSky();
     } else if (skyTarget !== target) {
       skyTarget = target;
+      animateSky(target);
+    } else if (!skyAnimating &&
+        ((skyTheta - skyRestTheta(target)) % 360 + 360) % 360 !== 0) {
+      // Self-heal (v1.3.81): sky settled on the wrong side (missed
+      // transition while backgrounded) - orbit to the correct rest.
       animateSky(target);
     } else {
       renderSky();
@@ -368,7 +384,7 @@
     navigator.wakeLock.request('screen').then(function (wl) { wakeLock = wl; }).catch(function () {});
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && mode) requestWakeLock();
+    if (document.visibilityState === 'visible' && mode) { requestWakeLock(); updateScreenBg(); }
   });
 
   // ---------- entry screens ----------

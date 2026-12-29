@@ -192,3 +192,6 @@
 
 ## v1.3.80
 - Dialog audit: all 8 sheets (password, role help, settings, confirm, rulebook, log, menu, skill result) have the 600ms backdrop guard. Remaining hole was tapScroll's trailing click landing on a bottom sheet's confirm/cancel button (leave/kick/photo-delete). tapScroll now preventDefaults the successful pointerup, and confirm-sheet buttons ignore clicks in the first 400ms.
+
+## v1.3.81
+- Sky sync fix: participants could show moon/night bg during day (host correct). Orbit was a blind +180 accumulation, so a missed/doubled transition (screen off, backgrounded) left the sky 180deg off. animateSky now targets the absolute rest angle (sun 225 / moon 45, clockwise delta), updateScreenBg self-heals a settled wrong-side sky, and visibilitychange re-syncs on wake.
