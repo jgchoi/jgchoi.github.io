@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.39';
+  var APP_VERSION = '1.3.40';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1798,6 +1798,8 @@
       var id = pl.id, label = pl.nick, xy = pos[id], c = counts[id] || 0;
       var mark = '';
       if (!pl.alive) mark = '<span class="deadmark">\uD83D\uDC80</span>';
+      else if ((isDefense || isYesNo || phase === 'voteResult') && id === m.defenseTarget)
+        mark = '<span class="execmark">\u2696\uFE0F</span>';
       else if ((isYesNo || phase === 'result') && id !== m.defenseTarget) {
         mark = '<span class="skipmark">' +
           (yn[id] === 'yes' ? '\uD83D\uDC4E' : yn[id] === 'no' ? '\uD83D\uDC4D' : '\u2753') + '</span>';
@@ -1845,7 +1847,7 @@
         '<div class="mk-bar" style="margin-top:6px"><i style="width:' + dPct + '%"></i></div>' +
         '<div class="s">' + t('discussDesc') + ' ' + t('voteAutoStart') + '</div>';
     } else if (phase === 'vote') {
-      boxTitle = t('voteStatusBox');
+      boxTitle = '';
       box = '<div class="r">' + (leadId
           ? esc(t('topVotes', { name: nickOf(leadId), n: leadN })) : t('votingNow')) + '</div>' +
         '<div class="s">' + esc(t('votedProgress', { n: votedN, total: alive.length })) +
@@ -1863,7 +1865,7 @@
         '<button class="mk-btn danger" disabled>\uD83D\uDC4E ' + t('yesExecute') + '</button>' +
         '<button class="mk-btn ghost" disabled>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
     } else if (isYesNo) {
-      boxTitle = t('voteStatusBox');
+      boxTitle = '';
       var mine = yn[uid];
       var canYn = !spectating && myPlayer().alive && uid !== m.defenseTarget;
       var dis = canYn ? '' : ' disabled';
@@ -1876,7 +1878,7 @@
         '<button class="mk-btn ghost' + (canYn && !mine ? ' glow-btn' : '') + '" id="btn-no"' + dis +
         (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
     } else { // voteResult / result
-      boxTitle = t('voteStatusBox');
+      boxTitle = '';
       var acks = (state.allActions || {})[ackKeyFor(phase)] || {};
       var acked = !!(acks[uid] && acks[uid].done);
       var remainMs = Math.max(0, (m.phaseEndsAt || 0) - Date.now());
@@ -1902,7 +1904,7 @@
       '<path d="M0,0 L7,3.5 L0,7 z" fill="#ff5a5a"/></marker></defs>' + arrows + '</svg>' +
       all.map(node).join('') +
       '</div>' +
-      '<div class="mk-vbox"><div class="t">' + boxTitle + '</div>' + box + '</div>';
+      '<div class="mk-vbox">' + (boxTitle ? '<div class="t">' + boxTitle + '</div>' : '') + box + '</div>';
   }
   function bindVoteArena(spectating) {
     var phase = state.meta.phase;
@@ -2017,7 +2019,8 @@
       '<button class="mk-gear inbar" id="btn-settings" aria-label="' + esc(t('settings')) + '">' +
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
-      '<button class="mk-skill-fab' + (['vote','defense','yesno','voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
+      (['vote','defense','yesno'].indexOf(m.phase) >= 0 ? '' :
+      '<button class="mk-skill-fab' + (['voteResult','result','discuss','morning'].indexOf(m.phase) >= 0 ? ' raised' : '') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-skillresult">\u26A1 ' + esc(t('skillResultBtn')) + '</button>') +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   var BOOK_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
@@ -2143,7 +2146,7 @@
         sub = '<div class="r">' + statusLine + '</div>' +
           '<div class="s">' + esc(t('votedProgress', { n: yesN + noN, total: voters.length })) + '</div>';
       }
-      slot = '<div class="mk-defslot mk-defstatus"><div class="t">' + t('voteStatusBox') + '</div>' + sub + '</div>';
+      slot = '<div class="mk-defslot mk-defstatus">' + sub + '</div>';
     }
     // Defender shows only in the top highlight, not in the lower grid.
     var defW = voters.length <= 4 ? 118 : voters.length <= 8 ? 88 : 64;
@@ -2479,7 +2482,10 @@
   }
   // cfg: title, desc, list, selected, disabled{}, tags{}, bottom (html), glow
   function nightArenaHtml(head, cfg) {
-    var m = state.meta, list = cfg.list;
+    // Same headcount on the circle from game start to end, like the
+    // day arena: dead players stay, greyed out with a skull, and are
+    // never selectable.
+    var m = state.meta, list = playersList();
     var dots = cfg.showDots ? (((state.pub || {}).suspicion || {})['n' + m.day] || {}) : {};
     var mySus = cfg.mySus, myColor = dotColorIndex(uid);
     var cx = 181, cy = 196, R = list.length <= 3 ? 128 : list.length <= 5 ? 134 : 148;
@@ -2490,19 +2496,21 @@
     var nodes = list.map(function (pl, i) {
       var a = -Math.PI / 2 + i * 2 * Math.PI / list.length;
       var x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
-      var dis = cfg.disabled && cfg.disabled[pl.id];
-      var tag = cfg.tags && cfg.tags[pl.id];
-      var dotHtml = (dots[pl.id] || []).map(function (ci) {
+      var dis = (cfg.disabled && cfg.disabled[pl.id]) || !pl.alive;
+      var tag = pl.alive && cfg.tags && cfg.tags[pl.id];
+      var dotHtml = (pl.alive ? (dots[pl.id] || []) : []).map(function (ci) {
         var own = mySus === pl.id && ci === myColor;
         return '<i class="mk-ndot' + (own ? ' own' : '') + '" style="background:' +
           DOT_COLORS[ci % DOT_COLORS.length] + '"></i>';
       }).join('');
       var label = pl.nick + (pl.id === uid ? ' (' + t('me') + ')' : '');
       return '<button class="mk-vp' + (pl.id === uid ? ' me' : '') +
-        (cfg.selected === pl.id ? ' mine' : '') + (dis ? ' ndis' : '') +
+        (cfg.selected === pl.id && pl.alive ? ' mine' : '') + (dis ? ' ndis' : '') +
+        (!pl.alive ? ' dead' : '') +
         (cfg.glow && !dis ? ' glow' : '') + '" data-id="' + pl.id + '" style="left:' +
         (x / 362 * 100) + '%;top:' + (y / 392 * 100) + '%">' +
         '<div class="av">' + avatarFace(pl) +
+        (!pl.alive ? '<span class="deadmark">\uD83D\uDC80</span>' : '') +
         (dotHtml ? '<span class="mk-ndots">' + dotHtml + '</span>' : '') +
         (tag ? '<span class="mk-ntag ' + tag.cls + '">' + esc(tag.label) + '</span>' : '') +
         '</div><div class="nm" style="font-size:' +
