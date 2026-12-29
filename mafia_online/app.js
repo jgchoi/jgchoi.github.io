@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.74';
+  var APP_VERSION = '1.3.75';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -13,10 +13,10 @@
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
   }
   var DISCUSS_SEC = 120, DEFENSE_SEC = 30;
-  // Every auto-advance pause is the same 10s (v1.3.70): role check done,
+  // Every auto-advance pause is the same 5s (v1.3.75; was 10s in v1.3.70): role check done,
   // night actions done, morning announcement, vote result, yes/no result.
   // No Got it fast-skip anywhere; the centered ring is the only indicator.
-  var AUTO_SEC = 10, MORNING_SEC = AUTO_SEC, RESULT_SEC = AUTO_SEC, NIGHT_END_SEC = AUTO_SEC;
+  var AUTO_SEC = 5, MORNING_SEC = AUTO_SEC, RESULT_SEC = AUTO_SEC, NIGHT_END_SEC = AUTO_SEC;
 
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth(), db = firebase.database();
@@ -903,7 +903,7 @@
         if (m.phaseEndsAt) setMeta({ phaseEndsAt: null }); // not all ready: cancel countdown
         return;
       }
-      // All roles checked: same 10s countdown as night end before
+      // All roles checked: same 5s countdown as night end before
       // night 1 begins, so the last checker can actually read the card.
       if (!m.phaseEndsAt) {
         setMeta({ phaseEndsAt: Date.now() + NIGHT_END_SEC * 1000 });
@@ -955,7 +955,7 @@
         if (m.phaseEndsAt) setMeta({ phaseEndsAt: null }); // someone still acting: cancel countdown
         return;
       }
-      // All night actions complete: 10s countdown before advancing so
+      // All night actions complete: 5s countdown before advancing so
       // police/traitor/etc. can actually see their result. A night
       // where nobody had anything to do still advances immediately.
       var anyNightAct = Object.keys(acts).some(function (id) {
@@ -2489,7 +2489,7 @@
     }
     return false;
   }
-  // Centered circular-ring 10s auto-advance indicator (approved mockup
+  // Centered circular-ring 5s auto-advance indicator (approved mockup
   // candidate 2): ring depletes, \u23ED\uFE0F in the middle, seconds badge
   // at the corner. Same design at every auto-advance pause.
   function autoRingHtml() {
