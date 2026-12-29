@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.49';
+  var APP_VERSION = '1.3.50';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -21,7 +21,7 @@
   var state = { meta: null, players: {}, pub: {}, secret: null, actions: {}, mafiaPicks: {} };
   var myNick = localStorage.getItem('mafia-nick') || '';
   var hostTimer = null, wakeLock = null;
-  var histOpen = false, lastBannerKey = '', homeNotice = '', roleViewed = false;
+  var histOpen = false, homeNotice = '', roleViewed = false;
   var seenRoleBtn = localStorage.getItem('mafia-seen-role-btn') === '1';
   var seenHistoryBtn = localStorage.getItem('mafia-seen-history-btn') === '1';
   var nightAckKey = '';
@@ -34,7 +34,7 @@
   // seen-button glow flags in localStorage.)
   function resetLocalGameState() {
     roleViewed = false; roleFlyDone = false; roleCardHeld = false;
-    histOpen = false; lastBannerKey = ''; lastWaitingJson = '';
+    histOpen = false; lastWaitingJson = '';
     resolvedNightKey = ''; begunNightKey = '';
     nightAckKey = ''; nightViewSpecial = ''; nightViewKey = ''; lastNightMode = '';
     clearTimeout(hostTimer); hostTimer = null;
@@ -2100,26 +2100,6 @@
     tap(menuEl, function (e) { e.stopPropagation(); showGameMenu(); });
     var sr = document.getElementById('btn-skillresult');
     tap(sr, function (e) { e.stopPropagation(); markSkillSeen(); recordSkillCheck(); showSkillResult(); });
-    maybeBanner();
-  }
-  function maybeBanner() {
-    var m = state.meta;
-    if (!m || m.status !== 'playing') return;
-    var key = (m.gameId || '') + ':' + m.phase + ':' + m.day;
-    if (key === lastBannerKey) return;
-    var first = !lastBannerKey;
-    lastBannerKey = key;
-    if (first) return;
-    if (navigator.vibrate) navigator.vibrate(80);
-    var prev = document.querySelector('.mk-banner');
-    if (prev) prev.remove();
-    var el = document.createElement('div'); el.className = 'mk-banner';
-    el.innerHTML = '<span class="mk-banner-sub">' +
-      esc(t('dayN', { n: m.day })) + '</span>' +
-      '<span class="mk-banner-title">' + esc(t('bannerPhase', { phase: phaseName() })) + '</span>';
-    document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('out'); }, 5000);
-    setTimeout(function () { el.remove(); }, 5300);
   }
 
 
@@ -2594,16 +2574,6 @@
     return btnHtml || '';
   }
 
-  function showNightTransition() {
-    if (navigator.vibrate) navigator.vibrate(80);
-    var prev = document.querySelector('.mk-banner');
-    if (prev) prev.remove();
-    var el = document.createElement('div'); el.className = 'mk-banner';
-    el.innerHTML = '<span class="mk-banner-title">' + esc(t('nowSuspicion')) + '</span>';
-    document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('out'); }, 5000);
-    setTimeout(function () { el.remove(); }, 5300);
-  }
   function renderPlayerNight(head) {
     var m = state.meta, role = state.secret ? state.secret.role : 'citizen';
     var acts = ((state.allActions || {})['n' + m.day]) || {};
@@ -2622,10 +2592,6 @@
     var viewKey = (state.meta.gameId || '') + ':' + m.day;
     if (nightViewKey !== viewKey) { nightViewKey = viewKey; nightViewSpecial = ''; lastNightMode = ''; }
     var modeNow = nightModeNow(mine, role);
-    if (lastNightMode === 'special' && modeNow === 'suspect' &&
-        ['mafia','police','doctor','traitor'].indexOf(role) >= 0) {
-      showNightTransition();
-    }
     lastNightMode = modeNow;
     if (modeNow === 'suspect') return renderSuspicion(head, mine, alive);
 
