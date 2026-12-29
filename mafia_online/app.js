@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.40';
+  var APP_VERSION = '1.3.41';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2384,9 +2384,29 @@
   // Segmented control at the top of the night main screen, shown to
   // everyone. Players with no special pick can switch too; both sides
   // render the identical suspicion screen for them.
+  // True while my special pick still needs doing tonight. Drives the
+  // glow on the ⚡ segment and on the selectable people, so a pending
+  // action is visible even from the suspicion side.
+  function specialPickPending() {
+    var m = state.meta, role = state.secret && state.secret.role;
+    if (!m || m.phase !== 'night' || !role || !myPlayer() || !myPlayer().alive) return false;
+    var mine = (((state.allActions || {})['n' + m.day] || {})[uid]) || {};
+    if (role === 'mafia') return m.day > 1 && !suspicionReady(mine, role);
+    if (role === 'doctor') return m.day > 1 && !mine.done;
+    if (role === 'traitor') return !mine.done;
+    if (role === 'police') {
+      if (mine.done) return false;
+      var hist = (state.secret && state.secret.policeHistory) || {};
+      // No one left to investigate: nothing to do, no glow.
+      return alivePlayers().some(function (p) { return p.id !== uid && !hist[p.id]; });
+    }
+    return false;
+  }
   function nightSegmentHtml(mode) {
+    var pending = specialPickPending();
     var btn = function (view, label) {
       return '<button class="mk-seg' + (mode === view ? ' now' : '') +
+        (view === 'special' && pending ? ' glow-seg' : '') +
         '" data-night-view="' + view + '">' + label + '</button>';
     };
     return '<div class="mk-segment">' +
@@ -2594,7 +2614,7 @@
       if (mine.locked) alive.forEach(function (p) { disD[p.id] = true; });
       app.innerHTML = nightArenaHtml(head, { title: t('whoSave'), desc: t('doctorDesc'),
         list: alive, selected: mine.pick, disabled: disD, tags: tags, mySus: mySus,
-        glow: !mine.pick, mode: 'special', sub: t('nightSubDoctor'),
+        glow: !mine.done, mode: 'special', sub: t('nightSubDoctor'),
         bottom: nightBottom(t(mine.done ? 'doneWaitMorning' : 'pickToContinue'), '') });
       bindNightArena(function (id) {
         if (mine.locked) return;
@@ -2647,7 +2667,7 @@
     app.innerHTML = nightArenaHtml(head, { title: t('whoEliminate'),
       desc: t(aliveMafiaIds.length === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc'),
       list: alive, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus, mode: 'special', sub: t('nightSubMafia'),
-      glow: false,
+      glow: !agreed && !picks[uid],
       bottom: '' });
     bindNightArena(function (id) {
       if (aliveMafiaIds.length === 1 && mine.locked) return;
@@ -2676,7 +2696,7 @@
     alive.forEach(function (p) { if (p.id === uid || mine.locked) disabled[p.id] = true; });
     app.innerHTML = nightArenaHtml(head, { title: t('traitorTitle'),
       desc: t('traitorDesc'), list: alive, selected: mine.pick, disabled: disabled,
-      tags: tags, mySus: mySus, glow: !mine.pick, mode: 'special', sub: t('nightSubCheck'),
+      tags: tags, mySus: mySus, glow: !mine.done, mode: 'special', sub: t('nightSubCheck'),
       // Same design/position as the execution-vote Skip: dashed pill,
       // top-right outside the circle. Hidden once detection is locked.
       skipBtn: mine.locked ? '' :
@@ -2727,7 +2747,7 @@
     alive.forEach(function (p) { if (hist[p.id] || p.id === uid) disabled[p.id] = true; });
     app.innerHTML = nightArenaHtml(head, { title: t('whoInvestigate'),
       desc: t('policeDesc'), list: alive, selected: mine.pick, disabled: disabled,
-      tags: tags, mySus: mySus, glow: !mine.pick, mode: 'special', sub: t('nightSubCheck'), bottom: '' });
+      tags: tags, mySus: mySus, glow: !lockedTonight, mode: 'special', sub: t('nightSubCheck'), bottom: '' });
     bindNightArena(function (id) {
       if (lockedTonight || mine.locked) return;
       confirmPick(nickOf(id), function () {
