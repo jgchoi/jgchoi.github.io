@@ -207,3 +207,6 @@
 
 ## v1.3.85
 - Teammate mafia picks invisible on participant mafia screens (host fine): mafiaPicks listener was attached at join, before roles exist; rules allow only mafia/host to read it, so Firebase cancelled the lobby listener with PERMISSION_DENIED and it never recovered after role assignment. Own pick showed (optimistic local write), teammates' never arrived. Fix: participants attach the mafiaPicks listener only once their secret role is mafia (ensureMafiaPicksListener, keyed by gameId, retries after a denial, detached on leave/rejoin).
+
+## v1.3.86
+- Menu button ☰ glyph sat low (ink below line-box center despite flex centering): wrapped in .mk-menu-glyph span, translateY(-2px), all three menu buttons (day bar, night bar, fab). Button shape/size unchanged.
