@@ -219,3 +219,6 @@
 
 ## v1.3.89
 - Flipped role card bottom shows mafia teammate names / lover name.
+
+## v1.3.90
+- Lover name on role card fix: secret also stores loverId; card/skill-result resolve the name from the live roster by id (fallback stored loverName). Host self-heals missing/stale loverName/loverId and mafia teammates/teammateIds from allSecret, so the card bottom line cannot silently disappear.

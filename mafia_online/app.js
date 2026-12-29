@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.89';
+  var APP_VERSION = '1.3.90';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -992,7 +992,7 @@
         var other = list.find(function (q, j) {
           return (roles[j] === 'loverA' || roles[j] === 'loverB') && q.id !== p.id;
         });
-        if (other) secret[p.id].loverName = other.nick;
+        if (other) { secret[p.id].loverName = other.nick; secret[p.id].loverId = other.id; }
       }
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
       if (validPhoto(p)) players[p.id].photo = p.photo;
@@ -1068,6 +1068,36 @@
     if (!plist0.length) return; // partial state after refresh: meta before players
     var roles0 = rolesMap();
     if (plist0.some(function (p) { return !roles0[p.id]; })) return; // secret not loaded yet
+    // Self-heal partner info (v1.3.90): a lover/mafia secret missing
+    // or stale on loverName/loverId/teammates made the role card
+    // bottom line silently disappear. Host has every secret, so
+    // rewrite the correct partner fields whenever they drift.
+    var heal = {};
+    plist0.forEach(function (p) {
+      var sec = state.allSecret[p.id] || {}, r = roles0[p.id];
+      if (r === 'loverA' || r === 'loverB') {
+        var other = plist0.find(function (q) {
+          return q.id !== p.id && (roles0[q.id] === 'loverA' || roles0[q.id] === 'loverB');
+        });
+        if (other && (sec.loverName !== other.nick || sec.loverId !== other.id)) {
+          heal['secret/' + p.id + '/loverName'] = other.nick;
+          heal['secret/' + p.id + '/loverId'] = other.id;
+        }
+      } else if (r === 'mafia') {
+        var mates = plist0.filter(function (q) { return q.id !== p.id && roles0[q.id] === 'mafia'; });
+        var mateNames = mates.map(function (q) { return q.nick; });
+        var mateIds = mates.map(function (q) { return q.id; });
+        // Only when real teammates exist: debug role-switch gives a
+        // solo host fake teammates for preview; never erase those.
+        if (mates.length &&
+            (JSON.stringify(sec.teammates || []) !== JSON.stringify(mateNames) ||
+             JSON.stringify(sec.teammateIds || []) !== JSON.stringify(mateIds))) {
+          heal['secret/' + p.id + '/teammates'] = mateNames;
+          heal['secret/' + p.id + '/teammateIds'] = mateIds;
+        }
+      }
+    });
+    if (Object.keys(heal).length) roomRef.update(heal);
     var phase = m.phase, day = m.day;
 
     if (phase === 'roleCheck') {
@@ -1548,7 +1578,7 @@
       sec.teammateIds = mates.map(function (q) { return q.id; });
     }
     if (role === 'loverA' || role === 'loverB') {
-      if (others[0]) sec.loverName = others[0].nick;
+      if (others[0]) { sec.loverName = others[0].nick; sec.loverId = others[0].id; }
     }
     if (role === 'police') {
       others.slice(0, 4).forEach(function (q, i) {
@@ -1725,6 +1755,12 @@
       { label: '\u21A9\uFE0F ' + t('cancel'), cls: 'mk-btn ghost', fn: null }
     ]);
   }
+  // Lover display name: resolve via loverId against the live roster
+  // (rename/rejoin-proof), falling back to the stored loverName.
+  function loverDisplayName(sec) {
+    if (sec.loverId && state.players[sec.loverId]) return state.players[sec.loverId].nick;
+    return sec.loverName || '';
+  }
   function roleCardHtml(role) {
     var info = G.ROLE_INFO[role] || G.ROLE_INFO.citizen;
     var descKey = 'roleDesc' + role.charAt(0).toUpperCase() + role.slice(1).replace(/[AB]$/, '');
@@ -1732,8 +1768,8 @@
     var extra = '';
     if (role === 'mafia' && (sec.teammates || []).length)
       extra = '<div class="rinfo bad">' + esc(t('teammates')) + ': ' + esc(sec.teammates.join(', ')) + '</div>';
-    else if ((role === 'loverA' || role === 'loverB') && sec.loverName)
-      extra = '<div class="rinfo good">' + esc(t('yourLover')) + ': ' + esc(sec.loverName) + '</div>';
+    else if ((role === 'loverA' || role === 'loverB') && loverDisplayName(sec))
+      extra = '<div class="rinfo good">' + esc(t('yourLover')) + ': ' + esc(loverDisplayName(sec)) + '</div>';
     var side = info.team === 'mafia' ? 'mafia' : 'citizen';
     return '<div class="rt ' + side + '">' + sideIcon(side) + '<span>' + esc(sideLabel(side)) + '</span></div>' +
       '<div class="rn">' + esc(info[lang] || info.en) + '</div>' +
@@ -2629,7 +2665,7 @@
           label: t(e.result === 'mafia' ? 'mafia' : 'citizen') };
       });
     } else if (role === 'loverA' || role === 'loverB') {
-      var lp = playersList().find(function (x) { return x.nick === sec.loverName; });
+      var lp = playersList().find(function (x) { return x.id === sec.loverId || x.nick === sec.loverName; });
       if (lp) tags[lp.id] = { cls: 'good', label: t('yourLover') };
     } else if (role === 'traitor' && sec.traitorDetect) {
       var tp = playersList().find(function (x) { return x.nick === sec.traitorDetect.name; });
@@ -2675,8 +2711,8 @@
         sec.traitorDetect.result === 'mafia' ? 'bad' : 'good'));
     } else if (role === 'mafia' && (sec.teammates || []).length) {
       rows.push(row(esc(t('teammates')), esc(sec.teammates.join(', ')), 'bad'));
-    } else if ((role === 'loverA' || role === 'loverB') && sec.loverName) {
-      rows.push(row(esc(t('yourLover')), esc(sec.loverName), 'good'));
+    } else if ((role === 'loverA' || role === 'loverB') && loverDisplayName(sec)) {
+      rows.push(row(esc(t('yourLover')), esc(loverDisplayName(sec)), 'good'));
     }
     return rows.join('');
   }
