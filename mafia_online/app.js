@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.48';
+  var APP_VERSION = '1.3.49';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2078,7 +2078,7 @@
       '<button class="mk-opt" data-menu="role">\uD83C\uDFB4 ' + esc(t('menuRole')) + '</button>' +
       '<button class="mk-opt" data-menu="setup">\uD83D\uDCD6 ' + esc(t('menuSetup')) + '</button>' +
       '<button class="mk-opt" data-menu="notice">\uD83D\uDCDC ' + esc(t('menuNotice')) + '</button>' +
-      '<button class="mk-opt" data-menu="skill">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
+      '<button class="mk-opt' + (skillFabGlow() ? ' glow-opt' : '') + '" data-menu="skill">\u26A1 ' + esc(t('skillResultBtn')) + '</button>' +
       '</div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
@@ -2416,7 +2416,10 @@
     return false;
   }
   function nightSegmentHtml(mode) {
-    var pending = specialPickPending();
+    // Glow chain: a pending pick OR unseen skill info lights the
+    // special segment (and the menu button on the citizen side, and
+    // the skill item inside the menu), so the reason is findable.
+    var pending = specialPickPending() || skillFabGlow();
     var btn = function (view, label) {
       return '<button class="mk-seg' + (mode === view ? ' now' : '') +
         (view === 'special' && pending ? ' glow-seg' : '') +

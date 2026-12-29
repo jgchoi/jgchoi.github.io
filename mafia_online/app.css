@@ -405,3 +405,5 @@ button{font-family:inherit}
   .mk-day-summary{flex:1;min-width:0;height:52px;display:flex;align-items:center;justify-content:center;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.14);background:rgba(16,20,40,.92);backdrop-filter:blur(6px);box-shadow:0 14px 36px rgba(0,0,0,.5);font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mk-day-row .mk-menu-btn{height:52px}
   .mk-day-timerbox .mk-discuss-timer{font-size:40px;margin:0;line-height:1.1}
+
+  .mk-opt.glow-opt{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
