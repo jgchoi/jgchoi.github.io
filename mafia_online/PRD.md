@@ -201,3 +201,6 @@
 
 ## v1.3.83
 - Player-screen transition animation missed: roleCheck -> discussion could arrive with the sun already settled, depending on who did the last action. Causes: night 1 with no night actors resolved instantly, coalescing roleCheck -> night -> discuss into one update on participant phones; and an orbit that ran behind a skill sheet / held role card / backgrounded tab was never seen. Fixes: night 1 always dwells for the 5s countdown (later no-actor nights still advance immediately); host stamps meta/skyAt on night/morning/day-1-discuss transitions so every device joins a just-started orbit at the shared progress point even if it missed the intermediate phase (mid-phase refresh still snaps); animateSky tracks covered/backgrounded time and replays an unseen orbit once the screen is uncovered (max 2 replays, within 45s of the transition). Both first-night cases animate: moonrise into night, sunrise into discussion.
+
+## v1.3.84
+- Night-1 mafia with teammates: Skill result (teammate list) auto-opens like medium/soldier/lovers, and closing it records the check — the night blocks until each such mafia closes it. Solo mafia unchanged (nothing to check, never blocks). skillCheckNeeded('mafia', day 1, teammates) + nightWaitingIds gate; later nights unchanged (kill decision gates).

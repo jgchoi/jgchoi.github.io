@@ -182,6 +182,8 @@
   // - soldier: only the night police investigated him, or the night
   //   after his shield was consumed
   // - lovers: only night 1 (learning who the lover is)
+  // - mafia: only night 1 WITH teammates (learning who they are);
+  //   a solo mafia has nothing to check and never blocks
   function skillCheckNeeded(role, day, sec, lastExecutedDay) {
     sec = sec || {};
     if (role === 'medium') {
@@ -198,6 +200,9 @@
     if (role === 'loverA' || role === 'loverB') {
       return day === 1 && !!sec.loverName;
     }
+    if (role === 'mafia') {
+      return day === 1 && !!((sec.teammates || []).length);
+    }
     return false;
   }
 
@@ -210,7 +215,10 @@
   // - medium/soldier/lovers: block until Skill-result check (done),
   //   but ONLY on nights they actually have something new to check
   //   (input.skillCheck[id]); nothing to check = never block
-  // - night 1: mafia and doctor have no pick; police still investigates
+  // - night 1: mafia and doctor have no pick; police still investigates.
+  //   Mafia WITH teammates still block night 1 until the auto-opened
+  //   Skill-result (teammate list) is closed (skillCheck); solo mafia
+  //   never blocks
   // - mafia (day>1): block until the kill is decided; no alive mafia
   //   (traitor alone) means no kill and no block
   // - police with no uninvestigated alive target left: nothing to pick
@@ -224,7 +232,11 @@
         return !!(input.skillCheck && input.skillCheck[id]) &&
           !(acts[id] && acts[id].done);
       }
-      if (day === 1 && (r === 'mafia' || r === 'doctor')) return false;
+      if (day === 1 && r === 'mafia') {
+        return !!(input.skillCheck && input.skillCheck[id]) &&
+          !(acts[id] && acts[id].done);
+      }
+      if (day === 1 && r === 'doctor') return false;
       if (r === 'mafia') return !input.agreed;
       if (r === 'police') {
         if (acts[id] && acts[id].done) return false;

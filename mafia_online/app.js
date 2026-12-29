@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.83';
+  var APP_VERSION = '1.3.84';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -2725,6 +2725,8 @@
       key = 'soldier-shield:' + sec.shieldUsedNight;
     else if ((role === 'loverA' || role === 'loverB') && m.day === 1 && sec.loverName)
       key = 'lover:1';
+    else if (role === 'mafia' && m.day === 1 && (sec.teammates || []).length)
+      key = 'mafia-mates:1';
     if (!key) return null;
     key = (m.gameId || '') + ':' + key;
     var seen = [];
@@ -2807,14 +2809,15 @@
     var openedAt = Date.now();
     el.onclick = function (e) { if (e.target === el && Date.now() - openedAt > 600) close(); };
   }
-  // Check-only roles (medium / soldier / lovers) have nothing to pick:
+  // Check-only roles (medium / soldier / lovers, and night-1 mafia
+  // with teammates) have nothing to pick:
   // when there is something to check tonight, open the skill result
   // by default. Once per night per new info; closing it records the
   // check (the old Got it), so the night waits until they close it.
   function maybeAutoOpenSkill() {
     var m = state.meta, sec = state.secret || {}, role = sec.role;
     if (!m || m.phase !== 'night' || !role || !myPlayer() || !myPlayer().alive) return;
-    if (['medium', 'soldier', 'loverA', 'loverB'].indexOf(role) < 0) return;
+    if (['medium', 'soldier', 'loverA', 'loverB', 'mafia'].indexOf(role) < 0) return;
     if (!G.skillCheckNeeded(role, m.day, sec,
         m.lastExecuted ? m.lastExecuted.day : null)) return;
     // Medium: lastExecuted (meta) can arrive before tonight's
