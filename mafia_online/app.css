@@ -426,7 +426,8 @@ button{font-family:inherit}
   .mk-sky-dusk{opacity:0;background:linear-gradient(180deg,rgba(58,38,110,.45) 0%,rgba(214,90,60,.32) 46%,rgba(255,166,66,.48) 68%,rgba(20,10,30,.18) 100%);mix-blend-mode:screen}
   .mk-sky-stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#dfe7ff;box-shadow:0 0 5px #bcd0ff;animation:mk-tw 2.6s ease-in-out infinite alternate}
   @keyframes mk-tw{from{opacity:.25}to{opacity:1}}
-  .mk-sky .mk-orb{inset:auto;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;will-change:transform,opacity;z-index:1}
+  .mk-orbs{position:fixed;inset:0;z-index:46;pointer-events:none;overflow:hidden}
+  .mk-orbs .mk-orb{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;will-change:transform,opacity;z-index:1}
   .mk-sun{background:radial-gradient(circle at 42% 40%,#fff7d6,#ffd968 55%,#f5a623);box-shadow:0 0 34px 14px rgba(255,190,70,.55),0 0 90px 42px rgba(255,150,50,.28)}
   .mk-moon{display:flex;align-items:center;justify-content:center;font-size:40px;line-height:1;filter:drop-shadow(0 0 14px rgba(190,210,255,.55))}
   .mk-sky-shade{background:linear-gradient(180deg,rgba(4,5,10,.55),rgba(4,5,10,.18) 40%,rgba(4,5,10,.78) 100%)}
@@ -456,3 +457,7 @@ button{font-family:inherit}
   @keyframes mk-phase-in{from{opacity:0;filter:blur(6px)}to{opacity:1;filter:none}} /* no transform: fixed banner must not jump */
   #app.mk-phase-enter{animation:mk-phase-in .9s cubic-bezier(.22,.8,.3,1)}
   @media (prefers-reduced-motion:reduce){#app.mk-phase-enter{animation:none}}
+
+  /* v1.3.78: resting sun/moon sits exactly on the Day/Night label icon */
+  .mk-phase-ico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none}
+  .mk-screen.dn-active .mk-phase-ico{visibility:hidden}

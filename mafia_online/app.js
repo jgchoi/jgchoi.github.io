@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.77';
+  var APP_VERSION = '1.3.78';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -51,7 +51,7 @@
   // and lives outside #app, so re-renders never restart it and it
   // never blocks gameplay taps.
   var DAY_PHASES = ['morning', 'discuss', 'vote', 'voteResult', 'defense', 'yesno', 'result'];
-  var skyTheta = 45, skyTarget = null, skyRaf = null, skyEl = null;
+  var skyTheta = 45, skyTarget = null, skyRaf = null, skyEl = null, skyOrbEl = null;
   var skyRole = 0, skyPrevPhase = '', skyRoleRaf = null; // lobby<->roleCheck<->night/day crossfade (v1.3.74)
   function ensureSky() {
     if (skyEl) return skyEl;
@@ -65,8 +65,15 @@
     }
     skyEl.innerHTML = '<div class="mk-sky-night"></div><div class="mk-sky-day"></div>' +
       '<div class="mk-sky-dusk"></div><div class="mk-sky-stars">' + stars + '</div>' +
-      '<div class="mk-orb mk-moon">\uD83C\uDF19</div><div class="mk-orb mk-sun"></div><div class="mk-sky-role"></div><div class="mk-sky-shade"></div>';
+      '<div class="mk-sky-role"></div><div class="mk-sky-shade"></div>';
     app.parentElement.insertBefore(skyEl, app);
+    // Orbs live in their own layer above the status banner (z46) so the
+    // resting sun/moon can sit exactly on the Day/Night label icon.
+    skyOrbEl = document.createElement('div');
+    skyOrbEl.className = 'mk-orbs';
+    skyOrbEl.setAttribute('aria-hidden', 'true');
+    skyOrbEl.innerHTML = '<div class="mk-orb mk-moon">\uD83C\uDF19</div><div class="mk-orb mk-sun"></div>';
+    app.parentElement.appendChild(skyOrbEl);
     window.addEventListener('resize', function () { renderSky(); });
     return skyEl;
   }
@@ -80,24 +87,28 @@
     skyEl.querySelector('.mk-sky-dusk').style.opacity = Math.sin(p * Math.PI) * 0.95;
     skyEl.querySelector('.mk-sky-stars').style.opacity = 1 - p;
     skyEl.querySelector('.mk-sky-shade').style.opacity = 1 - p * 0.3; // dark UI stays readable on day bg
-    var banner = document.querySelector('.mk-statusbar');
+    // Rest exactly on the Day/Night label icon in the top banner.
+    var ico = document.querySelector('.mk-phase-ico');
     var screenW = Math.min(520, W), screenX = (W - screenW) / 2;
-    var restX = screenX + 12 + 23;
-    var restY = banner ? banner.getBoundingClientRect().bottom + 12 + 23 : 110;
+    var restX = screenX + 35, restY = 40;
+    if (ico) { var r = ico.getBoundingClientRect(); restX = r.left + r.width / 2; restY = r.top + r.height / 2; }
     var oppX = W + 110, oppY = H + 110;
     var cx = (restX + oppX) / 2, cy = (restY + oppY) / 2;
     var rx = Math.abs(restX - cx) / Math.SQRT1_2, ry = Math.abs(restY - cy) / Math.SQRT1_2;
     function orb(el, deg) {
       var a = deg * Math.PI / 180;
       var x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
-      el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      // Shrink to label-icon size as the orb settles onto the label.
+      var d = Math.abs(((deg - 225) % 360 + 540) % 360 - 180);
+      var sc = 0.52 + 0.48 * Math.min(1, d / 60);
+      el.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + sc + ')';
       var out = Math.max(-x, x - W, -y, y - H, 0);
       el.style.opacity = Math.max(0, Math.min(1, 1 - out / 23));
     }
     var orbsOn = skyPrevPhase !== 'lobby' && skyPrevPhase !== 'roleCheck' && skyPrevPhase !== '';
-    skyEl.querySelector('.mk-sun').style.display = orbsOn ? '' : 'none';
-    skyEl.querySelector('.mk-moon').style.display = orbsOn ? '' : 'none';
-    if (orbsOn) { orb(skyEl.querySelector('.mk-sun'), skyTheta); orb(skyEl.querySelector('.mk-moon'), skyTheta + 180); }
+    skyOrbEl.querySelector('.mk-sun').style.display = orbsOn ? '' : 'none';
+    skyOrbEl.querySelector('.mk-moon').style.display = orbsOn ? '' : 'none';
+    if (orbsOn) { orb(skyOrbEl.querySelector('.mk-sun'), skyTheta); orb(skyOrbEl.querySelector('.mk-moon'), skyTheta + 180); }
   }
   function animateSky(toDay) {
     cancelAnimationFrame(skyRaf);
@@ -141,6 +152,7 @@
     var active = isDay || isNight;
     var inRoom = active || phase === 'lobby' || phase === 'roleCheck';
     skyEl.style.display = inRoom ? '' : 'none';
+    if (skyOrbEl) skyOrbEl.style.display = inRoom ? '' : 'none';
     s.classList.toggle('dn-active', active);
     var prev = skyPrevPhase;
     if (phase !== prev) {
@@ -340,9 +352,9 @@
       vote: t('day') + ' ' + m.day + ' · ' + t('vote'),
       defense: t('finalDefense'), yesno: t('defenseOver'),
       voteResult: t('voteResults'), result: t('voteResults'), ended: t('voteResults') };
-    var emoji = m.phase === 'roleCheck' ? CARD_SVG + ' '  : m.phase === 'night' ? '\uD83C\uDF19 '
-      : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
-    return emoji + esc(names[m.phase] || m.phase || '');
+    var emoji = m.phase === 'roleCheck' ? CARD_SVG : m.phase === 'night' ? '\uD83C\uDF19'
+      : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F' : '';
+    return (emoji ? '<span class="mk-phase-ico">' + emoji + '</span>' : '') + esc(names[m.phase] || m.phase || '');
   }
   function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
@@ -2192,9 +2204,9 @@
     var names = { roleCheck: t('roleCheck'), night: t('night'), morning: t('morningShort'),
       discuss: t('discussion'), vote: t('vote'), defense: t('finalDefense'),
       yesno: t('yesNoVote'), voteResult: t('voteResults'), result: t('voteResults'), ended: t('gameOver') };
-    var emoji = m.phase === 'roleCheck' ? CARD_SVG + ' '  : m.phase === 'night' ? '\uD83C\uDF19 '
-      : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F ' : '';
-    return emoji + esc(names[m.phase] || m.phase || '');
+    var emoji = m.phase === 'roleCheck' ? CARD_SVG : m.phase === 'night' ? '\uD83C\uDF19'
+      : ['morning','discuss','vote','defense','yesno','voteResult','result'].indexOf(m.phase) >= 0 ? '\u2600\uFE0F' : '';
+    return (emoji ? '<span class="mk-phase-ico">' + emoji + '</span>' : '') + esc(names[m.phase] || m.phase || '');
   }
   function commonSection() {
     var m = state.meta;
