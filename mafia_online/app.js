@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.84';
+  var APP_VERSION = '1.3.85';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -299,6 +299,7 @@
   var nightViewSpecial = '', nightViewKey = '', lastNightMode = ''; // latched per night; only manual segment taps switch it
   var attachedRefs = []; // every Firebase ref we .on() while in a room
   var ownListened = {}; // participant action paths already listened to
+  var mafiaPicksRef = null, mafiaPicksListenedFor = null; // gameId the picks listener is attached for
   var lastGameId = null; // detect game change on participant devices too
   // Device-local per-game state must never leak into the next game.
   // (Intentional device prefs stay: language, nickname, BGM mute,
@@ -707,6 +708,7 @@
     attachedRefs.forEach(function (r) { r.off(); });
     attachedRefs = [];
     ownListened = {};
+    mafiaPicksRef = null; mafiaPicksListenedFor = null;
     if (waitingHostRef) { waitingHostRef.off(); waitingHostRef = null; }
   }
   function listenRoom() {
@@ -722,8 +724,11 @@
     } else {
       listen(roomRef.child('secret/' + uid), function (s) { state.rawSecret = s.val(); state.secret = freshSecret(state.rawSecret); onState(); });
       listenOwnActions();
-      listen(roomRef.child('mafiaPicks'), function (s) { state.mafiaPicks = s.val() || {}; onState(); },
-        function () { /* not mafia: no access, fine */ });
+      // mafiaPicks is NOT listened to here: rules only allow mafia to
+      // read it, and a listener attached in the lobby (before roles
+      // exist) is cancelled by PERMISSION_DENIED and never recovers,
+      // so teammate picks never arrived. ensureMafiaPicksListener()
+      // attaches it once this device's secret says mafia.
     }
     listen(db.ref('.info/connected'), function (s) {
       state.connected = !!s.val(); renderConnBanner();
@@ -746,6 +751,24 @@
       state.allActions.ready = state.allActions.ready || {};
       state.allActions.ready[uid] = s.val();
       onState();
+    });
+  }
+  function ensureMafiaPicksListener() {
+    if (mode === 'host' || !roomRef) return;
+    var sec = state.secret;
+    if (!sec || sec.role !== 'mafia') return;
+    var gid = (state.meta && state.meta.gameId) || '';
+    if (mafiaPicksRef && mafiaPicksListenedFor === gid) return;
+    if (mafiaPicksRef) mafiaPicksRef.off();
+    mafiaPicksListenedFor = gid;
+    mafiaPicksRef = roomRef.child('mafiaPicks');
+    attachedRefs.push(mafiaPicksRef);
+    mafiaPicksRef.on('value', function (s) {
+      state.mafiaPicks = s.val() || {}; onState();
+    }, function () {
+      // Denied (e.g. secret arrived ahead of the rules view): forget
+      // the attempt so the next state update retries.
+      mafiaPicksRef = null; mafiaPicksListenedFor = null;
     });
   }
   function ensureOwnNightListener() {
@@ -783,6 +806,7 @@
     if (state.meta && state.meta.phase !== 'night') resolvedNightKey = '';
     if (state.rawSecret !== undefined) state.secret = freshSecret(state.rawSecret);
     ensureOwnNightListener();
+    ensureMafiaPicksListener();
     if (!state.meta) return;
     if (mode === 'host') hostDrive();
     updateBgm();

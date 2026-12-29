@@ -204,3 +204,6 @@
 
 ## v1.3.84
 - Night-1 mafia with teammates: Skill result (teammate list) auto-opens like medium/soldier/lovers, and closing it records the check — the night blocks until each such mafia closes it. Solo mafia unchanged (nothing to check, never blocks). skillCheckNeeded('mafia', day 1, teammates) + nightWaitingIds gate; later nights unchanged (kill decision gates).
+
+## v1.3.85
+- Teammate mafia picks invisible on participant mafia screens (host fine): mafiaPicks listener was attached at join, before roles exist; rules allow only mafia/host to read it, so Firebase cancelled the lobby listener with PERMISSION_DENIED and it never recovered after role assignment. Own pick showed (optimistic local write), teammates' never arrived. Fix: participants attach the mafiaPicks listener only once their secret role is mafia (ensureMafiaPicksListener, keyed by gameId, retries after a denial, detached on leave/rejoin).
