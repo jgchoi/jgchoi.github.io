@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.85';
+  var APP_VERSION = '1.3.86';
   var HOST_PASS = '0078'; // bump patch on every release
   // Clean gold-line sunrise for the role-check (dawn) phase.
   var DAWN_SVG = '<svg class="mk-dawn-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6V2.4"/><path d="M5.9 7.9 4.3 6.3"/><path d="M18.1 7.9l1.6-1.6"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M6.5 21.4h11"/></svg>';
@@ -2299,7 +2299,7 @@
       '<div class="mk-day-row"><div class="mk-day-summary' +
       '" style="font-size:' + summaryFont(summary) + 'px"><span>' + summary + '</span></div>' +
       '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
-      '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button></div></div>';
+      '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '"><span class="mk-menu-glyph">\u2630</span></button></div></div>';
   }
   function bindVoteArena(spectating) {
     var phase = state.meta.phase;
@@ -2379,7 +2379,7 @@
       GEAR_SVG + '</button></div>' +
       '</div></div><div class="mk-status-pad"></div>' +
       (['night','morning','discuss','vote','voteResult','defense','yesno','result'].indexOf(m.phase) >= 0 ? '' :
-      '<button class="mk-menu-fab' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>') +
+      '<button class="mk-menu-fab' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') + '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '"><span class="mk-menu-glyph">\u2630</span></button>') +
       (selecting ? '' : plist(playersList(), null) + '<div style="height:14px"></div>');
   }
   function showRulebook() {
@@ -2721,7 +2721,7 @@
       ? '<button class="mk-menu-btn mk-skill-side' + (skillFabGlow() ? ' glow-fab' : '') +
         '" id="btn-skillresult" aria-label="' + esc(t('skillResultBtn')) + '" title="' + esc(t('skillResultBtn')) + '">\u26A1</button>'
       : '<button class="mk-menu-btn' + (seenHistoryBtn ? '' : ' mk-icon-glow') + (skillFabGlow() ? ' glow-fab' : '') +
-        '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '">\u2630</button>';
+        '" id="btn-menu" aria-label="' + esc(t('menuBtn')) + '"><span class="mk-menu-glyph">\u2630</span></button>';
     var nc = autoRingHtml(); // night -> day
     return nc + '<div class="mk-night-bottombar"><div class="mk-segment">' +
       btn('special', '\u26A1 ' + esc(t('segSpecial'))) +

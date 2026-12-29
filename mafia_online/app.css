@@ -386,7 +386,8 @@ button{font-family:inherit}
   .mk-optgrid .mk-opt{justify-content:center;text-align:center}
   .mk-btn .mk-en,.mk-opt small{flex-basis:100%}
   .mk-skill-fab{width:52px;height:52px;padding:0;border-radius:50%;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center}
-  .mk-menu-btn,.mk-menu-fab{display:flex;align-items:center;justify-content:center;line-height:1;padding:0;text-align:center} /* v1.3.75: menu glyph bigger, centered */
+  .mk-menu-btn,.mk-menu-fab{display:flex;align-items:center;justify-content:center;line-height:1;padding:0;text-align:center}
+  .mk-menu-glyph{display:block;line-height:1;transform:translateY(-2px)} /* v1.3.86: glyph ink sits low; nudge to true center */ /* v1.3.75: menu glyph bigger, centered */
   .mk-menu-btn.glow-fab,.mk-menu-fab.glow-fab{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
   .mk-seg{padding:10px 8px}
 
