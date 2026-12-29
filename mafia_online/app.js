@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.27';
+  var APP_VERSION = '1.3.28';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2382,7 +2382,7 @@
       (cfg.bottom ? '<div class="mk-night-head"><div class="mk-night-status">' +
         cfg.bottom + '</div></div>' : '') +
       '<div class="mk-arena night" style="--vpw:' + (labelW / 362 * 100).toFixed(1) +
-      'cqw;--av:' + avSize + 'cqw">' + nodes + '</div>';
+      'cqw;--av:' + avSize + 'cqw">' + (cfg.skipBtn || '') + nodes + '</div>';
   }
   function bindNightArena(fn) {
     app.querySelectorAll('[data-night-view]').forEach(function (b) {
@@ -2533,16 +2533,23 @@
     app.innerHTML = nightArenaHtml(head, { title: t('traitorTitle'),
       desc: t('traitorDesc'), list: alive, selected: mine.pick, disabled: disabled,
       tags: tags, mySus: mySus, glow: !mine.pick, mode: 'special', sub: t('nightSubCheck'),
-      bottom: nightBottom(t(mine.done ? 'doneWaitMorning' : 'pickToContinue'), '',
-        '<button class="mk-btn ghost" id="btn-skip" style="margin-top:10px;padding:12px">' +
-        t('traitorSkip') + '</button>') });
+      // Same design/position as the execution-vote Skip: dashed pill,
+      // top-right outside the circle. Hidden once detection is locked.
+      skipBtn: mine.locked ? '' :
+        '<button class="mk-skipbtn' + (mine.done && !mine.pick ? ' mine' : !mine.done ? ' glow' : '') +
+        '" id="btn-skip">\uD83D\uDEAB ' + t('traitorSkip') + '</button>',
+      bottom: '' });
     bindNightArena(function (id) {
       if (mine.locked || id === uid) return;
       confirmPick(nickOf(id), function () {
         setNightAction({ pick: id, locked: true, done: true });
       });
     });
-    tapScroll(document.getElementById('btn-skip'), function () { setNightAction({ done: true }); });
+    var skipB = document.getElementById('btn-skip');
+    if (skipB) skipB.onpointerdown = function (e) {
+      e.preventDefault();
+      if (!mine.locked) setNightAction({ done: true });
+    };
     bindHoldRole();
   }
 
