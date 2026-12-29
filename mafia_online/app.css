@@ -377,7 +377,7 @@ button{font-family:inherit}
   .mk-night-bottombar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(472px,calc(100vw - 32px));z-index:56;display:flex;gap:10px;align-items:stretch}
   .mk-night-bottombar .mk-segment{background:rgba(16,20,40,.92);backdrop-filter:blur(6px);box-shadow:0 14px 36px rgba(0,0,0,.5)}
   .mk-menu-btn{flex:none;width:52px;border-radius:999px;border:1.5px solid rgba(255,255,255,.18);background:rgba(16,20,40,.92);backdrop-filter:blur(6px);color:#eef0ff;font:inherit;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.5)}
-  .mk-menu-fab{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(16,20,40,.92);color:#eef0ff;font:inherit;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  .mk-menu-fab{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(16,20,40,.92);color:#eef0ff;font:inherit;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.45)}
   .mk-menu-fab.raised{bottom:calc(158px + env(safe-area-inset-bottom))}
   .mk-menu-btn.mk-icon-glow,.mk-menu-fab.mk-icon-glow{animation:mkIconGlow 1.15s ease-in-out infinite}
   .mk-skill-fab.above-nightbar{bottom:calc(82px + env(safe-area-inset-bottom))}
@@ -391,5 +391,5 @@ button{font-family:inherit}
   .mk-btn .mk-en,.mk-opt small{flex-basis:100%}
   .mk-skill-fab{width:52px;height:52px;padding:0;border-radius:50%;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center}
   .mk-menu-btn,.mk-menu-fab{display:flex;align-items:center;justify-content:center;line-height:1;padding:0}
-  .mk-menu-btn.glow-fab{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
+  .mk-menu-btn.glow-fab,.mk-menu-fab.glow-fab{animation:mkFabSparkle 1s ease-in-out infinite;border-color:#ffe9a8;color:#ffe9a8}
   .mk-seg{padding:10px 8px}
