@@ -174,6 +174,37 @@
     return topN > runnerUp + remaining ? topId : null;
   }
 
+  // Who blocks the night from ending. input: {day, aliveIds, roles,
+  // acts (id -> {done}), agreed (kill target or 'night1'/null),
+  // policeHistory (policeId -> {targetId: {...}})}.
+  // Empty result = nobody has anything to select/confirm, so the host
+  // advances to day immediately. Rules:
+  // - citizen/politician/traitor: suspicion/optional detect, never block
+  // - medium/soldier/lovers: block until Skill-result check (done)
+  // - night 1: mafia and doctor have no pick; police still investigates
+  // - mafia (day>1): block until the kill is decided; no alive mafia
+  //   (traitor alone) means no kill and no block
+  // - police with no uninvestigated alive target left: nothing to pick
+  function nightWaitingIds(input) {
+    var day = input.day, alive = input.aliveIds || [], roles = input.roles || {};
+    var acts = input.acts || {}, hist = input.policeHistory || {};
+    return alive.filter(function (id) {
+      var r = roles[id];
+      if (r === 'citizen' || r === 'politician' || r === 'traitor') return false;
+      if (r === 'medium' || r === 'soldier' || r === 'loverA' || r === 'loverB') {
+        return !(acts[id] && acts[id].done);
+      }
+      if (day === 1 && (r === 'mafia' || r === 'doctor')) return false;
+      if (r === 'mafia') return !input.agreed;
+      if (r === 'police') {
+        if (acts[id] && acts[id].done) return false;
+        var h = hist[id] || {};
+        return alive.some(function (t) { return t !== id && !h[t]; });
+      }
+      return !(acts[id] && acts[id].done); // doctor (day>1)
+    });
+  }
+
   var api = {
     ROLE_INFO: ROLE_INFO,
     rolesForCount: rolesForCount,
@@ -185,7 +216,8 @@
     voteDecided: voteDecided,
     yesNoDecided: yesNoDecided,
     mafiaAgreement: mafiaAgreement,
-    mafiaKillDecided: mafiaKillDecided
+    mafiaKillDecided: mafiaKillDecided,
+    nightWaitingIds: nightWaitingIds
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.MafiaGame = api;

@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.26';
+  var APP_VERSION = '1.3.27';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -712,18 +712,14 @@
       var picks = ((state.mafiaPicks || {})[nightKey()]) || {};
       var agreed = day > 1 ? G.mafiaKillDecided(picks, aliveMafia) : 'night1';
       if (agreed && agreed !== 'night1' && (roles[agreed] === 'mafia' || alive.indexOf(agreed) < 0)) agreed = null;
-      var waitingN = alive.filter(function (id) {
-        var r = roles[id];
-        // Suspicion-pick-only roles never block the night.
-        if (r === 'citizen' || r === 'politician' || r === 'traitor') return false;
-        // Medium/soldier/lovers must check their Skill result each night:
-        // pressing the Skill button records done (former Got it effect).
-        if (r === 'medium' || r === 'soldier' || r === 'loverA' || r === 'loverB') return !(acts[id] && acts[id].done);
-        if (r === 'mafia' && day === 1) return false;
-        if (day === 1 && r === 'doctor') return false;
-        if (r === 'mafia' && day > 1) return !agreed;
-        return !(acts[id] && acts[id].done);
+      var policeHistory = {};
+      alive.forEach(function (id) {
+        if (roles[id] === 'police') {
+          policeHistory[id] = (state.allSecret[id] || {}).policeHistory || {};
+        }
       });
+      var waitingN = G.nightWaitingIds({ day: day, aliveIds: alive, roles: roles,
+        acts: acts, agreed: agreed, policeHistory: policeHistory });
       syncWaiting(waitingN);
       if (day > 1 && aliveMafia.length && !agreed) return;
       if (!waitingN.length) resolveNightPhase(agreed);
@@ -968,7 +964,10 @@
   var resolvedNightKey = '';
   function resolveNightPhase(agreedTarget) {
     var m = state.meta, acts = nightActions(), roles = rolesMap();
-    if (m.day > 1 && !agreedTarget) return; // never resolve a kill night without agreement
+    var anyAliveMafia = aliveIds().some(function (id) { return roles[id] === 'mafia'; });
+    // Never resolve a kill night without agreement -- unless no mafia is
+    // alive (traitor alone): then there is no kill and the night must end.
+    if (m.day > 1 && !agreedTarget && anyAliveMafia) return;
     var nightResolveKey = (m.gameId || '') + ':' + m.day;
     if (resolvedNightKey === nightResolveKey) return;
     resolvedNightKey = nightResolveKey;
@@ -2574,7 +2573,7 @@
       return hist[id] && hist[id].night === state.meta.day;
     });
     if (lockedTonight) alive.forEach(function (p) { disabled[p.id] = true; });
-    alive.forEach(function (p) { if (hist[p.id]) disabled[p.id] = true; });
+    alive.forEach(function (p) { if (hist[p.id] || p.id === uid) disabled[p.id] = true; });
     app.innerHTML = nightArenaHtml(head, { title: t('whoInvestigate'),
       desc: t('policeDesc'), list: alive, selected: mine.pick, disabled: disabled,
       tags: tags, mySus: mySus, glow: !mine.pick, mode: 'special', sub: t('nightSubCheck'), bottom: '' });
