@@ -26,6 +26,9 @@
             },
             "joinedAt": {
               ".validate": "newData.isNumber()"
+            },
+            "photo": {
+              ".validate": "newData.isString() && newData.val().length <= 120000"
             }
           }
         },

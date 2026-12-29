@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.31';
+  var APP_VERSION = '1.3.32';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -130,12 +130,22 @@
   function alivePlayers() { return playersList().filter(function (p) { return p.alive; }); }
   function nickOf(id) { return (state.players[id] || {}).nick || '?'; }
   function av(n) { return '<span class="mk-av">' + esc((n || '?')[0]) + '</span>'; }
+  // Photo avatar: ~200x200 jpeg data URL stored inline in the player
+  // record (RTDB). Strict shape check so a stored value can never
+  // break out of the src attribute; anything else falls back to emoji.
+  function validPhoto(pl) {
+    return !!(pl && typeof pl.photo === 'string' && pl.photo.length <= 120000 &&
+      /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(pl.photo));
+  }
+  function avatarFace(pl) {
+    return validPhoto(pl) ? '<img class="mk-avimg" alt="" src="' + pl.photo + '">' : '\uD83D\uDC64';
+  }
   function plist(list, waitingIds, kickable) {
     return '<div class="mk-avgrid">' + list.map(function (p) {
       var wait = waitingIds && waitingIds.indexOf(p.id) >= 0;
       var kick = kickable && p.id !== uid;
       return '<div class="mk-avp' + (p.id === uid ? ' me' : '') + (p.alive ? '' : ' dead') + (wait ? ' wait' : '') + '">' +
-        '<div class="av">\uD83D\uDC64' +
+        '<div class="av">' + avatarFace(p) +
         (kick ? '<button class="mk-kickbtn" data-kick="' + esc(p.id) + '" data-nick="' + esc(p.nick) + '" aria-label="' + esc(t('kick')) + '" title="' + esc(t('kick')) + '">\u00d7</button>' : '') +
         (wait ? '<span class="mk-waitdot"></span>' : '') + '</div>' +
         '<div class="nm">' + esc(p.nick) + (p.id === uid ? ' (' + t('me') + ')' : '') + '</div></div>';
@@ -623,6 +633,7 @@
         if (other) secret[p.id].loverName = other.nick;
       }
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
+      if (validPhoto(p)) players[p.id].photo = p.photo;
     });
     resetLocalGameState();
     var gameId = Date.now();
@@ -648,6 +659,7 @@
     var players = {};
     playersList().forEach(function (p) {
       players[p.id] = { nick: p.nick, alive: true, joinedAt: p.joinedAt || Date.now(), connected: !!p.connected };
+      if (validPhoto(p)) players[p.id].photo = p.photo;
     });
     state.secret = null; state.allSecret = {}; state.mafiaPicks = {}; state.allActions = {};
     resetLocalGameState();
@@ -1189,14 +1201,6 @@
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('settings') + '</div>' +
       blocking +
-      '<div class="mk-seclabel">' + t('nickname') + '</div>' +
-      '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1' +
-        (m.phase === 'lobby' ? '' : ';opacity:.55') + '" maxlength="20" value="' +
-        esc((myPlayer() || {}).nick || myNick || '') + '"' +
-        (m.phase === 'lobby' ? '' : ' readonly') + '>' +
-        (m.phase === 'lobby'
-          ? '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button>'
-          : '') + '</div>' +
       '<div class="mk-seclabel">LANGUAGE</div>' +
       '<div class="mk-lang inline"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
       '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
@@ -1216,18 +1220,6 @@
         el.remove(); showSettings();
       };
     });
-    var rn = el.querySelector('#btn-rename');
-    if (rn) rn.onclick = function () {
-      var v = el.querySelector('#in-rename').value.trim();
-      if (!v) return;
-      myNick = v; localStorage.setItem('mafia-nick', v);
-      if (mode === 'host') {
-        roomRef.child('players/' + uid + '/nick').set(v);
-      } else {
-        roomRef.child('claims/' + uid).set({ nick: v, at: Date.now() });
-      }
-      close();
-    };
     el.querySelectorAll('[data-debug-role]').forEach(function (b) {
       b.onclick = function () { debugSetRole(b.dataset.debugRole); el.remove(); render(); };
     });
@@ -1460,13 +1452,77 @@
     var joinUrl = location.origin + location.pathname;
     try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 148, height: 148 }); } catch (e) {}
   }
+  // Lobby Players Joined: two columns. Left = me (big avatar, name,
+  // nickname field + change, photo upload). Right = everyone else.
+  var lobbyNickDraft = null;
+  function lobbyPlayersHtml(list, kickable) {
+    var me = list.filter(function (pl) { return pl.id === uid; })[0] || { nick: myNick || '' };
+    var others = list.filter(function (pl) { return pl.id !== uid; });
+    return '<div class="mk-label" style="text-align:left;margin-bottom:9px">' +
+      t('playersJoined') + ' \u00B7 ' + list.length + '</div>' +
+      '<div class="mk-lobby-cols"><div class="mk-lobby-me">' +
+      '<div class="mk-lobby-bigav">' + avatarFace(me) + '</div>' +
+      '<div class="mk-lobby-myname">' + esc(me.nick) + ' (' + t('me') + ')</div>' +
+      '<input id="in-lobby-nick" class="mk-input" maxlength="20" value="' +
+      esc(lobbyNickDraft !== null ? lobbyNickDraft : me.nick) + '">' +
+      '<button class="mk-btn" id="btn-lobby-rename">' + t('changeNick') + '</button>' +
+      '<label class="mk-btn ghost mk-photo-btn" for="in-photo">\uD83D\uDCF7 ' +
+      t(validPhoto(me) ? 'photoChange' : 'photoUpload') + '</label>' +
+      '<input type="file" id="in-photo" accept="image/*" style="display:none">' +
+      '</div><div class="mk-lobby-others">' +
+      (others.length ? plist(others, null, kickable)
+        : '<p class="mk-sub">' + t('noOthers') + '</p>') +
+      '</div></div>';
+  }
+  function bindLobbyMe() {
+    var inp = document.getElementById('in-lobby-nick');
+    if (inp) inp.oninput = function () { lobbyNickDraft = inp.value; };
+    tapScroll(document.getElementById('btn-lobby-rename'), function () {
+      var v = (inp ? inp.value : '').trim();
+      if (!v) return;
+      var taken = playersList().some(function (pl) { return pl.id !== uid && pl.nick === v; });
+      if (taken) { alert(t('nickTaken')); return; }
+      myNick = v; localStorage.setItem('mafia-nick', v);
+      lobbyNickDraft = null;
+      if (mode === 'host') roomRef.child('players/' + uid + '/nick').set(v);
+      else roomRef.child('claims/' + uid).set({ nick: v, at: Date.now() });
+    });
+    var file = document.getElementById('in-photo');
+    if (file) file.onchange = function () {
+      if (file.files && file.files[0]) uploadPhoto(file.files[0]);
+      file.value = '';
+    };
+  }
+  // Downscale on the phone to a 200x200 jpeg and store the data URL
+  // inline in the player record. Leaving/kicked/room-delete removes
+  // the whole record, so the photo goes with it.
+  function uploadPhoto(f) {
+    var url = URL.createObjectURL(f);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var side = Math.min(img.naturalWidth, img.naturalHeight);
+      if (!side) { alert(t('photoFail')); return; }
+      var cv = document.createElement('canvas');
+      cv.width = 200; cv.height = 200;
+      cv.getContext('2d').drawImage(img,
+        (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
+        0, 0, 200, 200);
+      var data = '', q = 0.85;
+      do { data = cv.toDataURL('image/jpeg', q); q -= 0.12; }
+      while (data.length > 90000 && q > 0.3);
+      if (data.length > 120000) { alert(t('photoFail')); return; }
+      roomRef.child('players/' + uid + '/photo').set(data);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); alert(t('photoFail')); };
+    img.src = url;
+  }
   function renderLobby() {
     var list = playersList();
     if (mode === 'host') {
       app.innerHTML = topBar(gearRow()) +
         qrCardHtml() +
-        '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
-        t('playersJoined') + ' · ' + list.length + '</div>' + plist(list, null, true) +
+        '<div style="height:16px"></div>' + lobbyPlayersHtml(list, true) +
         roleConfigHtml(true) +
         '<div style="height:28px"></div><div class="mk-spacer"></div><button class="mk-btn' +
         (list.length >= 3 ? ' glow-btn' : '') + '" id="btn-start" ' +
@@ -1476,6 +1532,7 @@
       drawQr();
       tapScroll(document.getElementById('btn-start'), startGame);
       bindRoleConfig();
+      bindLobbyMe();
       bindKick();
       bindLeave();
       var blh = document.getElementById('btn-leave');
@@ -1487,10 +1544,9 @@
       });
     } else {
       app.innerHTML = topBar(gearRow()) +
-        '<div style="height:16px"></div><div class="mk-label" style="text-align:left;margin-bottom:9px">' +
-        t('playersJoined') + ' · ' + list.length + '</div>' + plist(list) + roleConfigHtml(false) +
+        '<div style="height:16px"></div>' + lobbyPlayersHtml(list, false) + roleConfigHtml(false) +
         '<div class="mk-spacer"></div>' + leaveBtn() + versionFooter();
-      bindGear(); bindLeave(); bindRoleHelp(document);
+      bindGear(); bindLeave(); bindLobbyMe(); bindRoleHelp(document);
     }
   }
 
@@ -1698,7 +1754,7 @@
         (canVote && pl.alive && !myVote ? ' glow' : '');
       return '<button class="' + cls + '" data-id="' + id + '" style="left:' +
         (xy[0] / 362 * 100) + '%;top:' + (xy[1] / 392 * 100) + '%">' +
-        '<div class="av">\uD83D\uDC64' + mark +
+        '<div class="av">' + avatarFace(pl) + mark +
         (votes[id] === 'skip' ? '<span class="skipmark">\uD83D\uDEAB</span>' : '') +
         (c ? '<span class="cnt">' + c + '</span>' : '') + '</div>' +
         '<div class="nm" style="font-size:' +
@@ -2056,7 +2112,7 @@
         : yn[p.id] === 'no' ? '\uD83D\uDC4D' : '\u2753';
       var fullName = p.nick + (p.id === uid ? ' (' + t('me') + ')' : '');
       return '<div class="mk-defp' +
-        (p.id === uid ? ' me' : '') + '" style="width:' + defW + 'px"><div class="av">\uD83D\uDC64' +
+        (p.id === uid ? ' me' : '') + '" style="width:' + defW + 'px"><div class="av">' + avatarFace(p) +
         (mark ? '<span class="mk-defmark">' + mark + '</span>' : '') + '</div>' +
         '<div class="nm" style="font-size:' +
         fitNameFont(fullName, defW, defBase).toFixed(1) + 'px">' + esc(fullName) + '</div></div>';
@@ -2080,7 +2136,7 @@
         (mine === 'no' ? ' style="outline:3px solid #fff"' : '') + '>\uD83D\uDC4D ' + t('noSpare') + '</button></div>';
     }
     return head +
-      '<div class="mk-defender"><div class="mk-defender-av">\uD83D\uDC64</div>' +
+      '<div class="mk-defender"><div class="mk-defender-av">' + avatarFace(state.players[target]) + '</div>' +
       '<div class="mk-defender-label">\u2696\uFE0F ' + t('defending') + '</div>' +
       '<div class="mk-defender-name">' + esc(nickOf(target)) + '</div></div>' +
       slot + grid +
@@ -2361,7 +2417,7 @@
         (cfg.selected === pl.id ? ' mine' : '') + (dis ? ' ndis' : '') +
         (cfg.glow && !dis ? ' glow' : '') + '" data-id="' + pl.id + '" style="left:' +
         (x / 362 * 100) + '%;top:' + (y / 392 * 100) + '%">' +
-        '<div class="av">\uD83D\uDC64' +
+        '<div class="av">' + avatarFace(pl) +
         (dotHtml ? '<span class="mk-ndots">' + dotHtml + '</span>' : '') +
         (tag ? '<span class="mk-ntag ' + tag.cls + '">' + esc(tag.label) + '</span>' : '') +
         '</div><div class="nm" style="font-size:' +
