@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.3.1';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -2487,16 +2487,18 @@
     Object.keys(byTarget).forEach(function (tid) {
       mtags[tid] = { cls: 'bad', label: byTarget[tid].map(nickOf).join(', ') };
     });
-    var targets = alive.filter(function (p) {
-      return p.id !== uid && mateIds.indexOf(p.id) < 0;
-    });
+    // Show everyone (self + fellow mafia included) so the headcount matches
+    // other players' screens; self/mates are simply unselectable.
     var dis = {};
+    alive.forEach(function (p) {
+      if (p.id === uid || mateIds.indexOf(p.id) >= 0) dis[p.id] = true;
+    });
     if (aliveMafiaIds.length === 1 && mine.locked) {
-      targets.forEach(function (p) { dis[p.id] = true; });
+      alive.forEach(function (p) { dis[p.id] = true; });
     }
     app.innerHTML = nightArenaHtml(head, { title: t('whoEliminate'),
       desc: t(aliveMafiaIds.length === 1 ? 'mafiaPickDescSolo' : 'mafiaPickDesc'),
-      list: targets, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus,
+      list: alive, selected: picks[uid], disabled: dis, tags: mtags, mySus: mySus,
       glow: !picks[uid],
       bottom: '<div class="r"' + (agreed ? ' style="color:#8fe6ae"' : '') + '>' +
         esc(agreeLine) + '</div>' });
