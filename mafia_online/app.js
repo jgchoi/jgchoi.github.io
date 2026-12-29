@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var lang = localStorage.getItem('mafia-lang') || 'en';
   var t = window.MafiaI18n.makeT(lang);
-  var APP_VERSION = '1.3.24';
+  var APP_VERSION = '1.3.25';
   var HOST_PASS = '0078'; // bump patch on every release
   function versionFooter() {
     return '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p>';
@@ -1140,34 +1140,30 @@
     var hostOpts = '';
     if (mode === 'host' && m.status === 'playing') {
       if (m.phase === 'discuss') {
-        hostOpts += '<button class="mk-opt" data-act="vote">' + t('startVoteNow') +
-          '<small>' + t('startVoteNowSub') + '</small></button>';
+        hostOpts += '<button class="mk-opt" data-act="vote">' + t('startVoteNow') + '</button>';
       }
       if (m.phase === 'defense') {
-        hostOpts += '<button class="mk-opt" data-act="yesno">' + t('startYesNoNow') +
-          '<small>' + t('startYesNoNowSub') + '</small></button>';
+        hostOpts += '<button class="mk-opt" data-act="yesno">' + t('startYesNoNow') + '</button>';
       }
-      hostOpts += '<button class="mk-opt danger" data-act="stop">' + t('stopGame') +
-        '<small>' + t('stopGameSub') + '</small></button>';
+      hostOpts += '<button class="mk-opt danger" data-act="stop">' + t('stopGame') + '</button>';
     }
     if (mode === 'host') {
       hostOpts += '<button class="mk-opt" data-act="bgm">' +
-        t(bgmMuted ? 'bgmOff' : 'bgmOn') + '<small>' + t('bgmSub') + '</small></button>';
+        t(bgmMuted ? 'bgmOff' : 'bgmOn') + '</button>';
     }
     if (mode === 'host') {
       hostOpts += '<button class="mk-opt" data-act="debug">' +
-        t(debugMode ? 'debugOn' : 'debugOff') + '<small>' + t('debugSub') + '</small></button>';
+        t(debugMode ? 'debugOn' : 'debugOff') + '</button>';
       if (debugMode) {
-        hostOpts += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' +
+        hostOpts += '</div><div class="mk-optgrid cols3">' +
           ['mafia','traitor','police','doctor','medium','soldier','politician','loverA','citizen'].map(function (r) {
             var on = state.secret && state.secret.role === r;
-            return '<button class="mk-opt" data-debug-role="' + r + '" style="width:auto;padding:8px 12px' +
+            return '<button class="mk-opt" data-debug-role="' + r + '" style="padding:10px 4px;text-align:center' +
               (on ? ';border-color:#e8c15a;color:#e8c15a' : '') + '">' +
               esc(G.ROLE_INFO[r][lang] || G.ROLE_INFO[r].en) + '</button>';
           }).join('') + '</div>';
       }
     }
-    var who = mode === 'host' ? t('host') : t('participant');
     var blocking = '';
     if (mode === 'host' && m.status === 'playing') {
       var waitIds = (state.pub || {}).waiting || [];
@@ -1179,21 +1175,22 @@
     el.innerHTML = '<div class="sheet"><button class="mk-close" data-close aria-label="' +
       esc(t('close')) + '">\u00d7</button>' +
       '<div style="font-weight:900;font-size:18px;margin-bottom:4px">' + t('settings') + '</div>' +
-      '<p class="mk-sub" style="margin-bottom:6px">' + who + '</p>' + blocking +
-      (m.phase === 'lobby'
-        ? '<div class="mk-seclabel">' + t('nickname') + '</div>' +
-          '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1" maxlength="20" value="' +
-          esc((myPlayer() || {}).nick || myNick || '') + '">' +
-          '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button></div>'
-        : '') +
+      blocking +
+      '<div class="mk-seclabel">' + t('nickname') + '</div>' +
+      '<div style="display:flex;gap:8px"><input id="in-rename" class="mk-input" style="flex:1' +
+        (m.phase === 'lobby' ? '' : ';opacity:.55') + '" maxlength="20" value="' +
+        esc((myPlayer() || {}).nick || myNick || '') + '"' +
+        (m.phase === 'lobby' ? '' : ' readonly') + '>' +
+        (m.phase === 'lobby'
+          ? '<button class="mk-btn" id="btn-rename" style="width:auto;padding:0 18px">' + t('changeNick') + '</button>'
+          : '') + '</div>' +
       '<div class="mk-seclabel">LANGUAGE</div>' +
       '<div class="mk-langrow"><button data-setlang="ko" class="' + (lang === 'ko' ? 'on' : '') +
       '">\ud55c\uae00</button><button data-setlang="en" class="' + (lang === 'en' ? 'on' : '') +
       '">English</button></div>' +
-      (hostOpts ? '<div class="mk-seclabel">HOST</div>' + hostOpts : '') +
-      '<div style="height:16px"></div><button class="mk-opt danger" data-act="leave">' +
-        t('leaveRoom') + '<small>' + t(mode === 'host' ? 'hostLeaveSub' : 'leaveRoomSub') + '</small></button>' +
-      '<div style="height:16px"></div><button class="mk-btn ghost" data-close>' + t('close') + '</button>' +
+      (hostOpts ? '<div class="mk-seclabel">HOST</div><div class="mk-optgrid">' + hostOpts + (debugMode && mode === 'host' ? '' : '</div>') : '') +
+      '<div style="height:12px"></div><button class="mk-opt danger" data-act="leave" style="text-align:center">' +
+        t('leaveRoom') + '</button>' +
       '<p class="mk-note" style="opacity:.55;margin-top:14px">v' + APP_VERSION + '</p></div>';
     document.body.appendChild(el);
     function close() { el.remove(); render(); }
