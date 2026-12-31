@@ -29,6 +29,43 @@
   };
   var STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   var ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+  // 5e XP thresholds by level (index = level-1)
+  var XP_TABLE = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
+  var ASI_LEVELS = [4,8,12,16,19];
+  // Feats offered instead of an ability score increase. ability: +1 to a
+  // fixed ability (or 'choice'); tough: +2 max HP per level.
+  var FEATS = [
+    { id:'tough', icon:'🛡️', nameEn:'Tough', nameKo:'강인함', descEn:'Max HP +2 per level', descKo:'최대 체력 레벨당 +2', tough:true },
+    { id:'alert', icon:'👀', nameEn:'Alert', nameKo:'경계심', descEn:'+5 initiative, cannot be surprised', descKo:'행동 순서 +5, 기습당하지 않음' },
+    { id:'lucky', icon:'🍀', nameEn:'Lucky', nameKo:'행운', descEn:'Reroll a d20, 3 times per day', descKo:'하루 3번 d20 다시 굴리기' },
+    { id:'mobile', icon:'🏃', nameEn:'Mobile', nameKo:'기동성', descEn:'Speed +10 ft, no opportunity attacks after attacking', descKo:'이동 속도 증가, 공격 후 기회공격 안 받음' },
+    { id:'observant', icon:'🔍', nameEn:'Observant', nameKo:'관찰력', descEn:'WIS +1, notice hidden things easily', descKo:'지혜 +1, 숨은 것을 잘 알아챔', ability:'wis' },
+    { id:'athlete', icon:'💪', nameEn:'Athlete', nameKo:'운동선수', descEn:'STR +1, climb and jump better', descKo:'근력 +1, 등반·점프 향상', ability:'str' },
+    { id:'actor', icon:'🎭', nameEn:'Actor', nameKo:'연기자', descEn:'CHA +1, mimic voices and disguise', descKo:'매력 +1, 목소리 흉내·변장', ability:'cha' },
+    { id:'resilient', icon:'🧱', nameEn:'Resilient', nameKo:'회복탄력성', descEn:'CON +1, stronger saving throws', descKo:'건강 +1, 내성 굴림 강화', ability:'con' },
+    { id:'skilled', icon:'🛠️', nameEn:'Skilled', nameKo:'숙련자', descEn:'Proficiency in 3 more skills', descKo:'기술 3개 추가 숙련' },
+    { id:'healer', icon:'🩹', nameEn:'Healer', nameKo:'치료사', descEn:'Heal allies with a healer kit', descKo:'치료 키트로 아군 회복' },
+    { id:'sharpshooter', icon:'🏹', nameEn:'Sharpshooter', nameKo:'명사수', descEn:'-5 to hit for +10 ranged damage', descKo:'명중 -5, 원거리 피해 +10' },
+    { id:'warcaster', icon:'🔮', nameEn:'War Caster', nameKo:'전투 시전자', descEn:'Keep concentration, cast with hands full', descKo:'집중 유지, 손이 차 있어도 시전' }
+  ];
+  function featById(id){ for (var i=0;i<FEATS.length;i++) if (FEATS[i].id===id) return FEATS[i]; return null; }
+  function levelOf(ch){ var l=Number(ch&&ch.level); return isFinite(l)&&l>=1?Math.min(20,Math.floor(l)):1; }
+  function xpOf(ch){ var x=Number(ch&&ch.xp); return isFinite(x)&&x>0?Math.floor(x):0; }
+  function canLevelUp(ch){
+    var l=levelOf(ch); if (l>=20) return false;
+    if (xpOf(ch) >= XP_TABLE[l]) return true;
+    var ms=Number(ch&&ch.milestoneLevel);
+    return isFinite(ms) && ms > l;
+  }
+  function hpGainFor(ch){
+    var info=CLASS_INFO[ch.class]||{hitDie:8};
+    var con=(ch.abilities||{}).con||10;
+    var gain=Math.floor(info.hitDie/2)+1+Math.floor((con-10)/2);
+    var feats=ch.feats||[];
+    for (var i=0;i<feats.length;i++) if (feats[i]&&(feats[i].id==='tough')) gain+=2;
+    return Math.max(1,gain);
+  }
+  var levelUpOpen=false, asiPicks=[], featPick=null;
 
   function buildCharacter(name, race, klass) {
     var info = CLASS_INFO[klass];
@@ -40,7 +77,7 @@
     return {
       name: name, race: race, class: klass, level: 1,
       hp: maxHp, maxHp: maxHp, ac: info.ac,
-      abilities: abilities, inventory: [], conditions: []
+      abilities: abilities, inventory: [], conditions: [], xp: 0, feats: []
     };
   }
 
@@ -638,6 +675,60 @@
     }).join('');
   }
 
+  function levelUpPanelHtml(ch) {
+    var lvl = levelOf(ch), to = lvl + 1;
+    var html = '<div class="dd-levelup"><h3>⬆️ ' + t('level') + ' ' + lvl + ' → ' + to + '</h3>' +
+      '<p>❤️ ' + t('hp') + ' +' + hpGainFor(ch) + '</p>';
+    if (ASI_LEVELS.indexOf(to) >= 0) {
+      html += '<p>' + t('asiOrFeat') + '</p><div class="dd-label">' + t('asiPick') +
+        ' (' + asiPicks.length + '/2)</div><div class="dd-choices">' +
+        ABILITIES.map(function (ab) {
+          var v = (ch.abilities || {})[ab] || 10;
+          var picked = asiPicks.filter(function (x) { return x === ab; }).length;
+          return '<button class="dd-choice' + (picked ? ' sel' : '') + '" data-asi="' + ab + '"' +
+            (v + picked >= 20 ? ' disabled' : '') + '>' + t(ab) + ' ' + v +
+            (picked ? ' +' + picked : '') + '</button>';
+        }).join('') + '</div><div class="dd-label">🌟 ' + t('feats') + '</div>' +
+        FEATS.filter(function (f) {
+          return !(ch.feats || []).some(function (x) { return x.id === f.id; });
+        }).map(function (f) {
+          return '<button class="dd-featpick' + (featPick === f.id ? ' sel' : '') +
+            '" data-feat="' + f.id + '"><b>' + f.icon + ' ' +
+            esc(lang === 'ko' ? f.nameKo : f.nameEn) + '</b><span>' +
+            esc(lang === 'ko' ? f.descKo : f.descEn) + '</span></button>';
+        }).join('');
+    }
+    var ready = ASI_LEVELS.indexOf(to) < 0 || asiPicks.length === 2 || !!featPick;
+    html += '<button class="dd-btn" id="levelUpConfirm"' + (ready ? '' : ' disabled') + '>✅ ' +
+      t('levelUpConfirm') + '</button>' +
+      '<button class="dd-btn ghost" id="levelUpCancel" style="margin-top:8px">' + t('cancel') + '</button></div>';
+    return html;
+  }
+  function applyLevelUp() {
+    var ch = me().character, to = levelOf(ch) + 1;
+    var gain = hpGainFor(ch);
+    var abilities = Object.assign({}, ch.abilities || {});
+    var feats = (ch.feats || []).slice();
+    if (featPick) {
+      var f = featById(featPick);
+      if (f) {
+        feats.push({ id: f.id, nameEn: f.nameEn, nameKo: f.nameKo,
+          descEn: f.descEn, descKo: f.descKo, level: to });
+        if (f.ability) abilities[f.ability] = Math.min(20, (abilities[f.ability] || 10) + 1);
+        if (f.tough) gain += 2 * to;
+      }
+    } else {
+      asiPicks.forEach(function (ab) {
+        abilities[ab] = Math.min(20, (abilities[ab] || 10) + 1);
+      });
+    }
+    var update = { level: to, abilities: abilities, feats: feats,
+      maxHp: (ch.maxHp || 100) + gain, hp: Math.min((ch.maxHp || 100) + gain, (ch.hp || 0) + gain) };
+    if (Number(ch.milestoneLevel) <= to) update.milestoneLevel = null;
+    levelUpOpen = false; asiPicks = []; featPick = null;
+    roomRef.child('players/' + uid + '/character').update(update);
+    roomRef.child('log').push({ text: '⬆️ ' + ch.name + ' → ' + t('level') + ' ' + to, at: Date.now() });
+  }
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
     var prev = document.getElementById('declareInput');
@@ -663,13 +754,33 @@
     // Tab content (scrolls internally; page itself does not)
     html += '<div class="dd-tabpage" id="tabPage">';
     if (tab === 'character') {
+      var lvl = levelOf(ch), xp = xpOf(ch);
+      var nextXp = lvl < 20 ? XP_TABLE[lvl] : null;
+      var xpPct = nextXp ? Math.max(0, Math.min(100, Math.round(
+        (xp - XP_TABLE[lvl-1]) / (nextXp - XP_TABLE[lvl-1]) * 100))) : 100;
       html += '<div class="dd-card dd-char">' +
         '<div class="dd-stats">' + ABILITIES.map(function (ab) {
           var v = (ch.abilities || {})[ab] || 10;
           var mod = Math.floor((v - 10) / 2);
           return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
             (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-        }).join('') + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="dd-xp"><span>⭐ XP ' + xp + (nextXp ? ' / ' + nextXp : ' · MAX') + '</span>' +
+        '<div class="dd-xpbar"><i style="width:' + xpPct + '%"></i></div></div>';
+      if (canLevelUp(ch) && !levelUpOpen) {
+        html += '<button class="dd-btn dd-levelup-btn" id="levelUpBtn">⬆️ ' +
+          t('levelUp') + ' → ' + t('level') + ' ' + (lvl + 1) + '</button>';
+      }
+      if (levelUpOpen && canLevelUp(ch)) html += levelUpPanelHtml(ch);
+      var myFeats = ch.feats || [];
+      html += '<div class="dd-label">🌟 ' + t('feats') + '</div>' +
+        (myFeats.length ? myFeats.map(function (f) {
+          var def = featById(f.id) || f;
+          return '<div class="dd-feat"><b>' + (def.icon || '🌟') + ' ' +
+            esc(lang === 'ko' ? (def.nameKo || def.nameEn) : (def.nameEn || def.nameKo)) +
+            '</b><span>' + esc(lang === 'ko' ? (def.descKo || '') : (def.descEn || '')) + '</span></div>';
+        }).join('') : '<p class="dd-empty">' + t('noFeats') + '</p>');
+      html += '</div>';
     } else if (tab === 'log') {
       html += '<div class="dd-chatfeed full" id="logFeed">' +
         chatFeedHtml(chatItems(), true) + '</div>';
@@ -737,6 +848,26 @@
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     var rollBtn = document.getElementById('rollBtn');
     if (rollBtn) rollBtn.onclick = function () { rollRequested(req); };
+    var luBtn = document.getElementById('levelUpBtn');
+    if (luBtn) luBtn.onclick = function () { levelUpOpen = true; asiPicks = []; featPick = null; renderGame(); };
+    var luOk = document.getElementById('levelUpConfirm');
+    if (luOk) luOk.onclick = applyLevelUp;
+    var luNo = document.getElementById('levelUpCancel');
+    if (luNo) luNo.onclick = function () { levelUpOpen = false; renderGame(); };
+    app.querySelectorAll('[data-asi]').forEach(function (b) {
+      b.onclick = function () {
+        featPick = null;
+        var ab = b.getAttribute('data-asi');
+        if (asiPicks.length < 2) asiPicks.push(ab);
+        else asiPicks = [ab];
+        renderGame();
+      };
+    });
+    app.querySelectorAll('[data-feat]').forEach(function (b) {
+      b.onclick = function () {
+        featPick = b.getAttribute('data-feat'); asiPicks = []; renderGame();
+      };
+    });
     var leaveBtn = document.getElementById('leaveBtn');
     if (leaveBtn) leaveBtn.onclick = showLeaveConfirm;
     app.querySelectorAll('[data-tab]').forEach(function (b) {

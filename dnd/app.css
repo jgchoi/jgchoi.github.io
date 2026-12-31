@@ -176,3 +176,15 @@ html,body{height:100%;overflow:hidden}
 .dd-chat-time{flex-shrink:0;font-size:10.5px;color:#9c8f74;font-variant-numeric:tabular-nums;padding-bottom:2px}
 .dd-chat-sys{align-self:center;text-align:center;font-size:12px;color:#cbbd9d;background:rgba(255,255,255,.06);border-radius:999px;padding:3px 12px}
 .dd-chat-date{align-self:center;font-size:11.5px;color:#9c8f74;font-weight:700;margin:6px 0 2px}
+
+.dd-xp{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px}
+.dd-xpbar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.dd-xpbar i{display:block;height:100%;background:linear-gradient(90deg,#f4c95d,#ff9d5c);border-radius:99px}
+.dd-levelup-btn{margin-top:14px;animation:ddGlow 1.2s ease-in-out infinite alternate}
+@keyframes ddGlow{from{box-shadow:0 0 4px rgba(244,201,93,.4)}to{box-shadow:0 0 18px rgba(244,201,93,.95)}}
+.dd-levelup{margin-top:14px;border:1px solid rgba(244,201,93,.55);border-radius:14px;padding:14px}
+.dd-feat{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}
+.dd-feat span{opacity:.75;font-size:12.5px}
+.dd-featpick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:4px 0;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;font-size:14px}
+.dd-featpick span{opacity:.75;font-size:12.5px}
+.dd-featpick.sel{border-color:#f4c95d;background:rgba(244,201,93,.16)}

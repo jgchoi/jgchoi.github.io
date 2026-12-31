@@ -23,7 +23,7 @@ window.DD_I18N = {
     stWaitingInput:'Waiting for input', stWaitingDice:'Waiting for dice', stWaitingAction:'Waiting for action', stThinking:'Emma is thinking…', stSpeaking:'Emma is speaking…', stEnded:'Game ended', settings:'Settings', language:'Language', account:'Account', photo:'Photo', photoUpload:'Upload photo', photoChange:'Change photo', photoDelete:'Delete photo', photoDeleteAsk:'Delete your photo?', photoFail:'Could not use that photo.', invEmpty:'Your inventory is empty.',
     abilityWord:'ability', proficiency:'proficiency', success:'Success', fail:'Fail',
     crit:'Critical!', fumble:'Fumble!', rolling:'Rolling…', tapDismiss:'Tap to close',
-    logTab:'Log', chatEmpty:'No messages yet.'
+    logTab:'Log', chatEmpty:'No messages yet.', levelUp:'Level up!', levelUpConfirm:'Confirm level up', feats:'Feats', noFeats:'No feats yet. At level 4/8/12/16/19 choose ability +2 or a feat.', asiOrFeat:'Choose: ability scores +2, or one feat.', asiPick:'Tap abilities to add +1 each (same one twice = +2)'
   },
   ko: {
     title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
@@ -48,6 +48,6 @@ window.DD_I18N = {
     stWaitingInput:'입력 대기 중', stWaitingDice:'주사위 대기 중', stWaitingAction:'행동 대기 중', stThinking:'엠마가 생각 중…', stSpeaking:'엠마가 말하는 중…', stEnded:'게임 종료', settings:'설정', language:'언어', account:'계정', photo:'사진', photoUpload:'사진 올리기', photoChange:'사진 바꾸기', photoDelete:'사진 삭제하기', photoDeleteAsk:'사진을 삭제하시겠습니까?', photoFail:'그 사진은 사용할 수 없어요.', invEmpty:'소지품이 없어요.',
     abilityWord:'능력', proficiency:'숙련', success:'성공', fail:'실패',
     crit:'크리티컬!', fumble:'대실패!', rolling:'굴리는 중…', tapDismiss:'눌러서 닫기',
-    logTab:'기록', chatEmpty:'아직 메시지가 없어요.'
+    logTab:'기록', chatEmpty:'아직 메시지가 없어요.', levelUp:'레벨업!', levelUpConfirm:'레벨업 확정', feats:'재주', noFeats:'아직 재주가 없어요. 4/8/12/16/19레벨에 능력치 +2 또는 재주 중 골라요.', asiOrFeat:'능력치 +2 또는 재주 1개 중 골라주세요.', asiPick:'능력치를 눌러 +1씩 (같은 걸 두 번 = +2)'
   }
 };
