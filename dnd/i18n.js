@@ -25,7 +25,8 @@ window.DD_I18N = {
     crit:'Critical!', fumble:'Fumble!', rolling:'Rolling…', tapDismiss:'Tap to close',
     logTab:'Log', stats:'Stats', equipment:'Equipment', chatEmpty:'No messages yet.', levelUp:'Level up!', levelUpConfirm:'Confirm level up', feats:'Feats', noFeats:'No feats yet. At level 4/8/12/16/19 choose ability +2 or a feat.', asiOrFeat:'Choose: ability scores +2, or one feat.', asiPick:'Tap abilities to add +1 each (same one twice = +2)',
     slotWeapon:'Weapon', slotShield:'Shield', slotHead:'Head', slotBody:'Body', slotHands:'Hands', slotFeet:'Feet', slotRing:'Ring', slotNeck:'Neck', slotMisc:'Misc',
-    skills:'Skills', skillsFeats:'Skills·Feats', noSkills:'No skills yet.'
+    skills:'Skills', skillsFeats:'Skills·Feats', noSkills:'No skills yet.',
+    waitReply:'Waiting for the DM to reply…', notYourTurn:'— not your turn yet'
   },
   ko: {
     title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
@@ -52,6 +53,7 @@ window.DD_I18N = {
     crit:'크리티컬!', fumble:'대실패!', rolling:'굴리는 중…', tapDismiss:'눌러서 닫기',
     logTab:'기록', stats:'능력치', equipment:'장비', chatEmpty:'아직 메시지가 없어요.', levelUp:'레벨업!', levelUpConfirm:'레벨업 확정', feats:'재주', noFeats:'아직 재주가 없어요. 4/8/12/16/19레벨에 능력치 +2 또는 재주 중 골라요.', asiOrFeat:'능력치 +2 또는 재주 1개 중 골라주세요.', asiPick:'능력치를 눌러 +1씩 (같은 걸 두 번 = +2)',
     slotWeapon:'무기', slotShield:'방패', slotHead:'머리', slotBody:'몸통', slotHands:'손', slotFeet:'발', slotRing:'반지', slotNeck:'목', slotMisc:'기타',
-    skills:'스킬', skillsFeats:'스킬·재주', noSkills:'아직 스킬이 없어요.'
+    skills:'스킬', skillsFeats:'스킬·재주', noSkills:'아직 스킬이 없어요.',
+    waitReply:'DM 답장 대기 중…', notYourTurn:'차례예요'
   }
 };

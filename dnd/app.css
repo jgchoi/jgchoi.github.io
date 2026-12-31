@@ -212,3 +212,11 @@ html,body{height:100%;overflow:hidden}
 .dd-itemmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .dd-itemmain b{font-size:14.5px;overflow-wrap:break-word}
 .dd-itemmain span{font-size:12.5px;line-height:1.4;color:#cbbd9d;overflow-wrap:break-word}
+
+/* Sent-message toast: floats above the input, then fades out */
+.dd-sent-toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,10px);max-width:min(88vw,460px);background:#e8b64c;color:#241a10;font-weight:700;font-size:15px;padding:11px 16px;border-radius:18px 18px 4px 18px;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;pointer-events:none;z-index:60;transition:opacity .35s ease,transform .35s ease;word-break:break-word}
+.dd-sent-toast.show{opacity:1;transform:translate(-50%,0)}
+.dd-sent-toast.fade{opacity:0;transform:translate(-50%,-14px);transition:opacity 1.1s ease,transform 1.1s ease}
+.dd-sent-check{font-weight:900}
+.dd-row button:disabled{opacity:.4;cursor:default}
+.dd-row .dd-input:disabled{opacity:.55}

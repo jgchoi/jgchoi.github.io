@@ -732,7 +732,7 @@
 
   // Chat feed: declarations + Emma narration + dice + system log, one
   // chronological stream. Narration node dedupes against its log copy
-  // (same at); the bottom module shows the latest 5, Log tab shows all.
+  // (same at); shown only in the Log tab.
   function chatItems() {
     var items = [];
     Object.keys(state.declarations || {}).forEach(function (id) {
@@ -878,7 +878,7 @@
       return { top: el.scrollTop,
         nearBottom: el.scrollHeight - el.scrollTop - el.clientHeight < 60 };
     }
-    var prevMini = scrollState('miniFeed'), prevPage = scrollState('tabPage');
+    var prevPage = scrollState('tabPage');
     var cond = (ch.conditions || []).join(', ');
     var html = '<div class="dd-game">';
     // Top: character summary + status summary (always visible)
@@ -954,16 +954,17 @@
         diceMetaHtml(req, diceCalc(req)) + '</div>' +
         '<button class="dd-rollbtn" id="rollBtn">🎲 d' + req.die + ' ' + t('roll') + '</button></div>';
     }
-    // Bottom chat module fixed above the tab bar: latest 5 messages
-    // plus the input. Full history lives in the Log tab.
-    html += '<div class="dd-declare">';
-    if (tab !== 'log') {
-      html += '<div class="dd-chatfeed mini" id="miniFeed">' +
-        chatFeedHtml(chatItems().slice(-5), false) + '</div>';
-    }
-    html += '<div class="dd-row">' +
-      '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
-      '<button id="sendBtn">' + t('send') + '</button></div></div>';
+    // Bottom chat input fixed above the tab bar. No recent-message feed
+    // here: history lives only in the Log tab; a sent message shows as a
+    // fading toast instead. Input locks until the DM replies / my turn.
+    var lock = sendLock();
+    var lockPh = lock ? (lock.reason === 'notYourTurn'
+      ? '⏳ ' + (lock.name && lock.name !== '?' ? lock.name + ' ' : '') + t('notYourTurn')
+      : '⏳ ' + t('waitReply')) : t('declarePh');
+    html += '<div class="dd-declare"><div class="dd-row">' +
+      '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + esc(lockPh) + '"' +
+      (lock ? ' disabled' : '') + '>' +
+      '<button id="sendBtn"' + (lock ? ' disabled' : '') + '>' + t('send') + '</button></div></div>';
     html += '<nav class="dd-tabbar">' +
       [['character','🧑',t('sheet')],['log','💬',t('logTab')],['settings','⚙️',t('settings')]].map(function (x) {
         return '<button class="dd-tab' + (tab === x[0] ? ' sel' : '') + '" data-tab="' + x[0] + '">' +
@@ -975,9 +976,6 @@
     var input = document.getElementById('declareInput');
     if (prevVal) input.value = prevVal;
     if (prevFocus) input.focus();
-    var mini = document.getElementById('miniFeed');
-    if (mini) mini.scrollTop = (!prevMini || prevMini.nearBottom)
-      ? mini.scrollHeight : prevMini.top;
     var page = document.getElementById('tabPage');
     if (page && tab === 'log') {
       page.scrollTop = (lastTab !== 'log' || !prevPage || prevPage.nearBottom)
@@ -1043,11 +1041,55 @@
       .then(function (d) { return (d && d.data) || d; })
       .catch(function () { return null; });
   }
+
+  // Send lock: one declaration at a time. After sending, input stays
+  // locked until the DM replies (narration after my declaration); when a
+  // turn is set, only that player may send.
+  function sendLock() {
+    var meta = state.meta || {};
+    var st = deriveDmStatus();
+    var turnPid = meta.turn || (st.state === 'waiting_action' ? st.pid : null);
+    var myLast = 0, dmLast = 0;
+    Object.keys(state.declarations || {}).forEach(function (id) {
+      var d = state.declarations[id];
+      if (d && d.pid === uid) myLast = Math.max(myLast, d.at || 0);
+    });
+    Object.keys(state.log || {}).forEach(function (id) {
+      var l = state.log[id];
+      if (l && l.kind === 'narration') dmLast = Math.max(dmLast, l.at || 0);
+    });
+    if (state.narration) dmLast = Math.max(dmLast, state.narration.at || 0);
+    var pendingMine = myLast > dmLast;
+    if (pendingMine && !(st.state === 'waiting_input' && st.since && st.since > myLast)) {
+      return { reason: 'waitReply' };
+    }
+    if (st.state === 'processing' || st.state === 'speaking') return { reason: 'waitReply' };
+    if (turnPid && turnPid !== uid) return { reason: 'notYourTurn', name: nameOf(turnPid) };
+    if (st.state === 'waiting_dice' && st.pid && st.pid !== uid) {
+      return { reason: 'notYourTurn', name: nameOf(st.pid) };
+    }
+    return null;
+  }
+  // Own-message feedback: the sent text floats up above the input and
+  // fades out, so sending is visible even though the feed lives in Log.
+  function showSentToast(text) {
+    var old = document.getElementById('sentToast');
+    if (old) old.remove();
+    var el = document.createElement('div');
+    el.id = 'sentToast';
+    el.className = 'dd-sent-toast';
+    el.innerHTML = '<span class="dd-sent-check">✓</span> ' + esc(text);
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('show'); });
+    setTimeout(function () { el.classList.add('fade'); }, 1600);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 2800);
+  }
   function sendDeclaration() {
     var input = document.getElementById('declareInput');
     var text = input.value.trim();
-    if (!text) return;
+    if (!text || sendLock()) return;
     input.value = '';
+    showSentToast(text);
     roomRef.child('declarations').push({ pid: uid, text: text, at: Date.now() })
       .then(function () { invokeSpaceAction('dmautorespond', { code: roomCode }); });
   }
