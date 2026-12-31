@@ -537,6 +537,57 @@
     if (bold) inner = '<b>' + inner + '</b>';
     return '<div class="dd-bi-en">' + inner + '</div>';
   }
+  // Other players' messages auto-translate into the chosen language
+  // (my own stay original). Translations cache on this device, so a
+  // message is fetched once; until it arrives the original shows.
+  var trCache = {};
+  try { trCache = JSON.parse(localStorage.getItem('dnd-tr-cache-v1') || '{}') || {}; } catch (e) {}
+  var trPending = {}, trFailedAt = {};
+  function msgSrcLang(text) {
+    var ko = (String(text).match(/[가-힣]/g) || []).length;
+    var en = (String(text).match(/[A-Za-z]/g) || []).length;
+    if (!ko && !en) return lang;
+    return ko * 2 >= en ? 'ko' : 'en';
+  }
+  function fetchTranslation(text, src, key) {
+    if (trPending[key]) return;
+    if (trFailedAt[key] && Date.now() - trFailedAt[key] < 60000) return;
+    trPending[key] = true;
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' +
+      src + '&tl=' + lang + '&dt=t&q=' + encodeURIComponent(String(text).slice(0, 1000));
+    function save(out) {
+      delete trPending[key];
+      if (!out) { trFailedAt[key] = Date.now(); return; }
+      trCache[key] = out;
+      var keys = Object.keys(trCache);
+      while (keys.length > 400) delete trCache[keys.shift()];
+      try { localStorage.setItem('dnd-tr-cache-v1', JSON.stringify(trCache)); } catch (e) {}
+      render();
+    }
+    function fallback() {
+      var mm = 'https://api.mymemory.translated.net/get?q=' +
+        encodeURIComponent(String(text).slice(0, 500)) + '&langpair=' + src + '%7C' + lang;
+      fetch(mm).then(function (r) { return r.json(); }).then(function (data) {
+        var out = data && data.responseData && data.responseData.translatedText || '';
+        if (Number(data && data.responseStatus) !== 200 || /MYMEMORY WARNING/.test(out)) out = '';
+        save(out.trim());
+      }).catch(function () { save(''); });
+    }
+    fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+      var out = ((data && data[0]) || []).map(function (seg) { return seg && seg[0] || ''; }).join('').trim();
+      if (out) save(out); else fallback();
+    }).catch(fallback);
+  }
+  function msgTextHtml(it, mine) {
+    var text = String(it.text || '');
+    if (mine) return esc(text);
+    var src = msgSrcLang(text);
+    if (src === lang) return esc(text);
+    var key = src + '>' + lang + ':' + text;
+    if (trCache[key]) return esc(trCache[key]);
+    fetchTranslation(text, src, key);
+    return esc(text);
+  }
   // Dice only when Emma asks: meta.diceRequest {pid|'all', die, reasonEn,
   // reasonKo, at, dc?, ability?, proficient?, skillEn?, skillKo?}
   function pendingDiceRequest() {
@@ -1082,7 +1133,7 @@
     // messages on the right; avatar + nickname above the bubble.
     var mine = it.pid && it.pid === uid;
     var name = it.kind === 'emma' ? t('narration') : esc(nameOf(it.pid));
-    var body = it.kind === 'emma' ? biHtml(it.en, it.ko) : esc(it.text);
+    var body = it.kind === 'emma' ? biHtml(it.en, it.ko) : msgTextHtml(it, mine);
     return html + '<div class="dd-chat-row' + (mine ? ' mine' : '') + '">' +
       '<div class="dd-chat-col">' +
       '<div class="dd-chat-head">' + chatAvatarHtml(it) +
