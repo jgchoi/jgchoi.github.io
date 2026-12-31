@@ -1101,6 +1101,7 @@
     var lockPh = lock ? (lock.reason === 'notYourTurn'
       ? '⏳ ' + (lock.name && lock.name !== '?' ? lock.name + ' ' : '') + t('notYourTurn')
       : '⏳ ' + t('waitReply')) : t('declarePh');
+    html += gatherHtml();
     html += '<div class="dd-declare"><div class="dd-row">' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + esc(lockPh) + '"' +
       (lock ? ' disabled' : '') + '>' +
@@ -1198,10 +1199,62 @@
       .catch(function () { return null; });
   }
 
+  // Free-exploration gathering window (meta.dmGather, written by the
+  // master server): the first declaration opens a 10-second countdown
+  // and everyone may declare inside it; the DM then answers the whole
+  // batch once. Combat / turn play never sets this — replies there are
+  // immediate and the normal send lock applies.
+  function gatherWindow() {
+    var g = (state.meta || {}).dmGather;
+    if (!g || !g.endsAt) return null;
+    var remain = g.endsAt - Date.now();
+    if (remain <= 0 || remain > 10500) return null;
+    return { startedAt: g.startedAt || (g.endsAt - 10000), endsAt: g.endsAt, remain: remain };
+  }
+  function declaredInGather(g) {
+    var mine = false;
+    Object.keys(state.declarations || {}).forEach(function (id) {
+      var d = state.declarations[id];
+      if (d && d.pid === uid && (d.at || 0) >= g.startedAt) mine = true;
+    });
+    return mine;
+  }
+  function gatherHtml() {
+    var g = gatherWindow();
+    if (!g) return '';
+    var secs = Math.ceil(g.remain / 1000);
+    var frac = Math.max(0, Math.min(1, g.remain / 10000));
+    var circ = 2 * Math.PI * 19;
+    var sent = declaredInGather(g);
+    return '<div class="dd-gather" role="status" aria-label="' + esc(t('gather')) + ' ' + secs + 's">' +
+      '<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">' +
+      '<circle cx="22" cy="22" r="19" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/>' +
+      '<circle id="gatherRing" cx="22" cy="22" r="19" fill="none" stroke="#e8b64c" stroke-width="4" stroke-linecap="round" ' +
+      'stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - frac)) + '" transform="rotate(-90 22 22)"/>' +
+      '<text id="gatherSecs" x="22" y="27" text-anchor="middle" font-size="15" font-weight="900" fill="#fff">' + secs + '</text></svg>' +
+      '<div class="dd-gather-txt"><b>' + esc(sent ? t('gatherSent') : t('gather')) + '</b>' +
+      '<span>' + esc(t('gatherSub')) + '</span></div></div>';
+  }
+  // Tick the countdown ring in place (no full re-render, so typing is
+  // never disturbed); when it expires, re-render once to relock input.
+  setInterval(function () {
+    var ring = document.getElementById('gatherRing');
+    if (!ring) return;
+    var g = gatherWindow();
+    if (!g) { render(); return; }
+    var circ = 2 * Math.PI * 19;
+    ring.style.strokeDashoffset = String(circ * (1 - Math.max(0, Math.min(1, g.remain / 10000))));
+    var secsEl = document.getElementById('gatherSecs');
+    if (secsEl) secsEl.textContent = String(Math.ceil(g.remain / 1000));
+  }, 200);
+
   // Send lock: one declaration at a time. After sending, input stays
   // locked until the DM replies (narration after my declaration); when a
-  // turn is set, only that player may send.
+  // turn is set, only that player may send. During a gathering window
+  // everyone may declare once, turn or not.
   function sendLock() {
+    var g = gatherWindow();
+    if (g) return declaredInGather(g) ? { reason: 'waitReply' } : null;
     var meta = state.meta || {};
     var st = deriveDmStatus();
     var turnPid = meta.turn || (st.state === 'waiting_action' ? st.pid : null);

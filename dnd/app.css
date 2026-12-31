@@ -233,3 +233,9 @@ html,body{height:100%;overflow:hidden}
 /* High-level simulation banner */
 .dd-demobar{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(155,89,182,.18);border:1px solid rgba(190,140,230,.55);font-size:12.5px;font-weight:700}
 .dd-demobar button{margin-left:auto;flex-shrink:0;background:rgba(0,0,0,.35);color:#e9d8ff;border:1px solid rgba(190,140,230,.6);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+.dd-gather{display:flex;align-items:center;gap:12px;background:rgba(232,182,76,.16);border:1px solid #e8b64c;border-radius:16px;padding:10px 14px;flex-shrink:0}
+.dd-gather svg{flex-shrink:0}
+.dd-gather #gatherRing{transition:stroke-dashoffset .2s linear}
+.dd-gather-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dd-gather-txt b{font-size:16px}
+.dd-gather-txt span{font-size:13px;opacity:.75}
