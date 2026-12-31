@@ -406,7 +406,7 @@
   }
 
   function renderHome(err) {
-    app.innerHTML = langBtn() +
+    app.innerHTML = langBtn() + '<div class="dd-lobby">' +
       '<div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-sub">' + t('subtitle') + '</div>' +
       '<div class="dd-card">' +
@@ -414,7 +414,7 @@
       '<input class="dd-input" id="loginPw" type="password" autocomplete="current-password" maxlength="64" placeholder="' + t('password') + '">' +
       (err ? '<p style="color:#ff9c8a;margin-bottom:10px">' + esc(err) + '</p>' : '') +
       '<button class="dd-btn" id="loginBtn">' + t('login') + '</button>' +
-      '<button class="dd-btn ghost" id="signupBtn" style="margin-top:8px">' + t('signup') + '</button></div>';
+      '<button class="dd-btn ghost" id="signupBtn" style="margin-top:8px">' + t('signup') + '</button></div></div>';
     bindLang();
     function creds() {
       var id = document.getElementById('loginId').value.trim().toLowerCase();
@@ -440,9 +440,9 @@
     };
   }
   function renderKicked() {
-    app.innerHTML = langBtn() + '<div class="dd-brand">' + t('title') + '</div>' +
+    app.innerHTML = langBtn() + '<div class="dd-lobby"><div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-card"><p style="text-align:center;margin-bottom:14px">' + t('kicked') + '</p>' +
-      '<button class="dd-btn" id="logoutBtn">' + t('logout') + '</button></div>';
+      '<button class="dd-btn" id="logoutBtn">' + t('logout') + '</button></div></div>';
     bindLang();
     document.getElementById('logoutBtn').onclick = function () { auth.signOut(); };
   }
@@ -479,22 +479,30 @@
 
   function renderCreate() {
     function choices(list, sel, kind, traits) {
+      // Description lives inside every button, always visible — no
+      // separate trait line below that can scroll out of sight.
       return '<div class="dd-choices">' + list.map(function (x) {
-        return '<button class="dd-choice' + (sel === x ? ' sel' : '') + '" data-' + kind + '="' + x + '">' + traits[x].icon + ' ' + t(x) + '</button>';
-      }).join('') + '</div>' +
-      '<div class="dd-trait">' + traits[sel].icon + ' <b>' + t(sel) + '</b> — ' + esc(lang === 'ko' ? traits[sel].ko : traits[sel].en) + '</div>';
+        return '<button class="dd-choice' + (sel === x ? ' sel' : '') + '" data-' + kind + '="' + x + '" aria-pressed="' + (sel === x) + '">' +
+          '<span class="dd-choice-name">' + traits[x].icon + ' ' + t(x) + '</span>' +
+          '<span class="dd-choice-desc">' + esc(lang === 'ko' ? traits[x].ko : traits[x].en) + '</span></button>';
+      }).join('') + '</div>';
     }
     function keepName() {
       var el = document.getElementById('charName');
       if (el) draft.name = el.value;
     }
-    app.innerHTML = langBtn() +
+    // Preserve scroll position across re-renders (race/class taps and
+    // realtime updates) so the list doesn't jump back to the top.
+    var prevLobby = app.querySelector('.dd-lobby');
+    var prevScroll = prevLobby ? prevLobby.scrollTop : 0;
+    app.innerHTML = langBtn() + '<div class="dd-lobby">' +
       '<div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-card"><h3>' + t('createChar') + '</h3>' +
       '<input class="dd-input" id="charName" maxlength="20" placeholder="' + t('nickname') + '" value="' + esc(draft.name != null ? draft.name : ((me() && me().nick) || myName)) + '">' +
       '<div class="dd-label">' + t('race') + '</div>' + choices(RACES, draft.race, 'race', RACE_TRAITS) +
       '<div class="dd-label">' + t('klass') + '</div>' + choices(CLASSES, draft.class, 'class', CLASS_TRAITS) +
-      '<button class="dd-btn" id="startBtn">' + t('start') + '</button></div>';
+      '<button class="dd-btn" id="startBtn">' + t('start') + '</button></div></div>';
+    if (prevScroll) app.querySelector('.dd-lobby').scrollTop = prevScroll;
     bindLang();
     document.getElementById('charName').oninput = keepName;
     app.querySelectorAll('[data-race]').forEach(function (b) {
