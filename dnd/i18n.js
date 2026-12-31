@@ -18,8 +18,8 @@ window.DD_I18N = {
     declare: 'Declare your action', declarePh: 'What does your character do?',
     send: 'Send',     voiceUnsupported: 'Voice input is not supported here. Please type.',
     dice: 'Dice', roll: 'Roll', history: 'History',
-    leave: 'Leave room', leaveConfirm: 'Leave this room?', cancel: 'Cancel', joined: 'joined the party', sheet: 'Character',
-            rollNow: 'Emma asks you to roll!'
+    leave: 'Log out', leaveConfirm: 'Log out?', cancel: 'Cancel', joined: 'joined the party', sheet: 'Character',
+            rollNow: 'Emma asks you to roll!', loginId:'ID (letters/numbers)', password:'Password (6+)', login:'Log in', signup:'Create account', logout:'Log out', badId:'ID: 3-30 letters, numbers, . _ -', badPw:'Password must be at least 6 characters', badLogin:'Wrong ID or password', idTaken:'That ID is already taken', loginFail:'Login failed. Try again.', loginDisabled:'Login is not enabled yet. Ask Emma to enable Email/Password in Firebase.', kicked:'You were removed from the party by the dashboard.'
   },
   ko: {
     title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
@@ -39,7 +39,7 @@ window.DD_I18N = {
     declare: '행동 선언', declarePh: '캐릭터가 무엇을 하나요?',
     send: '보내기',     voiceUnsupported: '여기서는 음성 입력이 안 돼요. 타이핑해주세요.',
     dice: '주사위', roll: '굴리기', history: '기록',
-    leave: '방 나가기', leaveConfirm: '방에서 나가시겠어요?', cancel: '취소', joined: '파티에 합류했어요', sheet: '캐릭터',
-            rollNow: '엠마가 주사위를 굴리라고 해요!'
+    leave: '로그아웃', leaveConfirm: '로그아웃하시겠어요?', cancel: '취소', joined: '파티에 합류했어요', sheet: '캐릭터',
+            rollNow: '엠마가 주사위를 굴리라고 해요!', loginId:'아이디 (영문/숫자)', password:'비밀번호 (6자 이상)', login:'로그인', signup:'새 계정 만들기', logout:'로그아웃', badId:'아이디는 영문/숫자 . _ - 3~30자예요', badPw:'비밀번호는 6자 이상이에요', badLogin:'아이디 또는 비밀번호가 틀렸어요', idTaken:'이미 있는 아이디예요', loginFail:'로그인에 실패했어요. 다시 해주세요.', loginDisabled:'아직 로그인이 활성화되지 않았어요. 엠마에게 Firebase 이메일/비밀번호 활성화를 요청해주세요.', kicked:'대시보드에서 파티에서 내보내졌어요.'
   }
 };

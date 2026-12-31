@@ -48,7 +48,8 @@
   firebase.initializeApp(window.firebaseConfig);
   var auth = firebase.auth();
   var db = firebase.database();
-  var uid = null, roomCode = null, roomRef = null, myName = '';
+  var uid = null, roomCode = '5144', roomRef = null, myName = '', accountId = '', kicked = false, joined = false;
+  var FIXED_ROOM = '5144';
   var state = { meta: null, players: {}, dice: {} };
   var draft = { race: 'human', class: 'fighter' };
 
@@ -65,33 +66,61 @@
   }
 
   function renderHome(err) {
-    var q = new URLSearchParams(location.search).get('room') || '';
     app.innerHTML = langBtn() +
       '<div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-sub">' + t('subtitle') + '</div>' +
       '<div class="dd-card">' +
-      '<input class="dd-input" id="code" inputmode="numeric" maxlength="4" placeholder="' + t('roomCode') + '" value="' + esc(q) + '">' +
-      '<input class="dd-input" id="nick" maxlength="20" placeholder="' + t('nickname') + '">' +
+      '<input class="dd-input" id="loginId" autocomplete="username" maxlength="30" placeholder="' + t('loginId') + '">' +
+      '<input class="dd-input" id="loginPw" type="password" autocomplete="current-password" maxlength="64" placeholder="' + t('password') + '">' +
       (err ? '<p style="color:#ff9c8a;margin-bottom:10px">' + esc(err) + '</p>' : '') +
-      '<button class="dd-btn" id="joinBtn">' + t('join') + '</button></div>';
+      '<button class="dd-btn" id="loginBtn">' + t('login') + '</button>' +
+      '<button class="dd-btn ghost" id="signupBtn" style="margin-top:8px">' + t('signup') + '</button></div>';
     bindLang();
-    document.getElementById('joinBtn').onclick = function () {
-      var code = document.getElementById('code').value.trim();
-      var nick = document.getElementById('nick').value.trim();
-      if (!/^\d{4}$/.test(code)) return renderHome(t('enterCode'));
-      if (!nick) return renderHome(t('enterNick'));
-      joinRoom(code, nick);
+    function creds() {
+      var id = document.getElementById('loginId').value.trim().toLowerCase();
+      var pw = document.getElementById('loginPw').value;
+      if (!/^[a-z0-9._-]{3,30}$/.test(id)) { renderHome(t('badId')); return null; }
+      if (pw.length < 6) { renderHome(t('badPw')); return null; }
+      return { id: id, email: id + '@emma-dm.local', pw: pw };
+    }
+    function fail(e) {
+      var c = (e && e.code) || '';
+      if (c.indexOf('operation-not-allowed') >= 0) return renderHome(t('loginDisabled'));
+      if (c.indexOf('email-already-in-use') >= 0) return renderHome(t('idTaken'));
+      if (c.indexOf('wrong-password') >= 0 || c.indexOf('user-not-found') >= 0 || c.indexOf('invalid-credential') >= 0 || c.indexOf('invalid-login-credentials') >= 0) return renderHome(t('badLogin'));
+      renderHome(t('loginFail'));
+    }
+    document.getElementById('loginBtn').onclick = function () {
+      var c = creds(); if (!c) return;
+      auth.signInWithEmailAndPassword(c.email, c.pw).catch(fail);
+    };
+    document.getElementById('signupBtn').onclick = function () {
+      var c = creds(); if (!c) return;
+      auth.createUserWithEmailAndPassword(c.email, c.pw).catch(fail);
     };
   }
+  function renderKicked() {
+    app.innerHTML = langBtn() + '<div class="dd-brand">' + t('title') + '</div>' +
+      '<div class="dd-card"><p style="text-align:center;margin-bottom:14px">' + t('kicked') + '</p>' +
+      '<button class="dd-btn" id="logoutBtn">' + t('logout') + '</button></div>';
+    bindLang();
+    document.getElementById('logoutBtn').onclick = function () { auth.signOut(); };
+  }
 
-  function joinRoom(code, nick) {
-    db.ref('dndRooms/' + code + '/meta').once('value').then(function (snap) {
-      if (!snap.exists()) return renderHome(t('roomNotFound'));
-      roomCode = code;
-      myName = nick;
-      localStorage.setItem('dnd-session', JSON.stringify({ code: code, nick: nick }));
-      roomRef = db.ref('dndRooms/' + code);
-      roomRef.child('players/' + uid + '/nick').set(nick);
+  function enterRoom() {
+    roomCode = FIXED_ROOM;
+    roomRef = db.ref('dndRooms/' + roomCode);
+    roomRef.child('meta').once('value').then(function (snap) {
+      if (!snap.exists()) { renderHome(t('roomNotFound')); return; }
+      var meta = snap.val() || {};
+      if (meta.kicked && meta.kicked[uid]) { kicked = true; renderKicked(); return; }
+      joined = true;
+      var meRef = roomRef.child('players/' + uid);
+      meRef.child('accountId').set(accountId);
+      meRef.child('online').set(true);
+      meRef.child('lastSeen').set(Date.now());
+      meRef.child('online').onDisconnect().set(false);
+      meRef.child('lastSeen').onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
       listen();
     }).catch(function () { renderHome(t('roomNotFound')); });
   }
@@ -100,6 +129,7 @@
     ['meta', 'players', 'dice'].forEach(function (key) {
       roomRef.child(key).on('value', function (snap) {
         state[key] = snap.val() || (key === 'meta' ? null : {});
+        if (key === 'meta' && state.meta && state.meta.kicked && state.meta.kicked[uid]) kicked = true;
         render();
       });
     });
@@ -116,7 +146,7 @@
     app.innerHTML = langBtn() +
       '<div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-card"><h3>' + t('createChar') + '</h3>' +
-      '<div class="dd-sub">' + esc((me() && me().nick) || myName) + '</div>' +
+      '<input class="dd-input" id="charName" maxlength="20" placeholder="' + t('nickname') + '" value="' + esc((me() && me().nick) || myName) + '">' +
       '<div class="dd-label">' + t('race') + '</div>' + choices(RACES, draft.race, 'race') +
       '<div class="dd-label">' + t('klass') + '</div>' + choices(CLASSES, draft.class, 'class') +
       '<button class="dd-btn" id="startBtn">' + t('start') + '</button></div>';
@@ -128,8 +158,9 @@
       b.onclick = function () { draft.class = b.getAttribute('data-class'); renderCreate(); };
     });
     document.getElementById('startBtn').onclick = function () {
-      var name = (me() && me().nick) || myName;
+      var name = document.getElementById('charName').value.trim();
       if (!name) return;
+      myName = name;
       var ch = buildCharacter(name, draft.race, draft.class);
       roomRef.child('players/' + uid + '/nick').set(name);
       roomRef.child('players/' + uid + '/character').set(ch);
@@ -199,8 +230,8 @@
     back.onclick = function (e) { if (e.target === back) close(); };
     document.getElementById('leaveCancel').onclick = close;
     document.getElementById('leaveYes').onclick = function () {
-      localStorage.removeItem('dnd-session');
-      location.href = location.pathname;
+      if (roomRef && uid) { roomRef.child('players/' + uid + '/online').set(false); roomRef.child('players/' + uid + '/lastSeen').set(Date.now()); }
+      auth.signOut();
     };
   }
 
@@ -234,9 +265,9 @@
     html += '<div class="dd-card dd-partycard"><h3>' + t('party') + '</h3><div class="dd-party">' +
       Object.keys(state.players).map(function (pid) {
         var p = state.players[pid], c = p.character;
-        if (!c) return '<div class="dd-member"><span>' + esc(p.nick || '') + '</span><span>…</span></div>';
+        if (!c) return '<div class="dd-member"><span><i class="dd-dot' + (p.online ? ' on' : '') + '"></i>' + esc(p.nick || p.accountId || '') + '</span><span>…</span></div>';
         return '<div class="dd-member' + (turn === pid ? ' turn' : '') + '">' +
-          '<span>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
+           '<span><i class="dd-dot' + (p.online ? ' on' : '') + '"></i>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
           '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
       }).join('') + '</div></div></div>';
     // Dice roll bar only when Emma requests a roll
@@ -290,19 +321,24 @@
       .then(function () { invokeSpaceAction('dmautorespond', { code: roomCode }); });
   }
   function render() {
-    if (!uid) return;
-    if (!roomCode) return renderHome();
+    if (!uid) return renderHome();
+    if (kicked) return renderKicked();
+    if (!joined) return;
     var m = me();
     if (!m || !m.character) return renderCreate();
     renderGame();
   }
 
-  auth.signInAnonymously().then(function (cred) {
-    uid = cred.user.uid;
-    var saved = null;
-    try { saved = JSON.parse(localStorage.getItem('dnd-session') || 'null'); } catch (e) {}
-    var q = new URLSearchParams(location.search).get('room');
-    if (saved && saved.code && (!q || q === saved.code)) joinRoom(saved.code, saved.nick);
-    else renderHome();
-  }).catch(function () { renderHome(); });
+  auth.onAuthStateChanged(function (user) {
+    if (!user || user.isAnonymous) {
+      uid = null; joined = false; kicked = false;
+      if (user && user.isAnonymous) auth.signOut();
+      renderHome();
+      return;
+    }
+    uid = user.uid;
+    accountId = (user.email || '').split('@')[0];
+    kicked = false; joined = false;
+    enterRoom();
+  });
 })();
