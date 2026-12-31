@@ -27,6 +27,21 @@
     dwarf:    { con: 2, wis: 1 },
     halfling: { dex: 2, cha: 1 }
   };
+
+  var RACE_TRAITS = {
+    human: { icon:'🧑', en:'All abilities +1. Adaptable and balanced.', ko:'모든 능력치 +1. 적응력이 좋고 균형 잡혔어요.' },
+    elf: { icon:'🧝', en:'DEX +2, INT +1. Keen senses, darkvision, hard to charm or put to sleep.', ko:'민첩 +2, 지능 +1. 감각이 예민하고 어둠 속을 보며, 매혹·수면에 강해요.' },
+    dwarf: { icon:'⛏️', en:'CON +2, WIS +1. Tough, darkvision, resistant to poison.', ko:'건강 +2, 지혜 +1. 튼튼하고 어둠 속을 보며, 독에 강해요.' },
+    halfling: { icon:'🍀', en:'DEX +2, CHA +1. Lucky rerolls on 1s, brave, nimble.', ko:'민첩 +2, 매력 +1. 1이 나오면 다시 굴리는 행운, 용감하고 날렵해요.' }
+  };
+  var CLASS_TRAITS = {
+    fighter: { icon:'⚔️', en:'Front-line warrior. Strong weapons and armor, extra attacks as you level.', ko:'전선의 전사예요. 무기와 갑옷이 강하고, 레벨이 오르면 공격 횟수가 늘어요.' },
+    wizard: { icon:'🧙', en:'Arcane spellcaster. Fragile, but learns the widest range of spells.', ko:'비전 마법사예요. 몸은 약하지만 가장 다양한 마법을 배워요.' },
+    cleric: { icon:'✨', en:'Divine spellcaster. Heals allies and turns undead.', ko:'신성 마법사예요. 아군을 치료하고 언데드를 물리쳐요.' },
+    rogue: { icon:'🗡️', en:'Sneaky striker. Sneak Attack damage, stealth and traps.', ko:'은밀한 공격수예요. 기습 피해, 은신과 함정에 강해요.' },
+    ranger: { icon:'🏹', en:'Wilderness hunter. Tracking, favored enemies, some nature magic.', ko:'야생의 사냥꾼이에요. 추적과 주적에 강하고 자연 마법도 써요.' },
+    bard: { icon:'🎵', en:'Performer and supporter. Inspires allies, versatile magic.', ko:'공연자이자 지원가예요. 아군을 고무하고 다재다능한 마법을 써요.' }
+  };
   var STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   var ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
   // 5e XP thresholds by level (index = level-1)
@@ -349,7 +364,7 @@
   var uid = null, roomCode = '5144', roomRef = null, myName = '', accountId = '', kicked = false, joined = false;
   var FIXED_ROOM = '5144';
   var state = { meta: null, players: {}, dice: {}, declarations: {}, log: {}, narration: null };
-  var draft = { race: 'human', class: 'fighter' };
+  var draft = { race: 'human', class: 'fighter', name: null };
   var tab = 'character', lastTab = 'character', charSeg = 'stats';
 
   function langBtn() {
@@ -437,24 +452,30 @@
   function me() { return (state.players || {})[uid] || null; }
 
   function renderCreate() {
-    function choices(list, sel, kind) {
+    function choices(list, sel, kind, traits) {
       return '<div class="dd-choices">' + list.map(function (x) {
-        return '<button class="dd-choice' + (sel === x ? ' sel' : '') + '" data-' + kind + '="' + x + '">' + t(x) + '</button>';
-      }).join('') + '</div>';
+        return '<button class="dd-choice' + (sel === x ? ' sel' : '') + '" data-' + kind + '="' + x + '">' + traits[x].icon + ' ' + t(x) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="dd-trait">' + traits[sel].icon + ' <b>' + t(sel) + '</b> — ' + esc(lang === 'ko' ? traits[sel].ko : traits[sel].en) + '</div>';
+    }
+    function keepName() {
+      var el = document.getElementById('charName');
+      if (el) draft.name = el.value;
     }
     app.innerHTML = langBtn() +
       '<div class="dd-brand">' + t('title') + '</div>' +
       '<div class="dd-card"><h3>' + t('createChar') + '</h3>' +
-      '<input class="dd-input" id="charName" maxlength="20" placeholder="' + t('nickname') + '" value="' + esc((me() && me().nick) || myName) + '">' +
-      '<div class="dd-label">' + t('race') + '</div>' + choices(RACES, draft.race, 'race') +
-      '<div class="dd-label">' + t('klass') + '</div>' + choices(CLASSES, draft.class, 'class') +
+      '<input class="dd-input" id="charName" maxlength="20" placeholder="' + t('nickname') + '" value="' + esc(draft.name != null ? draft.name : ((me() && me().nick) || myName)) + '">' +
+      '<div class="dd-label">' + t('race') + '</div>' + choices(RACES, draft.race, 'race', RACE_TRAITS) +
+      '<div class="dd-label">' + t('klass') + '</div>' + choices(CLASSES, draft.class, 'class', CLASS_TRAITS) +
       '<button class="dd-btn" id="startBtn">' + t('start') + '</button></div>';
     bindLang();
+    document.getElementById('charName').oninput = keepName;
     app.querySelectorAll('[data-race]').forEach(function (b) {
-      b.onclick = function () { draft.race = b.getAttribute('data-race'); renderCreate(); };
+      b.onclick = function () { keepName(); draft.race = b.getAttribute('data-race'); renderCreate(); };
     });
     app.querySelectorAll('[data-class]').forEach(function (b) {
-      b.onclick = function () { draft.class = b.getAttribute('data-class'); renderCreate(); };
+      b.onclick = function () { keepName(); draft.class = b.getAttribute('data-class'); renderCreate(); };
     });
     document.getElementById('startBtn').onclick = function () {
       var name = document.getElementById('charName').value.trim();
