@@ -222,3 +222,5 @@ html,body{height:100%;overflow:hidden}
 .dd-sent-check{font-weight:900}
 .dd-row button:disabled{opacity:.4;cursor:default}
 .dd-row .dd-input:disabled{opacity:.55}
+
+.dd-rulebook{margin-top:6px}.dd-tag{opacity:.7;font-size:12px}.dd-skilltags{font-size:12px;opacity:.75;padding:0 0 6px 54px}

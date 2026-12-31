@@ -49,6 +49,55 @@
     { id:'warcaster', icon:'🔮', nameEn:'War Caster', nameKo:'전투 시전자', descEn:'Keep concentration, cast with hands full', descKo:'집중 유지, 손이 차 있어도 시전' }
   ];
   function featById(id){ for (var i=0;i<FEATS.length;i++) if (FEATS[i].id===id) return FEATS[i]; return null; }
+  // Predefined 5e skills (기술): name + governing ability.
+  var SKILLS_5E = [
+    ['Acrobatics','곡예','dex'],['Animal Handling','동물 다루기','wis'],['Arcana','비전학','int'],
+    ['Athletics','운동','str'],['Deception','속임수','cha'],['History','역사','int'],
+    ['Insight','통찰','wis'],['Intimidation','협박','cha'],['Investigation','조사','int'],
+    ['Medicine','의술','wis'],['Nature','자연','int'],['Perception','지각','wis'],
+    ['Performance','공연','cha'],['Persuasion','설득','cha'],['Religion','종교','int'],
+    ['Sleight of Hand','손재주','dex'],['Stealth','은신','dex'],['Survival','생존','wis']
+  ];
+  var rulebookOpen = false;
+  function rulebookHtml(ch) {
+    var ko = lang === 'ko';
+    var rules = ko ? [
+      ['🎲 판정','d20 + 능력 보너스 (+ 숙련 보너스) ≥ 목표값(DC)이면 성공. DC 10 쉬움 · 13 보통 · 15 어려움 · 18 매우 어려움. 공격은 상대 방어도(AC)가 목표예요.'],
+      ['📊 능력 보너스','능력치 10=+0, 12=+1, 14=+2, 16=+3, 18=+4, 20=+5. 숙련된 기술은 숙련 보너스(+2에서 레벨 따라 증가)를 더해요.'],
+      ['⭐ 경험치·레벨업','DM이 전투·퀘스트·역할연기 뒤 XP를 줘요. 기준을 넘으면 레벨업 버튼이 뜨고 체력이 늘어요.'],
+      ['🌟 능력치 상승 / 재주','4·8·12·16·19레벨에 능력치 +2 또는 재주 1개를 골라요. 재주는 특별한 능력 하나예요.'],
+      ['❤️ 체력·방어도','체력이 0이 되면 쓰러져요. 방어도(AC)가 높을수록 공격이 맞기 어려워요.'],
+      ['💬 행동','공격·마법·아이템 사용은 전부 채팅으로 선언해요. 판정이 필요하면 DM이 주사위를 요청해요.'],
+      ['✨ 스토리 스킬','DM이 스토리에 맞춰 새 스킬을 만들어 줄 수 있어요. D&D 룰 안에서 사용 횟수·판정 DC 같은 제한이 붙고, 아이콘이 자동 생성돼 캐릭터 스킬 목록에 바로 나타나요.']
+    ] : [
+      ['🎲 Checks','d20 + ability bonus (+ proficiency) ≥ DC succeeds. DC 10 easy · 13 medium · 15 hard · 18 very hard. Attacks target AC.'],
+      ['📊 Ability bonus','Score 10=+0, 12=+1, 14=+2, 16=+3, 18=+4, 20=+5. Proficient skills add the proficiency bonus (+2, grows with level).'],
+      ['⭐ XP & level up','The DM awards XP after combat, quests and roleplay. Pass the threshold and the level-up button appears; HP grows.'],
+      ['🌟 Ability increase / feat','At levels 4/8/12/16/19 choose ability +2 or one feat. A feat is one special ability.'],
+      ['❤️ HP & AC','At 0 HP you fall. Higher AC makes attacks miss more often.'],
+      ['💬 Actions','Attack, cast and use items by declaring in chat. The DM requests dice when a check is needed.'],
+      ['✨ Story skills','The DM can create new skills to fit the story, balanced within D&D rules (uses, DC limits). An icon is auto-generated and it appears in your skills right away.']
+    ];
+    var owned = {};
+    (ch.feats || []).forEach(function (f) { if (f && f.id) owned[f.id] = true; });
+    var dyn = asList(ch.skills || ch.skillList, false);
+    return '<div class="dd-rulebook">' +
+      '<h3 class="dd-subhead">📖 ' + t('rulebook') + '</h3>' +
+      rules.map(function (r) { return '<div class="dd-feat"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div>'; }).join('') +
+      '<h3 class="dd-subhead">🛠️ ' + t('skills') + ' (5e)</h3>' +
+      SKILLS_5E.map(function (sk) {
+        return '<div class="dd-feat"><b>' + esc(ko ? sk[1] : sk[0]) + ' <span class="dd-tag">(' + t(sk[2]) + ')</span></b></div>';
+      }).join('') +
+      '<h3 class="dd-subhead">🌟 ' + t('feats') + '</h3>' +
+      FEATS.map(function (f) {
+        return '<div class="dd-feat"><b>' + f.icon + ' ' + esc(ko ? f.nameKo : f.nameEn) +
+          (owned[f.id] ? ' ✅' : '') + '</b><span>' + esc(ko ? f.descKo : f.descEn) + '</span></div>';
+      }).join('') +
+      '<h3 class="dd-subhead">✨ ' + t('storySkills') + '</h3>' +
+      (dyn.length ? dyn.map(function (sk) { return itemRowHtml(sk, '✨'); }).join('')
+                  : '<p class="dd-empty">' + t('noStorySkills') + '</p>') +
+      '</div>';
+  }
   function levelOf(ch){ var l=Number(ch&&ch.level); return isFinite(l)&&l>=1?Math.min(20,Math.floor(l)):1; }
   function xpOf(ch){ var x=Number(ch&&ch.xp); return isFinite(x)&&x>0?Math.floor(x):0; }
   function canLevelUp(ch){
@@ -201,12 +250,15 @@
     return '<h3>✨ ' + t('skills') + '</h3>' +
       (skills.length
         ? '<div class="dd-itemlist">' + skills.map(function (sk) {
-            return itemRowHtml(sk, '✨');
+            var tags = (sk && typeof sk === 'object')
+              ? [sk.kind, sk.uses].filter(Boolean).join(' · ') : '';
+            return itemRowHtml(sk, '✨') +
+              (tags ? '<div class="dd-skilltags">🏷️ ' + esc(tags) + '</div>' : '');
           }).join('') + '</div>'
         : '<p class="dd-empty">' + t('noSkills') + '</p>');
   }
   // Test hook: lets a local harness render equipment/skills without a room.
-  window.DD_TEST = { equipmentHtml: equipmentHtml, skillsHtml: skillsHtml };
+  window.DD_TEST = { equipmentHtml: equipmentHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml };
 
   function buildCharacter(name, race, klass) {
     var info = CLASS_INFO[klass];
@@ -944,6 +996,9 @@
         '<label class="dd-btn ghost dd-photo-btn" for="photoInput">📷 ' +
           t(validPhoto(m) ? 'photoChange' : 'photoUpload') + '</label>' +
         (validPhoto(m) ? '<button class="dd-btn ghost dd-photo-btn" id="photoDeleteBtn">🗑️ ' + t('photoDelete') + '</button>' : '') +
+        '<div class="dd-label">📖 ' + t('rulebook') + '</div>' +
+        '<button class="dd-btn ghost dd-photo-btn" id="rulebookBtn">' + (rulebookOpen ? '▲ ' : '▼ ') + t('rulebook') + '</button>' +
+        (rulebookOpen ? rulebookHtml(ch) : '') +
         '<div class="dd-charline">' + t('account') + ': ' + esc(accountId) + '</div>' +
         '<button class="dd-btn ghost" id="leaveBtn" style="margin-top:14px">' + t('leave') + '</button></div>';
     }
@@ -1009,6 +1064,8 @@
         featPick = b.getAttribute('data-feat'); asiPicks = []; renderGame();
       };
     });
+    var rbBtn = document.getElementById('rulebookBtn');
+    if (rbBtn) rbBtn.onclick = function () { rulebookOpen = !rulebookOpen; renderGame(); };
     var leaveBtn = document.getElementById('leaveBtn');
     if (leaveBtn) leaveBtn.onclick = showLeaveConfirm;
     app.querySelectorAll('[data-tab]').forEach(function (b) {
