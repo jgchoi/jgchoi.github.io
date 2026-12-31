@@ -514,10 +514,17 @@
     return !!(pl && typeof pl.photo === 'string' && pl.photo.length <= 120000 &&
       /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(pl.photo));
   }
-  function avatarHtml(cls) {
+  // tappable=true only for the top summary avatar: tapping it changes the
+  // photo, but there is no visible button. Change/delete buttons live in
+  // Settings; other avatars are display-only.
+  function avatarHtml(cls, tappable) {
     var m = me();
-    return '<label class="dd-avatar ' + (cls||'') + '" for="photoInput" aria-label="' + t('photoUpload') + '">' +
-      (validPhoto(m) ? '<img alt="" src="' + m.photo + '">' : '<span>📷</span>') + '</label>';
+    var inner = validPhoto(m) ? '<img alt="" src="' + m.photo + '">' : '<span>📷</span>';
+    if (tappable) {
+      return '<label class="dd-avatar ' + (cls||'') + '" for="photoInput" aria-label="' + t('photoUpload') + '">' +
+        inner + '</label>';
+    }
+    return '<span class="dd-avatar ' + (cls||'') + '">' + inner + '</span>';
   }
   function bindPhoto() {
     var f = document.getElementById('photoInput');
@@ -553,7 +560,7 @@
     var cond = (ch.conditions || []).join(', ');
     var html = '<div class="dd-game">';
     // Top: character summary + status summary (always visible)
-    html += '<div class="dd-summary">' + avatarHtml() +
+    html += '<div class="dd-summary">' + avatarHtml('', true) +
       '<div class="dd-summary-main"><div class="dd-summary-name"><b>' + esc(ch.name) + '</b>' +
       '<span>' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</span></div>' +
       '<div class="dd-summary-hp"><span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + '</span>' + hpBar(ch.hp, ch.maxHp) +
@@ -576,9 +583,6 @@
         }).join('') + '</div>' +
         '<div class="dd-charline">' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac +
         ' · ' + t('conditions') + ': ' + esc(cond || t('none')) + '</div>' +
-        '<label class="dd-btn ghost dd-photo-btn" for="photoInput">📷 ' +
-          t(validPhoto(m) ? 'photoChange' : 'photoUpload') + '</label>' +
-        (validPhoto(m) ? '<button class="dd-btn ghost dd-photo-btn" id="photoDeleteBtn">🗑️ ' + t('photoDelete') + '</button>' : '') +
         '</div>';
     } else if (tab === 'inventory') {
       var inv = ch.inventory || [];
@@ -593,6 +597,10 @@
         '<div class="dd-label">' + t('language') + '</div>' +
         '<div class="dd-choices"><button class="dd-choice' + (lang === 'ko' ? ' sel' : '') + '" id="langKo">🇰🇷 한글</button>' +
         '<button class="dd-choice' + (lang === 'en' ? ' sel' : '') + '" id="langEn">🇨🇦 English</button></div>' +
+        '<div class="dd-label">' + t('photo') + '</div>' +
+        '<label class="dd-btn ghost dd-photo-btn" for="photoInput">📷 ' +
+          t(validPhoto(m) ? 'photoChange' : 'photoUpload') + '</label>' +
+        (validPhoto(m) ? '<button class="dd-btn ghost dd-photo-btn" id="photoDeleteBtn">🗑️ ' + t('photoDelete') + '</button>' : '') +
         '<div class="dd-charline">' + t('account') + ': ' + esc(accountId) + '</div>' +
         '<button class="dd-btn ghost" id="leaveBtn" style="margin-top:14px">' + t('leave') + '</button></div>';
     }
