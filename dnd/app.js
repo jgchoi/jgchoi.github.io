@@ -235,6 +235,91 @@
     };
   }
 
+
+  // DM status: meta.dmStatus {state, pid, nick, since, detailEn, detailKo}
+  // written by the master when available; otherwise derived from
+  // meta.diceRequest / meta.turn / meta.status so older rooms still show
+  // an accurate chip. States: waiting_input, waiting_dice, waiting_action,
+  // processing, speaking (plus ended, display-only).
+  var DM_STATES = ['waiting_input', 'waiting_dice', 'waiting_action', 'processing', 'speaking', 'ended'];
+  var dmStatus = null;
+  function statusSince(v) {
+    var n = typeof v === 'number' ? v : Date.parse(v);
+    return isFinite(n) && n > 0 ? n : null;
+  }
+  function deriveDmStatus() {
+    var meta = state.meta || {};
+    var ds = meta.dmStatus;
+    if (ds && DM_STATES.indexOf(ds.state) >= 0) {
+      return { state: ds.state, pid: ds.pid || null, nick: ds.nick || null,
+        since: statusSince(ds.since), detailEn: ds.detailEn || '', detailKo: ds.detailKo || '' };
+    }
+    var req = meta.diceRequest;
+    if (req && req.die) {
+      var detail = { detailEn: req.reasonEn || '', detailKo: req.reasonKo || '' };
+      var rolls = Object.keys(state.dice || {}).map(function (id) { return state.dice[id]; })
+        .filter(function (d) { return d && d.requestAt === req.at; });
+      if (req.pid && req.pid !== 'all') {
+        var mine = rolls.filter(function (d) { return d.pid === req.pid; })[0];
+        // Roll is in: Emma is processing it, not still waiting for dice.
+        if (mine) return { state: 'processing', pid: req.pid, nick: null,
+          since: statusSince(mine.at) || statusSince(req.at),
+          detailEn: detail.detailEn, detailKo: detail.detailKo };
+        return { state: 'waiting_dice', pid: req.pid, nick: null, since: statusSince(req.at),
+          detailEn: detail.detailEn, detailKo: detail.detailKo };
+      }
+      // Request to everyone: name whoever has not rolled yet.
+      var pending = Object.keys(state.players || {}).filter(function (pid) {
+        var p = state.players[pid];
+        return p && p.character && p.online &&
+          !rolls.some(function (d) { return d.pid === pid; });
+      });
+      if (!pending.length && rolls.length) {
+        var last = Math.max.apply(null, rolls.map(function (d) { return d.at || 0; }));
+        return { state: 'processing', pid: null, nick: null, since: statusSince(last) || statusSince(req.at),
+          detailEn: detail.detailEn, detailKo: detail.detailKo };
+      }
+      return { state: 'waiting_dice', pid: pending.length === 1 ? pending[0] : null,
+        nick: pending.length > 1 ? pending.map(nameOf).join(', ') : null,
+        since: statusSince(req.at), detailEn: detail.detailEn, detailKo: detail.detailKo };
+    }
+    var st = String(meta.status || '');
+    if (st === 'processing' || st === 'thinking') return { state: 'processing', since: statusSince(meta.statusSince || meta.updatedAt) };
+    if (st === 'speaking') return { state: 'speaking', since: statusSince(meta.statusSince || meta.updatedAt) };
+    if (DM_STATES.indexOf(st) >= 0) return { state: st, pid: meta.turn || null, since: statusSince(meta.statusSince || meta.updatedAt) };
+    if (st === 'ended' || st === 'stopped' || st === 'deleted') return { state: 'ended' };
+    if (meta.turn) return { state: 'waiting_action', pid: meta.turn, since: statusSince(meta.turnSince) };
+    return { state: 'waiting_input', since: null };
+  }
+  function dmStatusLabel(st) {
+    var name = st.nick || (st.pid && st.pid !== 'all' ? nameOf(st.pid) : '');
+    var base = t({ waiting_input: 'stWaitingInput', waiting_dice: 'stWaitingDice',
+      waiting_action: 'stWaitingAction', processing: 'stThinking',
+      speaking: 'stSpeaking', ended: 'stEnded' }[st.state] || 'stWaitingInput');
+    return (st.state === 'waiting_dice' || st.state === 'waiting_action') && name && name !== '?'
+      ? base + ' (' + name + ')' : base;
+  }
+  function dmElapsedText(st) {
+    if (!st || !st.since || (st.state !== 'processing' && st.state !== 'speaking')) return '';
+    var sec = Math.max(0, Math.floor((Date.now() - st.since) / 1000));
+    if (sec < 60) return sec + (lang === 'ko' ? '초' : 's');
+    return Math.floor(sec / 60) + (lang === 'ko' ? '분 ' : 'm ') +
+      ('0' + (sec % 60)).slice(-2) + (lang === 'ko' ? '초' : 's');
+  }
+  function dmStatusHtml() {
+    dmStatus = deriveDmStatus();
+    var detail = lang === 'ko' ? (dmStatus.detailKo || dmStatus.detailEn) : (dmStatus.detailEn || dmStatus.detailKo);
+    return '<div class="dd-statuschip ' + dmStatus.state + '" role="status">' +
+      '<i class="dd-statusdot"></i><span>' + esc(dmStatusLabel(dmStatus)) + '</span>' +
+      (detail ? '<span class="dd-statusdetail">' + esc(detail) + '</span>' : '') +
+      '<span class="dd-statuselapsed" id="dmStatusElapsed">' + esc(dmElapsedText(dmStatus)) + '</span></div>';
+  }
+  // Tick only the elapsed text so typing/focus in the declare box survives.
+  setInterval(function () {
+    var el = document.getElementById('dmStatusElapsed');
+    if (el && dmStatus) el.textContent = dmElapsedText(dmStatus);
+  }, 1000);
+
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
     var turn = meta.turn || null;
@@ -244,9 +329,7 @@
     // Top bar: name, HP, turn, language
     html += '<div class="dd-topbar"><div class="dd-me"><b>' + esc(ch.name) + '</b>' +
       '<span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac + '</span></div>' +
-      (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
-        (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
-      langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp);
+      langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp) + dmStatusHtml();
     html += '<div class="dd-halves">';
     // Character top half
     html += '<div class="dd-card dd-char"><div class="dd-charhead"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' +

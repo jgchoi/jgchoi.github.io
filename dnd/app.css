@@ -83,3 +83,10 @@ html,body{height:100%;overflow:hidden}
 .dd-halves .dd-member{flex-shrink:0}
 .dd-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#777;margin-right:7px;vertical-align:middle}
 .dd-dot.on{background:#3ddc84;box-shadow:0 0 6px #3ddc84}
+
+/* DM status chip: one small row, halves shrink, page stays no-scroll */
+.dd-statuschip{flex-shrink:0;display:flex;align-items:center;gap:7px;min-height:28px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(232,182,76,.35);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden}
+.dd-statusdot{flex-shrink:0;width:8px;height:8px;border-radius:50%;background:#e8b64c}
+.dd-statuschip.processing .dd-statusdot,.dd-statuschip.speaking .dd-statusdot{background:#3ddc84;box-shadow:0 0 6px #3ddc84;animation:dd-dot 1.2s infinite}
+.dd-statusdetail{font-weight:400;color:#cbbd9d;overflow:hidden;text-overflow:ellipsis}
+.dd-statuselapsed{margin-left:auto;flex-shrink:0;color:#cbbd9d;font-variant-numeric:tabular-nums}
