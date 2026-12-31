@@ -213,7 +213,7 @@
       '<div class="dd-itemmain"><b>' + esc(itemName(it)) + '</b>' +
       (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div></div>';
   }
-  function equipmentHtml(ch) {
+  function splitItems(ch) {
     var equipped = asList(ch.equipment, true), bag = [];
     asList(ch.inventory, false).forEach(function (it) {
       if (it && typeof it === 'object' && it.equipped) equipped.push(it);
@@ -224,6 +224,10 @@
       var slot = slotOf(it);
       if (!bySlot[slot]) bySlot[slot] = it; else extra.push(it);
     });
+    return { equipped: equipped, bag: bag, bySlot: bySlot, extra: extra };
+  }
+  function equipmentHtml(ch) {
+    var parts = splitItems(ch), bySlot = parts.bySlot;
     var grid = SLOTS.map(function (s) {
       var slot = s[0], it = bySlot[slot];
       var label = '<div class="dd-slotlabel">' + esc(t('slot' +
@@ -236,13 +240,21 @@
         '<div class="dd-slotname">' + esc(itemName(it)) + '</div>' +
         (desc ? '<div class="dd-slotdesc">' + esc(desc) + '</div>' : '') + '</div>';
     }).join('');
-    var rest = extra.concat(bag);
-    return '<div class="dd-card"><h3>🎒 ' + t('equipment') + '</h3>' +
+    return '<div class="dd-card"><h3>🛡️ ' + t('equipment') + '</h3>' +
       '<div class="dd-slotgrid">' + grid + '</div>' +
-      (rest.length
-        ? '<h3 class="dd-subhead">🎒 ' + t('inventory') + '</h3><div class="dd-itemlist">' +
-          rest.map(function (it) { return itemRowHtml(it, SLOT_ICON[slotOf(it)]); }).join('') + '</div>'
-        : (equipped.length ? '' : '<p class="dd-empty">' + t('invEmpty') + '</p>')) +
+      (parts.extra.length
+        ? '<div class="dd-itemlist" style="margin-top:10px">' +
+          parts.extra.map(function (it) { return itemRowHtml(it, SLOT_ICON[slotOf(it)]); }).join('') + '</div>'
+        : '') +
+      '</div>';
+  }
+  function inventoryHtml(ch) {
+    var bag = splitItems(ch).bag;
+    return '<div class="dd-card"><h3>🎒 ' + t('inventory') + '</h3>' +
+      (bag.length
+        ? '<div class="dd-itemlist">' +
+          bag.map(function (it) { return itemRowHtml(it, SLOT_ICON[slotOf(it)]); }).join('') + '</div>'
+        : '<p class="dd-empty">' + t('invEmpty') + '</p>') +
       '</div>';
   }
   function skillsHtml(ch) {
@@ -258,7 +270,7 @@
         : '<p class="dd-empty">' + t('noSkills') + '</p>');
   }
   // Test hook: lets a local harness render equipment/skills without a room.
-  window.DD_TEST = { equipmentHtml: equipmentHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml, demoCharacter: demoCharacter };
+  window.DD_TEST = { equipmentHtml: equipmentHtml, inventoryHtml: inventoryHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml, demoCharacter: demoCharacter };
   // ---- High-level simulation (local only) ------------------------------
   // Renders a level-14 character with full equipment/skills so the sheet
   // can be reviewed at high level. Never writes to Firebase; the real
@@ -1008,19 +1020,28 @@
       (demoHigh ? '<div class="dd-demobar">🧪 ' + t('demoBanner') +
         '<button id="demoOffBtn">' + t('demoOff') + '</button></div>' : '');
     // Tab content (scrolls internally; page itself does not). On the
-    // character tab the Stats/Equipment/Skills segment stays fixed at
-    // the top and only the content below it scrolls.
+    // character tab the icon-only segment (Stats/Equipment/Inventory/
+    // Skills/Feats, no labels) stays fixed at the top and only the
+    // content below it scrolls.
     if (tab === 'character') {
       html += '<div class="dd-charpage"><div class="dd-segment">' +
-        [['stats','📊',t('stats')],['equipment','🎒',t('equipment')],['feats','✨',t('skillsFeats')]].map(function (x) {
-          return '<button class="dd-seg' + (charSeg === x[0] ? ' sel' : '') + '" data-seg="' + x[0] + '">' + x[1] + ' ' + x[2] + '</button>';
+        [['stats','📊',t('stats')],['equipment','🛡️',t('equipment')],
+         ['inventory','🎒',t('inventory')],['skills','✨',t('skills')],
+         ['feats','🌟',t('feats')]].map(function (x) {
+          return '<button class="dd-seg' + (charSeg === x[0] ? ' sel' : '') +
+            '" data-seg="' + x[0] + '" aria-label="' + esc(x[2]) +
+            '" title="' + esc(x[2]) + '">' + x[1] + '</button>';
         }).join('') + '</div><div class="dd-charscroll" id="tabPage">';
       if (charSeg === 'equipment') {
         html += equipmentHtml(ch);
+      } else if (charSeg === 'inventory') {
+        html += inventoryHtml(ch);
+      } else if (charSeg === 'skills') {
+        html += '<div class="dd-card">' + skillsHtml(ch) + '</div>';
       } else if (charSeg === 'feats') {
         var myFeats = ch.feats || [];
-        html += '<div class="dd-card">' + skillsHtml(ch) +
-          '<h3 class="dd-subhead">🌟 ' + t('feats') + '</h3>' +
+        html += '<div class="dd-card">' +
+          '<h3>🌟 ' + t('feats') + '</h3>' +
           (myFeats.length ? myFeats.map(function (f) {
             var def = featById(f.id) || f;
             return '<div class="dd-feat"><b>' + (def.icon || '🌟') + ' ' +
