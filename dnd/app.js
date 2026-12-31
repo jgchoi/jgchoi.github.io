@@ -307,7 +307,7 @@
         : '<p class="dd-empty">' + t('noSkills') + '</p>');
   }
   // Test hook: lets a local harness render equipment/skills without a room.
-  window.DD_TEST = { equipmentHtml: equipmentHtml, inventoryHtml: inventoryHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml, demoCharacter: demoCharacter };
+  window.DD_TEST = { equipmentHtml: equipmentHtml, inventoryHtml: inventoryHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml, demoCharacter: demoCharacter, mergedLogEntries: mergedLogEntries };
   // ---- High-level simulation (local only) ------------------------------
   // Renders a level-14 character with full equipment/skills so the sheet
   // can be reviewed at high level. Never writes to Firebase; the real
@@ -906,6 +906,70 @@
   }
 
 
+  // Long DM lines are stored as several log entries: Firebase rules cap
+  // log text at 300 chars, so the server chunks the English at ~290
+  // chars (sentence/word boundary), puts the full Korean translation on
+  // the first chunk only, and stamps chunk i at base - i ms (so a
+  // newest-first feed reads in order). In this chronological feed that
+  // left the English tail as its own message, sorted BEFORE the Korean
+  // head. Merge a chunk chain back into one entry: same kind (and same
+  // pid/itemId/skillId for grant lines), timestamps stepping back
+  // exactly 1ms per chunk, continuation chunks carrying no textKo, and
+  // every chunk but the last a full chunk (the server only splits text
+  // longer than 145 chars, so a short line never absorbs a neighbour).
+  // The merged entry keeps the head's at/id and Korean; the English
+  // chunks join back with a space (no space after a 290-char hard cut,
+  // which split mid-token). Already-stored chunked entries merge the
+  // same way; a tail whose head is missing still shows on its own.
+  function mergedLogEntries(log) {
+    var entries = [];
+    Object.keys(log || {}).forEach(function (id) {
+      var l = log[id];
+      if (!l || !(l.text || l.textKo)) return;
+      entries.push({
+        id: id, kind: l.kind || '', text: l.text || '',
+        textKo: l.textKo || '', at: l.at || 0,
+        pid: l.pid || '', itemId: l.itemId || '', skillId: l.skillId || ''
+      });
+    });
+    var byAt = {};
+    entries.forEach(function (e) {
+      (byAt[e.at] = byAt[e.at] || []).push(e);
+    });
+    var used = {}, merged = [];
+    // Heads first (highest at): a head claims its tail chunks before a
+    // tail can be rendered as a message of its own.
+    entries.sort(function (a, b) {
+      return b.at - a.at || (a.id < b.id ? 1 : -1);
+    });
+    entries.forEach(function (head) {
+      if (used[head.id]) return;
+      used[head.id] = true;
+      var text = head.text, prev = head, chunks = 1, ats = [head.at];
+      while (prev.text.length >= 140) {
+        var cands = byAt[head.at - chunks] || [], next = null;
+        for (var i = 0; i < cands.length; i++) {
+          var c = cands[i];
+          if (!used[c.id] && !c.textKo && c.kind === head.kind &&
+              c.pid === head.pid && c.itemId === head.itemId &&
+              c.skillId === head.skillId) { next = c; break; }
+        }
+        if (!next) break;
+        used[next.id] = true;
+        text += (prev.text.length >= 290 ? '' : ' ') + next.text;
+        ats.push(next.at);
+        prev = next;
+        chunks++;
+      }
+      merged.push({
+        id: head.id, kind: head.kind, text: text, textKo: head.textKo,
+        at: head.at, ats: ats, pid: head.pid,
+        itemId: head.itemId, skillId: head.skillId
+      });
+    });
+    return merged;
+  }
+
   // Chat feed: declarations + Emma narration + dice + system log, one
   // chronological stream. Narration node dedupes against its log copy
   // (same at); shown only in the Log tab.
@@ -920,14 +984,15 @@
       if (d && d.die) items.push({ kind: 'dice', pid: d.pid, dice: d, at: d.at || 0, id: 'r' + id });
     });
     var narrAt = {};
-    Object.keys(state.log || {}).forEach(function (id) {
-      var l = state.log[id];
-      if (!l || !(l.text || l.textKo)) return;
+    mergedLogEntries(state.log).forEach(function (l) {
       if (l.kind === 'narration') {
-        narrAt[l.at] = true;
-        items.push({ kind: 'emma', en: l.text || '', ko: l.textKo || '', at: l.at || 0, id: 'l' + id });
+        // Every chunk's at dedupes the narration node: its at matches
+        // the head chunk, or the next chunk when the log mirror was
+        // stamped 1ms after the narration node.
+        l.ats.forEach(function (at) { narrAt[at] = true; });
+        items.push({ kind: 'emma', en: l.text, ko: l.textKo, at: l.at, id: 'l' + l.id });
       } else {
-        items.push({ kind: 'sys', text: lang === 'ko' ? (l.textKo || l.text) : (l.text || l.textKo), at: l.at || 0, id: 'l' + id });
+        items.push({ kind: 'sys', text: lang === 'ko' ? (l.textKo || l.text) : (l.text || l.textKo), at: l.at, id: 'l' + l.id });
       }
     });
     var n = state.narration;
