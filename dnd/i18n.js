@@ -20,7 +20,7 @@ window.DD_I18N = {
     dice: 'Dice', roll: 'Roll', history: 'History',
     leave: 'Log out', leaveConfirm: 'Log out?', cancel: 'Cancel', joined: 'joined the party', sheet: 'Character',
             rollNow: 'Emma asks you to roll!', loginId:'ID (letters/numbers)', password:'Password (6+)', login:'Log in', signup:'Create account', logout:'Log out', badId:'ID: 3-30 letters, numbers, . _ -', badPw:'Password must be at least 6 characters', badLogin:'Wrong ID or password', idTaken:'That ID is already taken', loginFail:'Login failed. Try again.', loginDisabled:'Login is not enabled yet. Ask Emma to enable Email/Password in Firebase.', kicked:'You were removed from the party by the dashboard.',
-    stWaitingInput:'Waiting for input', stWaitingDice:'Waiting for dice', stWaitingAction:'Waiting for action', stThinking:'Emma is thinking…', stSpeaking:'Emma is speaking…', stEnded:'Game ended'
+    stWaitingInput:'Waiting for input', stWaitingDice:'Waiting for dice', stWaitingAction:'Waiting for action', stThinking:'Emma is thinking…', stSpeaking:'Emma is speaking…', stEnded:'Game ended', settings:'Settings', language:'Language', account:'Account', photoUpload:'Upload photo', photoChange:'Change photo', photoDelete:'Delete photo', photoDeleteAsk:'Delete your photo?', photoFail:'Could not use that photo.', invEmpty:'Your inventory is empty.'
   },
   ko: {
     title: '엠마 DM', subtitle: '엠마가 진행하는 던전앤드래곤',
@@ -42,6 +42,6 @@ window.DD_I18N = {
     dice: '주사위', roll: '굴리기', history: '기록',
     leave: '로그아웃', leaveConfirm: '로그아웃하시겠어요?', cancel: '취소', joined: '파티에 합류했어요', sheet: '캐릭터',
             rollNow: '엠마가 주사위를 굴리라고 해요!', loginId:'아이디 (영문/숫자)', password:'비밀번호 (6자 이상)', login:'로그인', signup:'새 계정 만들기', logout:'로그아웃', badId:'아이디는 영문/숫자 . _ - 3~30자예요', badPw:'비밀번호는 6자 이상이에요', badLogin:'아이디 또는 비밀번호가 틀렸어요', idTaken:'이미 있는 아이디예요', loginFail:'로그인에 실패했어요. 다시 해주세요.', loginDisabled:'아직 로그인이 활성화되지 않았어요. 엠마에게 Firebase 이메일/비밀번호 활성화를 요청해주세요.', kicked:'대시보드에서 파티에서 내보내졌어요.',
-    stWaitingInput:'입력 대기 중', stWaitingDice:'주사위 대기 중', stWaitingAction:'행동 대기 중', stThinking:'엠마가 생각 중…', stSpeaking:'엠마가 말하는 중…', stEnded:'게임 종료'
+    stWaitingInput:'입력 대기 중', stWaitingDice:'주사위 대기 중', stWaitingAction:'행동 대기 중', stThinking:'엠마가 생각 중…', stSpeaking:'엠마가 말하는 중…', stEnded:'게임 종료', settings:'설정', language:'언어', account:'계정', photoUpload:'사진 올리기', photoChange:'사진 바꾸기', photoDelete:'사진 삭제하기', photoDeleteAsk:'사진을 삭제하시겠습니까?', photoFail:'그 사진은 사용할 수 없어요.', invEmpty:'소지품이 없어요.'
   }
 };

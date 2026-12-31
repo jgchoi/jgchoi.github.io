@@ -36,8 +36,7 @@
     info.prio.forEach(function (ab, i) { abilities[ab] = STANDARD_ARRAY[i]; });
     var bonus = RACE_BONUS[race] || {};
     ABILITIES.forEach(function (ab) { abilities[ab] += (bonus[ab] || 0); });
-    var conMod = Math.floor((abilities.con - 10) / 2);
-    var maxHp = info.hitDie + conMod;
+    var maxHp = 100; // starting HP is 100 for everyone
     return {
       name: name, race: race, class: klass, level: 1,
       hp: maxHp, maxHp: maxHp, ac: info.ac,
@@ -52,6 +51,7 @@
   var FIXED_ROOM = '5144';
   var state = { meta: null, players: {}, dice: {} };
   var draft = { race: 'human', class: 'fighter' };
+  var tab = 'character';
 
   function langBtn() {
     return '<button class="dd-lang" id="langBtn">' + (lang === 'en' ? '한글' : 'English') + '</button>';
@@ -320,60 +320,128 @@
     if (el && dmStatus) el.textContent = dmElapsedText(dmStatus);
   }, 1000);
 
+
+  function validPhoto(pl) {
+    return !!(pl && typeof pl.photo === 'string' && pl.photo.length <= 120000 &&
+      /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(pl.photo));
+  }
+  function avatarHtml(cls) {
+    var m = me();
+    return '<label class="dd-avatar ' + (cls||'') + '" for="photoInput" aria-label="' + t('photoUpload') + '">' +
+      (validPhoto(m) ? '<img alt="" src="' + m.photo + '">' : '<span>📷</span>') + '</label>';
+  }
+  function bindPhoto() {
+    var f = document.getElementById('photoInput');
+    if (!f) return;
+    f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var side = Math.min(img.width, img.height);
+        if (!side) { alert(t('photoFail')); return; }
+        var c = document.createElement('canvas'); c.width = c.height = 200;
+        c.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 200, 200);
+        var data = c.toDataURL('image/jpeg', 0.85);
+        if (data.length > 120000) data = c.toDataURL('image/jpeg', 0.6);
+        if (data.length > 120000) { alert(t('photoFail')); return; }
+        roomRef.child('players/' + uid + '/photo').set(data);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); alert(t('photoFail')); };
+      img.src = url;
+    };
+    var del = document.getElementById('photoDeleteBtn');
+    if (del) del.onclick = function () {
+      if (confirm(t('photoDeleteAsk'))) roomRef.child('players/' + uid + '/photo').remove();
+    };
+  }
+
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
     var turn = meta.turn || null;
     var prev = document.getElementById('declareInput');
     var prevVal = prev ? prev.value : '';
+    var cond = (ch.conditions || []).join(', ');
     var html = '<div class="dd-game">';
-    // Top bar: name, HP, turn, language
-    html += '<div class="dd-topbar"><div class="dd-me"><b>' + esc(ch.name) + '</b>' +
-      '<span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac + '</span></div>' +
-      langBtn() + '</div>' + hpBar(ch.hp, ch.maxHp) + dmStatusHtml();
-    html += '<div class="dd-halves">';
-    // Character top half
-    html += '<div class="dd-card dd-char"><div class="dd-charhead"><h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' +
-      t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3>' +
-      '<button class="dd-leave" id="leaveBtn">' + t('leave') + '</button></div>' +
-      '<div class="dd-stats">' + ABILITIES.map(function (ab) {
-        var v = (ch.abilities || {})[ab] || 10;
-        var mod = Math.floor((v - 10) / 2);
-        return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
-          (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-      }).join('') + '</div>' +
-      '<div class="dd-charline">' + t('inventory') + ': ' +
-      esc((ch.inventory || []).join(', ') || t('none')) + ' · ' + t('conditions') + ': ' +
-      esc((ch.conditions || []).join(', ') || t('none')) + '</div></div>';
-    // Party always visible
-    html += '<div class="dd-card dd-partycard"><h3>' + t('party') + '</h3><div class="dd-party">' +
-      Object.keys(state.players).map(function (pid) {
-        var p = state.players[pid], c = p.character;
-        if (!c) return '<div class="dd-member"><span><i class="dd-dot' + (p.online ? ' on' : '') + '"></i>' + esc(p.nick || p.accountId || '') + '</span><span>…</span></div>';
-        return '<div class="dd-member' + (turn === pid ? ' turn' : '') + '">' +
-           '<span><i class="dd-dot' + (p.online ? ' on' : '') + '"></i>' + esc(c.name) + ' (' + t(c.class) + ')</span>' +
-          '<span class="hp">' + t('hp') + ' ' + c.hp + '/' + c.maxHp + '</span></div>';
-      }).join('') + '</div></div></div>';
+    // Top: character summary + status summary (always visible)
+    html += '<div class="dd-summary">' + avatarHtml() +
+      '<div class="dd-summary-main"><div class="dd-summary-name"><b>' + esc(ch.name) + '</b>' +
+      '<span>' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</span></div>' +
+      '<div class="dd-summary-hp"><span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + '</span>' + hpBar(ch.hp, ch.maxHp) +
+      '<span>' + t('ac') + ' ' + ch.ac + '</span></div>' +
+      (cond ? '<div class="dd-summary-cond">' + t('conditions') + ': ' + esc(cond) + '</div>' : '') +
+      '</div>' +
+      (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
+        (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
+      '</div>' + dmStatusHtml();
+    // Tab content (scrolls internally; page itself does not)
+    html += '<div class="dd-tabpage">';
+    if (tab === 'character') {
+      html += '<div class="dd-card dd-char"><div class="dd-charhead">' + avatarHtml('big') +
+        '<h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3></div>' +
+        '<div class="dd-stats">' + ABILITIES.map(function (ab) {
+          var v = (ch.abilities || {})[ab] || 10;
+          var mod = Math.floor((v - 10) / 2);
+          return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
+            (mod >= 0 ? '+' : '') + mod + ')</span></div>';
+        }).join('') + '</div>' +
+        '<div class="dd-charline">' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac +
+        ' · ' + t('conditions') + ': ' + esc(cond || t('none')) + '</div>' +
+        '<label class="dd-btn ghost dd-photo-btn" for="photoInput">📷 ' +
+          t(validPhoto(m) ? 'photoChange' : 'photoUpload') + '</label>' +
+        (validPhoto(m) ? '<button class="dd-btn ghost dd-photo-btn" id="photoDeleteBtn">🗑️ ' + t('photoDelete') + '</button>' : '') +
+        '</div>';
+    } else if (tab === 'inventory') {
+      var inv = ch.inventory || [];
+      html += '<div class="dd-card"><h3>' + t('inventory') + '</h3>' +
+        (inv.length ? '<div class="dd-inv">' + inv.map(function (it) {
+          var name = typeof it === 'string' ? it : (it.name || it.item || JSON.stringify(it));
+          var qty = (it && it.qty) ? ' ×' + it.qty : '';
+          return '<div class="dd-invitem">🎒 ' + esc(name) + esc(qty) + '</div>';
+        }).join('') + '</div>' : '<p class="dd-empty">' + t('invEmpty') + '</p>') + '</div>';
+    } else {
+      html += '<div class="dd-card"><h3>' + t('settings') + '</h3>' +
+        '<div class="dd-label">' + t('language') + '</div>' +
+        '<div class="dd-choices"><button class="dd-choice' + (lang === 'ko' ? ' sel' : '') + '" id="langKo">🇰🇷 한글</button>' +
+        '<button class="dd-choice' + (lang === 'en' ? ' sel' : '') + '" id="langEn">🇨🇦 English</button></div>' +
+        '<div class="dd-charline">' + t('account') + ': ' + esc(accountId) + '</div>' +
+        '<button class="dd-btn ghost" id="leaveBtn" style="margin-top:14px">' + t('leave') + '</button></div>';
+    }
+    html += '</div>';
     // Dice roll bar only when Emma requests a roll
     var req = pendingDiceRequest();
     if (req) {
       html += '<div class="dd-rollbar"><div class="dd-roll-reason">' +
         biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') + '</div>' +
-        '<button class="dd-rollbtn" id="rollBtn">d' + req.die + ' ' + t('roll') + '</button></div>';
+        '<button class="dd-rollbtn" id="rollBtn">🎲 d' + req.die + ' ' + t('roll') + '</button></div>';
     }
-    // Declare row always visible
+    // Chat input fixed above the bottom tab bar
     html += '<div class="dd-declare"><div class="dd-row">' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
       '<button id="sendBtn">' + t('send') + '</button></div></div>';
+    html += '<nav class="dd-tabbar">' +
+      [['character','🧑',t('sheet')],['inventory','🎒',t('inventory')],['settings','⚙️',t('settings')]].map(function (x) {
+        return '<button class="dd-tab' + (tab === x[0] ? ' sel' : '') + '" data-tab="' + x[0] + '">' +
+          '<span class="dd-tabicon">' + x[1] + '</span><span>' + x[2] + '</span></button>';
+      }).join('') + '</nav>';
+    html += '<input type="file" id="photoInput" accept="image/*" style="display:none">';
     html += '</div>';
     app.innerHTML = html;
-    bindLang();
     var input = document.getElementById('declareInput');
     if (prevVal) input.value = prevVal;
     document.getElementById('sendBtn').onclick = sendDeclaration;
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     var rollBtn = document.getElementById('rollBtn');
     if (rollBtn) rollBtn.onclick = function () { rollRequested(req); };
-    document.getElementById('leaveBtn').onclick = showLeaveConfirm;
+    var leaveBtn = document.getElementById('leaveBtn');
+    if (leaveBtn) leaveBtn.onclick = showLeaveConfirm;
+    app.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.onclick = function () { tab = b.getAttribute('data-tab'); renderGame(); };
+    });
+    var lk = document.getElementById('langKo'), le = document.getElementById('langEn');
+    if (lk) lk.onclick = function () { lang = 'ko'; localStorage.setItem('dnd-lang', lang); render(); };
+    if (le) le.onclick = function () { lang = 'en'; localStorage.setItem('dnd-lang', lang); render(); };
+    bindPhoto();
   }
 
   function nameOf(pid) {
