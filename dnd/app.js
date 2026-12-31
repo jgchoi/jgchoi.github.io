@@ -335,7 +335,7 @@
     info.prio.forEach(function (ab, i) { abilities[ab] = STANDARD_ARRAY[i]; });
     var bonus = RACE_BONUS[race] || {};
     ABILITIES.forEach(function (ab) { abilities[ab] += (bonus[ab] || 0); });
-    var maxHp = 100; // starting HP is 100 for everyone
+    var maxHp = 10; // starting HP is 10 for everyone
     return {
       name: name, race: race, class: klass, level: 1,
       hp: maxHp, maxHp: maxHp, ac: info.ac,
@@ -982,7 +982,7 @@
       });
     }
     var update = { level: to, abilities: abilities, feats: feats,
-      maxHp: (ch.maxHp || 100) + gain, hp: Math.min((ch.maxHp || 100) + gain, (ch.hp || 0) + gain) };
+      maxHp: (ch.maxHp || 10) + gain, hp: Math.min((ch.maxHp || 10) + gain, (ch.hp || 0) + gain) };
     if (Number(ch.milestoneLevel) <= to) update.milestoneLevel = null;
     levelUpOpen = false; asiPicks = []; featPick = null;
     roomRef.child('players/' + uid + '/character').update(update);
