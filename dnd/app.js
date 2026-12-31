@@ -88,7 +88,7 @@
   var FIXED_ROOM = '5144';
   var state = { meta: null, players: {}, dice: {}, declarations: {}, log: {}, narration: null };
   var draft = { race: 'human', class: 'fighter' };
-  var tab = 'character', lastTab = 'character';
+  var tab = 'character', lastTab = 'character', charSeg = 'stats';
 
   function langBtn() {
     return '<button class="dd-lang" id="langBtn">' + (lang === 'en' ? '한글' : 'English') + '</button>';
@@ -751,45 +751,52 @@
     // Tab content (scrolls internally; page itself does not)
     html += '<div class="dd-tabpage" id="tabPage">';
     if (tab === 'character') {
-      var lvl = levelOf(ch), xp = xpOf(ch);
-      var nextXp = lvl < 20 ? XP_TABLE[lvl] : null;
-      var xpPct = nextXp ? Math.max(0, Math.min(100, Math.round(
-        (xp - XP_TABLE[lvl-1]) / (nextXp - XP_TABLE[lvl-1]) * 100))) : 100;
-      html += '<div class="dd-card dd-char">' +
-        '<div class="dd-stats">' + ABILITIES.map(function (ab) {
-          var v = (ch.abilities || {})[ab] || 10;
-          var mod = Math.floor((v - 10) / 2);
-          return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
-            (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-        }).join('') + '</div>' +
-        '<div class="dd-xp"><span>⭐ XP ' + xp + (nextXp ? ' / ' + nextXp : ' · MAX') + '</span>' +
-        '<div class="dd-xpbar"><i style="width:' + xpPct + '%"></i></div></div>';
-      if (canLevelUp(ch) && !levelUpOpen) {
-        html += '<button class="dd-btn dd-levelup-btn" id="levelUpBtn">⬆️ ' +
-          t('levelUp') + ' → ' + t('level') + ' ' + (lvl + 1) + '</button>';
+      // Character sheet: segmented Stats / Equipment / Feats
+      html += '<div class="dd-segment">' +
+        [['stats','📊',t('stats')],['equipment','🎒',t('equipment')],['feats','🌟',t('feats')]].map(function (x) {
+          return '<button class="dd-seg' + (charSeg === x[0] ? ' sel' : '') + '" data-seg="' + x[0] + '">' + x[1] + ' ' + x[2] + '</button>';
+        }).join('') + '</div>';
+      if (charSeg === 'equipment') {
+        var inv = (ch.equipment || []).concat(ch.inventory || []);
+        html += '<div class="dd-card"><h3>🎒 ' + t('equipment') + '</h3>' +
+          (inv.length ? '<div class="dd-inv">' + inv.map(function (it) {
+            var name = typeof it === 'string' ? it : (it.name || it.item || JSON.stringify(it));
+            var qty = (it && it.qty) ? ' ×' + it.qty : '';
+            return '<div class="dd-invitem">🎒 ' + esc(name) + esc(qty) + '</div>';
+          }).join('') + '</div>' : '<p class="dd-empty">' + t('invEmpty') + '</p>') + '</div>';
+      } else if (charSeg === 'feats') {
+        var myFeats = ch.feats || [];
+        html += '<div class="dd-card"><h3>🌟 ' + t('feats') + '</h3>' +
+          (myFeats.length ? myFeats.map(function (f) {
+            var def = featById(f.id) || f;
+            return '<div class="dd-feat"><b>' + (def.icon || '🌟') + ' ' +
+              esc(lang === 'ko' ? (def.nameKo || def.nameEn) : (def.nameEn || def.nameKo)) +
+              '</b><span>' + esc(lang === 'ko' ? (def.descKo || def.descEn || '') : (def.descEn || def.descKo || '')) + '</span></div>';
+          }).join('') : '<p class="dd-empty">' + t('noFeats') + '</p>') + '</div>';
+      } else {
+        var lvl = levelOf(ch), xp = xpOf(ch);
+        var nextXp = lvl < 20 ? XP_TABLE[lvl] : null;
+        var xpPct = nextXp ? Math.max(0, Math.min(100, Math.round(
+          (xp - XP_TABLE[lvl-1]) / (nextXp - XP_TABLE[lvl-1]) * 100))) : 100;
+        html += '<div class="dd-card dd-char">' +
+          '<div class="dd-stats">' + ABILITIES.map(function (ab) {
+            var v = (ch.abilities || {})[ab] || 10;
+            var mod = Math.floor((v - 10) / 2);
+            return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
+              (mod >= 0 ? '+' : '') + mod + ')</span></div>';
+          }).join('') + '</div>' +
+          '<div class="dd-xp"><span>⭐ XP ' + xp + (nextXp ? ' / ' + nextXp : ' · MAX') + '</span>' +
+          '<div class="dd-xpbar"><i style="width:' + xpPct + '%"></i></div></div>';
+        if (canLevelUp(ch) && !levelUpOpen) {
+          html += '<button class="dd-btn dd-levelup-btn" id="levelUpBtn">⬆️ ' +
+            t('levelUp') + ' → ' + t('level') + ' ' + (lvl + 1) + '</button>';
+        }
+        if (levelUpOpen && canLevelUp(ch)) html += levelUpPanelHtml(ch);
+        html += '</div>';
       }
-      if (levelUpOpen && canLevelUp(ch)) html += levelUpPanelHtml(ch);
-      html += '</div>';
-    } else if (tab === 'feats') {
-      var myFeats = ch.feats || [];
-      html += '<div class="dd-card"><h3>🌟 ' + t('feats') + '</h3>' +
-        (myFeats.length ? myFeats.map(function (f) {
-          var def = featById(f.id) || f;
-          return '<div class="dd-feat"><b>' + (def.icon || '🌟') + ' ' +
-            esc(lang === 'ko' ? (def.nameKo || def.nameEn) : (def.nameEn || def.nameKo)) +
-            '</b><span>' + esc(lang === 'ko' ? (def.descKo || def.descEn || '') : (def.descEn || def.descKo || '')) + '</span></div>';
-        }).join('') : '<p class="dd-empty">' + t('noFeats') + '</p>') + '</div>';
     } else if (tab === 'log') {
       html += '<div class="dd-chatfeed full" id="logFeed">' +
         chatFeedHtml(chatItems(), true) + '</div>';
-    } else if (tab === 'inventory') {
-      var inv = ch.inventory || [];
-      html += '<div class="dd-card"><h3>' + t('inventory') + '</h3>' +
-        (inv.length ? '<div class="dd-inv">' + inv.map(function (it) {
-          var name = typeof it === 'string' ? it : (it.name || it.item || JSON.stringify(it));
-          var qty = (it && it.qty) ? ' ×' + it.qty : '';
-          return '<div class="dd-invitem">🎒 ' + esc(name) + esc(qty) + '</div>';
-        }).join('') + '</div>' : '<p class="dd-empty">' + t('invEmpty') + '</p>') + '</div>';
     } else {
       html += '<div class="dd-card"><h3>' + t('settings') + '</h3>' +
         '<div class="dd-label">' + t('language') + '</div>' +
@@ -822,7 +829,7 @@
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
       '<button id="sendBtn">' + t('send') + '</button></div></div>';
     html += '<nav class="dd-tabbar">' +
-      [['character','🧑',t('sheet')],['feats','🌟',t('feats')],['inventory','🎒',t('inventory')],['log','💬',t('logTab')],['settings','⚙️',t('settings')]].map(function (x) {
+      [['character','🧑',t('sheet')],['log','💬',t('logTab')],['settings','⚙️',t('settings')]].map(function (x) {
         return '<button class="dd-tab' + (tab === x[0] ? ' sel' : '') + '" data-tab="' + x[0] + '">' +
           '<span class="dd-tabicon">' + x[1] + '</span><span>' + x[2] + '</span></button>';
       }).join('') + '</nav>';
@@ -870,6 +877,9 @@
     if (leaveBtn) leaveBtn.onclick = showLeaveConfirm;
     app.querySelectorAll('[data-tab]').forEach(function (b) {
       b.onclick = function () { tab = b.getAttribute('data-tab'); renderGame(); };
+    });
+    app.querySelectorAll('[data-seg]').forEach(function (b) {
+      b.onclick = function () { charSeg = b.getAttribute('data-seg'); renderGame(); };
     });
     var lk = document.getElementById('langKo'), le = document.getElementById('langEn');
     if (lk) lk.onclick = function () { lang = 'ko'; localStorage.setItem('dnd-lang', lang); render(); };
