@@ -10,8 +10,8 @@
     });
   }
 
-  var RACES = ['human', 'elf', 'dwarf', 'halfling'];
-  var CLASSES = ['fighter', 'wizard', 'cleric', 'rogue', 'ranger', 'bard'];
+  var RACES = ['dwarf', 'elf', 'halfling', 'human', 'dragonborn', 'gnome', 'halfelf', 'halforc', 'tiefling'];
+  var CLASSES = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'];
   // 5e level-1 basics: hit die, base AC (starting armor), ability priority
   var CLASS_INFO = {
     fighter: { hitDie: 10, ac: 16, prio: ['str', 'con', 'dex', 'wis', 'cha', 'int'] },
@@ -19,20 +19,36 @@
     cleric:  { hitDie: 8,  ac: 16, prio: ['wis', 'con', 'str', 'cha', 'dex', 'int'] },
     rogue:   { hitDie: 8,  ac: 14, prio: ['dex', 'con', 'int', 'cha', 'wis', 'str'] },
     ranger:  { hitDie: 10, ac: 14, prio: ['dex', 'wis', 'con', 'str', 'int', 'cha'] },
-    bard:    { hitDie: 8,  ac: 13, prio: ['cha', 'dex', 'con', 'wis', 'int', 'str'] }
+    bard:    { hitDie: 8,  ac: 13, prio: ['cha', 'dex', 'con', 'wis', 'int', 'str'] },
+    barbarian:{ hitDie: 12, ac: 14, prio: ['str', 'con', 'dex', 'wis', 'cha', 'int'] },
+    druid:   { hitDie: 8,  ac: 14, prio: ['wis', 'con', 'dex', 'int', 'cha', 'str'] },
+    monk:    { hitDie: 8,  ac: 14, prio: ['dex', 'wis', 'con', 'str', 'int', 'cha'] },
+    paladin: { hitDie: 10, ac: 16, prio: ['str', 'cha', 'con', 'wis', 'dex', 'int'] },
+    sorcerer:{ hitDie: 6,  ac: 12, prio: ['cha', 'dex', 'con', 'wis', 'int', 'str'] },
+    warlock: { hitDie: 8,  ac: 13, prio: ['cha', 'dex', 'con', 'wis', 'int', 'str'] }
   };
   var RACE_BONUS = {
     human:    { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 },
     elf:      { dex: 2, int: 1 },
     dwarf:    { con: 2, wis: 1 },
-    halfling: { dex: 2, cha: 1 }
+    halfling: { dex: 2, cha: 1 },
+    dragonborn: { str: 2, cha: 1 },
+    gnome: { int: 2, con: 1 },
+    halfelf: { cha: 2 },
+    halforc: { str: 2, con: 1 },
+    tiefling: { int: 1, cha: 2 }
   };
 
   var RACE_TRAITS = {
     human: { icon:'🧑', en:'All abilities +1. Adaptable and balanced.', ko:'모든 능력치 +1. 적응력이 좋고 균형 잡혔어요.' },
     elf: { icon:'🧝', en:'DEX +2, INT +1. Keen senses, darkvision, hard to charm or put to sleep.', ko:'민첩 +2, 지능 +1. 감각이 예민하고 어둠 속을 보며, 매혹·수면에 강해요.' },
     dwarf: { icon:'⛏️', en:'CON +2, WIS +1. Tough, darkvision, resistant to poison.', ko:'건강 +2, 지혜 +1. 튼튼하고 어둠 속을 보며, 독에 강해요.' },
-    halfling: { icon:'🍀', en:'DEX +2, CHA +1. Lucky rerolls on 1s, brave, nimble.', ko:'민첩 +2, 매력 +1. 1이 나오면 다시 굴리는 행운, 용감하고 날렵해요.' }
+    halfling: { icon:'🍀', en:'DEX +2, CHA +1. Lucky rerolls on 1s, brave, nimble.', ko:'민첩 +2, 매력 +1. 1이 나오면 다시 굴리는 행운, 용감하고 날렵해요.' },
+    dragonborn: { icon:'🐲', en:'STR +2, CHA +1. Breath weapon and resistance from your draconic ancestry.', ko:'근력 +2, 매력 +1. 용의 혈통으로 숨결 무기와 피해 저항을 가져요.' },
+    gnome: { icon:'🔧', en:'INT +2, CON +1. Darkvision and advantage on INT/WIS/CHA saves against magic.', ko:'지능 +2, 건강 +1. 어둠 속을 보고, 마법에 대한 지능·지혜·매력 내성에 유리해요.' },
+    halfelf: { icon:'🌗', en:'CHA +2, and +1 to two other abilities (auto: your class priorities). Darkvision, hard to charm or put to sleep.', ko:'매력 +2, 다른 능력치 2개 +1 (클래스 우선순위로 자동). 어둠 속을 보고 매혹·수면에 강해요.' },
+    halforc: { icon:'🪓', en:'STR +2, CON +1. Darkvision, Relentless Endurance, Savage Attacks.', ko:'근력 +2, 건강 +1. 어둠 속을 보고, 쓰러질 때 한 번 버티며 치명타가 강해요.' },
+    tiefling: { icon:'😈', en:'INT +1, CHA +2. Darkvision, fire resistance, infernal magic.', ko:'지능 +1, 매력 +2. 어둠 속을 보고 불에 강하며 지옥의 마법을 써요.' }
   };
   var CLASS_TRAITS = {
     fighter: { icon:'⚔️', en:'Front-line warrior. Strong weapons and armor, extra attacks as you level.', ko:'전선의 전사예요. 무기와 갑옷이 강하고, 레벨이 오르면 공격 횟수가 늘어요.' },
@@ -40,7 +56,13 @@
     cleric: { icon:'✨', en:'Divine spellcaster. Heals allies and turns undead.', ko:'신성 마법사예요. 아군을 치료하고 언데드를 물리쳐요.' },
     rogue: { icon:'🗡️', en:'Sneaky striker. Sneak Attack damage, stealth and traps.', ko:'은밀한 공격수예요. 기습 피해, 은신과 함정에 강해요.' },
     ranger: { icon:'🏹', en:'Wilderness hunter. Tracking, favored enemies, some nature magic.', ko:'야생의 사냥꾼이에요. 추적과 주적에 강하고 자연 마법도 써요.' },
-    bard: { icon:'🎵', en:'Performer and supporter. Inspires allies, versatile magic.', ko:'공연자이자 지원가예요. 아군을 고무하고 다재다능한 마법을 써요.' }
+    bard: { icon:'🎵', en:'Performer and supporter. Inspires allies, versatile magic.', ko:'공연자이자 지원가예요. 아군을 고무하고 다재다능한 마법을 써요.' },
+    barbarian: { icon:'🪓', en:'Raging front-liner. Huge HP, resists damage while raging.', ko:'분노하는 전선 전사예요. 체력이 많고 분노 중 피해에 강해요.' },
+    druid: { icon:'🌿', en:'Nature spellcaster. Heals, controls nature, turns into animals.', ko:'자연 마법사예요. 치료와 자연 조종, 동물 변신을 해요.' },
+    monk: { icon:'🥋', en:'Martial artist. Fast unarmed strikes and ki powers.', ko:'무술가예요. 빠른 맨손 공격과 기(ki) 능력을 써요.' },
+    paladin: { icon:'🛡️', en:'Holy knight. Strong melee, healing touch, divine smites.', ko:'성기사예요. 근접 전투와 치유의 손길, 신성한 강타를 써요.' },
+    sorcerer: { icon:'🔥', en:'Born with magic. Fewer spells, but bends them with metamagic.', ko:'타고난 마법사예요. 마법 수는 적지만 메타매직으로 변형해요.' },
+    warlock: { icon:'👁️', en:'Pact spellcaster. Eldritch Blast and invocations from a patron.', ko:'계약 마법사예요. 후원자에게서 엘드리치 블라스트와 기원을 받아요.' }
   };
   var STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   var ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -350,6 +372,10 @@
     info.prio.forEach(function (ab, i) { abilities[ab] = STANDARD_ARRAY[i]; });
     var bonus = RACE_BONUS[race] || {};
     ABILITIES.forEach(function (ab) { abilities[ab] += (bonus[ab] || 0); });
+    if (race === 'halfelf') {
+      var extra = info.prio.filter(function (ab) { return ab !== 'cha'; }).slice(0, 2);
+      extra.forEach(function (ab) { abilities[ab] += 1; });
+    }
     var maxHp = 10; // starting HP is 10 for everyone
     return {
       name: name, race: race, class: klass, level: 1,
