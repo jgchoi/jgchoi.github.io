@@ -880,13 +880,20 @@
     }
     var prevPage = scrollState('tabPage');
     var cond = (ch.conditions || []).join(', ');
+    var sLvl = levelOf(ch), sXp = xpOf(ch);
+    var sNextXp = sLvl < 20 ? XP_TABLE[sLvl] : null;
+    var sXpPct = sNextXp ? Math.max(0, Math.min(100, Math.round(
+      (sXp - XP_TABLE[sLvl-1]) / (sNextXp - XP_TABLE[sLvl-1]) * 100))) : 100;
     var html = '<div class="dd-game">';
-    // Top: character summary + status summary (always visible)
+    // Top: character summary + status summary (always visible, incl. XP)
     html += '<div class="dd-summary">' + avatarHtml('', true) +
       '<div class="dd-summary-main"><div class="dd-summary-name"><b>' + esc(ch.name) + '</b>' +
       '<span>' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</span></div>' +
       '<div class="dd-summary-hp"><span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + '</span>' + hpBar(ch.hp, ch.maxHp) +
       '<span>' + t('ac') + ' ' + ch.ac + '</span></div>' +
+      '<div class="dd-xp"><span>⭐ XP ' + sXp + (sNextXp ? ' / ' + sNextXp : ' · MAX') +
+      (canLevelUp(ch) ? ' ⬆️' : '') + '</span>' +
+      '<div class="dd-xpbar"><i style="width:' + sXpPct + '%"></i></div></div>' +
       (cond ? '<div class="dd-summary-cond">' + t('conditions') + ': ' + esc(cond) + '</div>' : '') +
       '</div></div>' + dmStatusHtml();
     // Tab content (scrolls internally; page itself does not)
@@ -910,19 +917,14 @@
               '</b><span>' + esc(lang === 'ko' ? (def.descKo || def.descEn || '') : (def.descEn || def.descKo || '')) + '</span></div>';
           }).join('') : '<p class="dd-empty">' + t('noFeats') + '</p>') + '</div>';
       } else {
-        var lvl = levelOf(ch), xp = xpOf(ch);
-        var nextXp = lvl < 20 ? XP_TABLE[lvl] : null;
-        var xpPct = nextXp ? Math.max(0, Math.min(100, Math.round(
-          (xp - XP_TABLE[lvl-1]) / (nextXp - XP_TABLE[lvl-1]) * 100))) : 100;
+        var lvl = levelOf(ch);
         html += '<div class="dd-card dd-char">' +
           '<div class="dd-stats">' + ABILITIES.map(function (ab) {
             var v = (ch.abilities || {})[ab] || 10;
             var mod = Math.floor((v - 10) / 2);
             return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
               (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-          }).join('') + '</div>' +
-          '<div class="dd-xp"><span>⭐ XP ' + xp + (nextXp ? ' / ' + nextXp : ' · MAX') + '</span>' +
-          '<div class="dd-xpbar"><i style="width:' + xpPct + '%"></i></div></div>';
+          }).join('') + '</div>';
         if (canLevelUp(ch) && !levelUpOpen) {
           html += '<button class="dd-btn dd-levelup-btn" id="levelUpBtn">⬆️ ' +
             t('levelUp') + ' → ' + t('level') + ' ' + (lvl + 1) + '</button>';
