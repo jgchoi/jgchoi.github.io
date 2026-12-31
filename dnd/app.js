@@ -210,18 +210,15 @@
     return '<div class="dd-hpbar"><i style="width:' + pct + '%"></i></div>';
   }
 
-  // Bilingual lines: English prominent, Korean smaller below.
-  // Accepts {en, ko} objects or plain strings (legacy).
+  // Chat/DM text shows ONLY the player's chosen language, even if the
+  // player typed in the other one. Falls back to the other language
+  // only when the chosen-language text is missing entirely.
   function biHtml(en, ko, bold) {
-    var wrap = function (txt, cls) {
-      var inner = esc(txt);
-      if (bold) inner = '<b>' + inner + '</b>';
-      return '<div class="' + cls + '">' + inner + '</div>';
-    };
-    var out = '';
-    if (en) out += wrap(en, 'dd-bi-en');
-    if (ko && ko !== en) out += wrap(ko, 'dd-bi-ko');
-    return out;
+    var txt = lang === 'ko' ? (ko || en) : (en || ko);
+    if (!txt) return '';
+    var inner = esc(txt);
+    if (bold) inner = '<b>' + inner + '</b>';
+    return '<div class="dd-bi-en">' + inner + '</div>';
   }
   // Dice only when Emma asks: meta.diceRequest {pid|'all', die, reasonEn,
   // reasonKo, at, dc?, ability?, proficient?, skillEn?, skillKo?}
@@ -613,7 +610,7 @@
         narrAt[l.at] = true;
         items.push({ kind: 'emma', en: l.text || '', ko: l.textKo || '', at: l.at || 0, id: 'l' + id });
       } else {
-        items.push({ kind: 'sys', text: l.text || l.textKo, at: l.at || 0, id: 'l' + id });
+        items.push({ kind: 'sys', text: lang === 'ko' ? (l.textKo || l.text) : (l.text || l.textKo), at: l.at || 0, id: 'l' + id });
       }
     });
     var n = state.narration;
@@ -772,15 +769,16 @@
           t('levelUp') + ' → ' + t('level') + ' ' + (lvl + 1) + '</button>';
       }
       if (levelUpOpen && canLevelUp(ch)) html += levelUpPanelHtml(ch);
+      html += '</div>';
+    } else if (tab === 'feats') {
       var myFeats = ch.feats || [];
-      html += '<div class="dd-label">🌟 ' + t('feats') + '</div>' +
+      html += '<div class="dd-card"><h3>🌟 ' + t('feats') + '</h3>' +
         (myFeats.length ? myFeats.map(function (f) {
           var def = featById(f.id) || f;
           return '<div class="dd-feat"><b>' + (def.icon || '🌟') + ' ' +
             esc(lang === 'ko' ? (def.nameKo || def.nameEn) : (def.nameEn || def.nameKo)) +
-            '</b><span>' + esc(lang === 'ko' ? (def.descKo || '') : (def.descEn || '')) + '</span></div>';
-        }).join('') : '<p class="dd-empty">' + t('noFeats') + '</p>');
-      html += '</div>';
+            '</b><span>' + esc(lang === 'ko' ? (def.descKo || def.descEn || '') : (def.descEn || def.descKo || '')) + '</span></div>';
+        }).join('') : '<p class="dd-empty">' + t('noFeats') + '</p>') + '</div>';
     } else if (tab === 'log') {
       html += '<div class="dd-chatfeed full" id="logFeed">' +
         chatFeedHtml(chatItems(), true) + '</div>';
@@ -824,7 +822,7 @@
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
       '<button id="sendBtn">' + t('send') + '</button></div></div>';
     html += '<nav class="dd-tabbar">' +
-      [['character','🧑',t('sheet')],['inventory','🎒',t('inventory')],['log','💬',t('logTab')],['settings','⚙️',t('settings')]].map(function (x) {
+      [['character','🧑',t('sheet')],['feats','🌟',t('feats')],['inventory','🎒',t('inventory')],['log','💬',t('logTab')],['settings','⚙️',t('settings')]].map(function (x) {
         return '<button class="dd-tab' + (tab === x[0] ? ' sel' : '') + '" data-tab="' + x[0] + '">' +
           '<span class="dd-tabicon">' + x[1] + '</span><span>' + x[2] + '</span></button>';
       }).join('') + '</nav>';
