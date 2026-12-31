@@ -192,3 +192,23 @@ html,body{height:100%;overflow:hidden}
 .dd-segment{display:flex;gap:6px;background:rgba(0,0,0,.45);border:1px solid rgba(232,182,76,.3);border-radius:14px;padding:5px;margin-bottom:10px}
 .dd-seg{flex:1;padding:9px 4px;border:none;border-radius:10px;background:transparent;color:#cbbd9d;font-size:14px;font-weight:700;cursor:pointer}
 .dd-seg.sel{background:rgba(232,182,76,.2);color:#e8b64c}
+
+/* Equipment slots + item/skill thumbnails (image, else slot placeholder) */
+.dd-slotgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dd-slot{display:flex;flex-direction:column;align-items:center;gap:3px;background:rgba(0,0,0,.3);border:1px solid rgba(232,182,76,.22);border-radius:12px;padding:8px 5px;min-height:112px;text-align:center}
+.dd-slot.empty{opacity:.45;border-style:dashed}
+.dd-slotlabel{font-size:11px;font-weight:700;color:#cbbd9d;letter-spacing:.04em}
+.dd-slotname{font-size:12.5px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
+.dd-slotname.dim{color:#9c8f74}
+.dd-slotdesc{font-size:11px;line-height:1.35;color:#cbbd9d;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dd-thumb{position:relative;flex-shrink:0;width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(232,182,76,.3);display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden}
+.dd-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dd-thumb.pending span{animation:dd-dot 1.2s ease-in-out infinite}
+.dd-qty{position:absolute;right:2px;bottom:2px;z-index:1;background:rgba(0,0,0,.72);color:#f4d98c;font-size:11px;font-weight:900;border-radius:999px;padding:0 6px;line-height:1.5}
+.dd-subhead{margin-top:14px}
+.dd-itemlist{display:flex;flex-direction:column;gap:8px}
+.dd-itemrow{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.3);border-radius:12px;padding:8px 10px}
+.dd-itemrow .dd-thumb{width:46px;height:46px;font-size:23px}
+.dd-itemmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dd-itemmain b{font-size:14.5px;overflow-wrap:break-word}
+.dd-itemmain span{font-size:12.5px;line-height:1.4;color:#cbbd9d;overflow-wrap:break-word}

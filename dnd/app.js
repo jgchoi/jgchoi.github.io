@@ -67,6 +67,147 @@
   }
   var levelUpOpen=false, asiPicks=[], featPick=null;
 
+  // ---- Items & skills -------------------------------------------------
+  // DM stores character.equipment / character.inventory items and
+  // character.skills as {name, nameKo?, slot?, image?, desc?, qty?}.
+  // Accept defensively: arrays or Firebase object maps, string items,
+  // image/imageUrl/photo/img/icon fields, slot synonyms, desc variants.
+  var SLOTS = [['weapon','⚔️'],['shield','🛡️'],['head','🪖'],['body','🦺'],
+    ['hands','🧤'],['feet','🥾'],['ring','💍'],['neck','📿'],['misc','🎒']];
+  var SLOT_ICON = {};
+  SLOTS.forEach(function (s) { SLOT_ICON[s[0]] = s[1]; });
+  var SLOT_ALIAS = { mainhand:'weapon', main_hand:'weapon', weapon:'weapon',
+    offhand:'shield', off_hand:'shield', shield:'shield',
+    helmet:'head', hat:'head', head:'head', helm:'head',
+    armor:'body', armour:'body', chest:'body', torso:'body', body:'body', robe:'body',
+    glove:'hands', gloves:'hands', hand:'hands', hands:'hands', gauntlets:'hands',
+    boot:'feet', boots:'feet', shoes:'feet', foot:'feet', feet:'feet',
+    ring:'ring', necklace:'neck', amulet:'neck', neck:'neck', pendant:'neck',
+    misc:'misc', other:'misc', bag:'misc', backpack:'misc', consumable:'misc' };
+  function asList(v, keyIsSlot) {
+    if (!v) return [];
+    if (Array.isArray(v)) return v.filter(function (x) { return x != null; });
+    if (typeof v === 'object') return Object.keys(v).map(function (k) {
+      var it = v[k];
+      if (keyIsSlot && it && typeof it === 'object' && !it.slot && SLOT_ALIAS[k.toLowerCase()])
+        return Object.assign({ slot: k }, it);
+      return it;
+    }).filter(function (x) { return x != null; });
+    return [v];
+  }
+  function itemName(it) {
+    if (typeof it === 'string') return it;
+    if (!it) return '';
+    return (lang === 'ko'
+      ? (it.nameKo || it.name || it.nameEn)
+      : (it.nameEn || it.name || it.nameKo)) || it.item || it.title || it.label || '';
+  }
+  function itemDesc(it) {
+    if (!it || typeof it !== 'object') return '';
+    return (lang === 'ko'
+      ? (it.descKo || it.desc || it.descEn)
+      : (it.descEn || it.desc || it.descKo)) || it.description || it.detail || '';
+  }
+  function itemQty(it) {
+    if (!it || typeof it !== 'object') return 1;
+    var q = Number(it.qty != null ? it.qty
+      : it.count != null ? it.count
+      : it.quantity != null ? it.quantity : it.amount);
+    return isFinite(q) && q > 0 ? q : 1;
+  }
+  function itemImage(it) {
+    if (!it || typeof it !== 'object') return '';
+    var fields = [it.image, it.imageUrl, it.photo, it.img, it.icon];
+    for (var i = 0; i < fields.length; i++) {
+      var s = fields[i];
+      if (typeof s !== 'string' || s.length > 600000) continue;
+      if (/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
+      if (/^https?:\/\/[^\s"'<>]+$/.test(s)) return s;
+    }
+    return '';
+  }
+  function itemEmoji(it, fallback) {
+    var icon = it && typeof it === 'object' ? it.icon : '';
+    if (typeof icon === 'string' && icon && icon.length <= 8 &&
+        !/^(data:|https?:)/.test(icon) && icon.indexOf('<') < 0) return icon;
+    return fallback;
+  }
+  function slotOf(it) {
+    var raw = it && typeof it === 'object'
+      ? String(it.slot || it.type || it.category || '').toLowerCase().replace(/[\s-]/g, '_')
+      : '';
+    if (SLOT_ALIAS[raw]) return SLOT_ALIAS[raw];
+    var n = itemName(it).toLowerCase();
+    var guess = [
+      ['shield', /shield|방패/], ['head', /helmet|helm|hat|투구|모자|헬멧/],
+      ['hands', /glove|gauntlet|장갑/], ['feet', /boot|shoe|신발|장화/],
+      ['ring', /\bring\b|반지/], ['neck', /necklace|amulet|pendant|목걸이/],
+      ['body', /armor|armour|robe|갑옷|로브|흉갑/],
+      ['weapon', /sword|blade|dagger|bow|staff|wand|axe|spear|mace|검|활|지팡이|도끼|창|단검/]
+    ];
+    for (var i = 0; i < guess.length; i++) if (guess[i][1].test(n)) return guess[i][0];
+    return 'misc';
+  }
+  function thumbHtml(it, fallbackIcon) {
+    var img = itemImage(it), qty = itemQty(it);
+    var pending = !img && it && typeof it === 'object' &&
+      (it.imagePending || it.pending || it.generating ||
+       it.imageStatus === 'pending' || it.imageStatus === 'generating');
+    return '<div class="dd-thumb' + (pending ? ' pending' : '') + '">' +
+      '<span>' + esc(itemEmoji(it, fallbackIcon)) + '</span>' +
+      (img ? '<img alt="" loading="lazy" src="' + esc(img) + '" onerror="this.remove()">' : '') +
+      (qty > 1 ? '<b class="dd-qty">×' + qty + '</b>' : '') + '</div>';
+  }
+  function itemRowHtml(it, fallbackIcon) {
+    var desc = itemDesc(it);
+    return '<div class="dd-itemrow">' + thumbHtml(it, fallbackIcon) +
+      '<div class="dd-itemmain"><b>' + esc(itemName(it)) + '</b>' +
+      (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div></div>';
+  }
+  function equipmentHtml(ch) {
+    var equipped = asList(ch.equipment, true), bag = [];
+    asList(ch.inventory, false).forEach(function (it) {
+      if (it && typeof it === 'object' && it.equipped) equipped.push(it);
+      else bag.push(it);
+    });
+    var bySlot = {}, extra = [];
+    equipped.forEach(function (it) {
+      var slot = slotOf(it);
+      if (!bySlot[slot]) bySlot[slot] = it; else extra.push(it);
+    });
+    var grid = SLOTS.map(function (s) {
+      var slot = s[0], it = bySlot[slot];
+      var label = '<div class="dd-slotlabel">' + esc(t('slot' +
+        slot.charAt(0).toUpperCase() + slot.slice(1))) + '</div>';
+      if (!it) return '<div class="dd-slot empty">' + label +
+        '<div class="dd-thumb"><span>' + s[1] + '</span></div>' +
+        '<div class="dd-slotname dim">—</div></div>';
+      var desc = itemDesc(it);
+      return '<div class="dd-slot">' + label + thumbHtml(it, s[1]) +
+        '<div class="dd-slotname">' + esc(itemName(it)) + '</div>' +
+        (desc ? '<div class="dd-slotdesc">' + esc(desc) + '</div>' : '') + '</div>';
+    }).join('');
+    var rest = extra.concat(bag);
+    return '<div class="dd-card"><h3>🎒 ' + t('equipment') + '</h3>' +
+      '<div class="dd-slotgrid">' + grid + '</div>' +
+      (rest.length
+        ? '<h3 class="dd-subhead">🎒 ' + t('inventory') + '</h3><div class="dd-itemlist">' +
+          rest.map(function (it) { return itemRowHtml(it, SLOT_ICON[slotOf(it)]); }).join('') + '</div>'
+        : (equipped.length ? '' : '<p class="dd-empty">' + t('invEmpty') + '</p>')) +
+      '</div>';
+  }
+  function skillsHtml(ch) {
+    var skills = asList(ch.skills || ch.skillList, false);
+    return '<h3>✨ ' + t('skills') + '</h3>' +
+      (skills.length
+        ? '<div class="dd-itemlist">' + skills.map(function (sk) {
+            return itemRowHtml(sk, '✨');
+          }).join('') + '</div>'
+        : '<p class="dd-empty">' + t('noSkills') + '</p>');
+  }
+  // Test hook: lets a local harness render equipment/skills without a room.
+  window.DD_TEST = { equipmentHtml: equipmentHtml, skillsHtml: skillsHtml };
+
   function buildCharacter(name, race, klass) {
     var info = CLASS_INFO[klass];
     var abilities = {};
@@ -753,20 +894,15 @@
     if (tab === 'character') {
       // Character sheet: segmented Stats / Equipment / Feats
       html += '<div class="dd-segment">' +
-        [['stats','📊',t('stats')],['equipment','🎒',t('equipment')],['feats','🌟',t('feats')]].map(function (x) {
+        [['stats','📊',t('stats')],['equipment','🎒',t('equipment')],['feats','✨',t('skillsFeats')]].map(function (x) {
           return '<button class="dd-seg' + (charSeg === x[0] ? ' sel' : '') + '" data-seg="' + x[0] + '">' + x[1] + ' ' + x[2] + '</button>';
         }).join('') + '</div>';
       if (charSeg === 'equipment') {
-        var inv = (ch.equipment || []).concat(ch.inventory || []);
-        html += '<div class="dd-card"><h3>🎒 ' + t('equipment') + '</h3>' +
-          (inv.length ? '<div class="dd-inv">' + inv.map(function (it) {
-            var name = typeof it === 'string' ? it : (it.name || it.item || JSON.stringify(it));
-            var qty = (it && it.qty) ? ' ×' + it.qty : '';
-            return '<div class="dd-invitem">🎒 ' + esc(name) + esc(qty) + '</div>';
-          }).join('') + '</div>' : '<p class="dd-empty">' + t('invEmpty') + '</p>') + '</div>';
+        html += equipmentHtml(ch);
       } else if (charSeg === 'feats') {
         var myFeats = ch.feats || [];
-        html += '<div class="dd-card"><h3>🌟 ' + t('feats') + '</h3>' +
+        html += '<div class="dd-card">' + skillsHtml(ch) +
+          '<h3 class="dd-subhead">🌟 ' + t('feats') + '</h3>' +
           (myFeats.length ? myFeats.map(function (f) {
             var def = featById(f.id) || f;
             return '<div class="dd-feat"><b>' + (def.icon || '🌟') + ' ' +
