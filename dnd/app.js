@@ -1273,7 +1273,14 @@
     var leaveBtn = document.getElementById('leaveBtn');
     if (leaveBtn) leaveBtn.onclick = showLeaveConfirm;
     app.querySelectorAll('[data-tab]').forEach(function (b) {
-      b.onclick = function () { tab = b.getAttribute('data-tab'); renderGame(); };
+      b.onclick = function () {
+        tab = b.getAttribute('data-tab');
+        if (tab === 'log') {
+          var toast = document.getElementById('sentToast');
+          if (toast) toast.remove();
+        }
+        renderGame();
+      };
     });
     app.querySelectorAll('[data-seg]').forEach(function (b) {
       b.onclick = function () {
@@ -1401,9 +1408,12 @@
   }
   // Own-message feedback: the sent text floats up above the input and
   // fades out, so sending is visible even though the feed lives in Log.
+  // In the Log tab the message itself is already visible in the feed,
+  // so no toast there.
   function showSentToast(text) {
     var old = document.getElementById('sentToast');
     if (old) old.remove();
+    if (tab === 'log') return;
     var el = document.createElement('div');
     el.id = 'sentToast';
     el.className = 'dd-sent-toast';
