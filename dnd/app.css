@@ -159,11 +159,22 @@ html,body{height:100%;overflow:hidden}
 .dd-chatfeed.mini{max-height:32dvh;padding:10px;background:rgba(0,0,0,.28);border:1px solid rgba(232,182,76,.22);border-radius:16px}
 .dd-chatfeed.full{padding:2px 2px 6px}
 .dd-chatfeed .dd-empty{padding:14px 0}
-.dd-chat-row{display:flex;align-items:flex-end;gap:6px;max-width:100%}
+.dd-chat-row{display:flex;max-width:100%}
 .dd-chat-row.mine{flex-direction:row-reverse}
-.dd-chat-col{display:flex;flex-direction:column;max-width:82%;min-width:0}
+.dd-chat-col{display:flex;flex-direction:column;max-width:88%;min-width:0}
 .dd-chat-row.mine .dd-chat-col{align-items:flex-end}
-.dd-chat-name{font-size:11.5px;color:#cbbd9d;font-weight:700;margin:0 4px 2px}
+.dd-chat-head{display:flex;align-items:center;gap:6px;margin-bottom:3px;max-width:100%}
+.dd-chat-row.mine .dd-chat-head{flex-direction:row-reverse}
+.dd-chat-ava{flex-shrink:0;width:34px;height:34px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);border:1.5px solid rgba(232,182,76,.45);font-size:17px}
+.dd-chat-ava img{width:100%;height:100%;object-fit:cover}
+.dd-chat-ava.dm{border-color:rgba(232,182,76,.8);background:rgba(232,182,76,.15)}
+.dd-chat-name{font-size:12.5px;color:#cbbd9d;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-bubblewrap{display:flex;align-items:flex-end;gap:6px;max-width:100%;margin-left:40px}
+.dd-chat-row.mine .dd-bubblewrap{flex-direction:row-reverse;margin-left:0;margin-right:40px}
+.dd-chat-dice{align-self:center;text-align:center;max-width:92%;padding:8px 16px;border-radius:14px;background:rgba(232,182,76,.10);border:1.5px solid rgba(232,182,76,.45);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
+.dd-chat-dice.ok{border-color:rgba(94,201,122,.75)}
+.dd-chat-dice.fail{border-color:rgba(224,92,92,.75)}
+.dd-dice-who{font-size:12px;color:#cbbd9d;font-weight:700;margin-bottom:2px}
 .dd-bubble{padding:8px 12px;border-radius:18px;border-bottom-left-radius:6px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.10);font-size:15px;line-height:1.45;overflow-wrap:break-word;white-space:pre-wrap}
 .dd-chat-row.mine .dd-bubble{background:linear-gradient(180deg,#eec25e,#dfa93c);color:#241a10;border:none;border-radius:18px;border-bottom-right-radius:6px;font-weight:600}
 .dd-bubble .dd-bi-en{font-size:15px;line-height:1.5}

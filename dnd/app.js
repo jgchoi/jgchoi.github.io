@@ -1048,6 +1048,14 @@
     if (d.die === 20 && d.result === 1) line += ' 💀';
     return (skill ? '<div class="dd-chat-skill">' + esc(skill) + '</div>' : '') + line;
   }
+  function chatAvatarHtml(it) {
+    if (it.kind === 'emma') return '<span class="dd-chat-ava dm">🧙</span>';
+    var p = (state.players || {})[it.pid];
+    if (validPhoto(p)) {
+      return '<span class="dd-chat-ava"><img alt="" src="' + p.photo + '"></span>';
+    }
+    return '<span class="dd-chat-ava">👤</span>';
+  }
   function chatItemHtml(it, showDate, prevAt) {
     var html = '';
     if (showDate && it.at) {
@@ -1061,16 +1069,27 @@
       return html + '<div class="dd-chat-sys">' + esc(it.text) +
         ' <span class="dd-chat-time">' + chatTime(it.at) + '</span></div>';
     }
+    // Dice results are a centered notice, whoever rolled them.
+    if (it.kind === 'dice') {
+      var d = it.dice || {};
+      var cls = d.success === true ? ' ok' : d.success === false ? ' fail' : '';
+      return html + '<div class="dd-chat-dice' + cls + '">' +
+        '<div class="dd-dice-who">' + esc(nameOf(it.pid)) +
+        ' <span class="dd-chat-time">' + chatTime(it.at) + '</span></div>' +
+        diceBubbleHtml(d) + '</div>';
+    }
+    // Group-chat layout: DM and other players on the left, my own
+    // messages on the right; avatar + nickname above the bubble.
     var mine = it.pid && it.pid === uid;
-    var name = it.kind === 'emma' ? '🧙 ' + t('narration') : (mine ? '' : esc(nameOf(it.pid)));
-    var body = it.kind === 'emma' ? biHtml(it.en, it.ko)
-      : it.kind === 'dice' ? diceBubbleHtml(it.dice)
-      : esc(it.text);
+    var name = it.kind === 'emma' ? t('narration') : esc(nameOf(it.pid));
+    var body = it.kind === 'emma' ? biHtml(it.en, it.ko) : esc(it.text);
     return html + '<div class="dd-chat-row' + (mine ? ' mine' : '') + '">' +
       '<div class="dd-chat-col">' +
-      (name ? '<div class="dd-chat-name">' + name + '</div>' : '') +
-      '<div class="dd-bubble' + (it.kind === 'dice' ? ' dice' : '') + '">' + body + '</div>' +
-      '</div><span class="dd-chat-time">' + chatTime(it.at) + '</span></div>';
+      '<div class="dd-chat-head">' + chatAvatarHtml(it) +
+      '<span class="dd-chat-name">' + name + '</span></div>' +
+      '<div class="dd-bubblewrap"><div class="dd-bubble">' + body + '</div>' +
+      '<span class="dd-chat-time">' + chatTime(it.at) + '</span></div>' +
+      '</div></div>';
   }
   function chatFeedHtml(items, showDate) {
     if (!items.length) return '<p class="dd-empty">' + t('chatEmpty') + '</p>';
