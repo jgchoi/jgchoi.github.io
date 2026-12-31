@@ -49,9 +49,9 @@
   var db = firebase.database();
   var uid = null, roomCode = '5144', roomRef = null, myName = '', accountId = '', kicked = false, joined = false;
   var FIXED_ROOM = '5144';
-  var state = { meta: null, players: {}, dice: {} };
+  var state = { meta: null, players: {}, dice: {}, declarations: {}, log: {}, narration: null };
   var draft = { race: 'human', class: 'fighter' };
-  var tab = 'character';
+  var tab = 'character', lastTab = 'character';
 
   function langBtn() {
     return '<button class="dd-lang" id="langBtn">' + (lang === 'en' ? '한글' : 'English') + '</button>';
@@ -126,9 +126,9 @@
   }
 
   function listen() {
-    ['meta', 'players', 'dice'].forEach(function (key) {
+    ['meta', 'players', 'dice', 'declarations', 'log', 'narration'].forEach(function (key) {
       roomRef.child(key).on('value', function (snap) {
-        state[key] = snap.val() || (key === 'meta' ? null : {});
+        state[key] = snap.val() || (key === 'meta' || key === 'narration' ? null : {});
         if (key === 'meta' && state.meta && state.meta.kicked && state.meta.kicked[uid]) kicked = true;
         render();
       });
@@ -225,19 +225,21 @@
       abilityMod: abilityMod, profBonus: profBonus,
       modifier: ability ? abilityMod + profBonus : 0 };
   }
-  // "DC 13 · WIS +3 (ability +1 · proficiency +2)" line for the roll bar
-  // and the dice overlay; empty when Emma set neither DC nor ability.
-  function diceMetaHtml(req, calc) {
-    var parts = [];
-    var skill = lang === 'ko' ? (req.skillKo || req.skillEn) : (req.skillEn || req.skillKo);
-    if (skill) parts.push(esc(skill));
-    if (calc.dc != null) parts.push('<b>DC ' + calc.dc + '</b>');
-    if (calc.ability) {
-      var breakdown = t('abilityWord') + ' ' + signed(calc.abilityMod);
-      if (calc.proficient) breakdown += ' · ' + t('proficiency') + ' ' + signed(calc.profBonus);
-      parts.push('<b>' + t(calc.ability) + ' ' + signed(calc.modifier) + '</b> (' + breakdown + ')');
+  // Dice info as short emoji tags, same set as the dashboard:
+  // [🎲 d20] [🎯 DC 13] [(Dex +3) ⭐] — ⭐ = proficiency included.
+  var ABILITY_TAG = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+  function diceTagsHtml(die, dc, ability, modifier, proficient) {
+    var tags = ['<span class="dd-tag">🎲 d' + die + '</span>'];
+    if (dc != null) tags.push('<span class="dd-tag">🎯 DC ' + dc + '</span>');
+    if (ability && ABILITY_TAG[ability]) {
+      tags.push('<span class="dd-tag">(' + ABILITY_TAG[ability] + ' ' + signed(modifier) + ')' +
+        (proficient ? ' ⭐' : '') + '</span>');
     }
-    return parts.length ? '<div class="dd-roll-meta">' + parts.join(' · ') + '</div>' : '';
+    return '<span class="dd-tags">' + tags.join('') + '</span>';
+  }
+  function diceMetaHtml(req, calc) {
+    return '<div class="dd-roll-meta">' +
+      diceTagsHtml(req.die, calc.dc, calc.ability, calc.modifier, calc.proficient) + '</div>';
   }
 
   // Dice shapes from the approved mockup (dice-mockup.html).
@@ -328,12 +330,13 @@
       var sub = document.getElementById('diceSub');
       var verdict = document.getElementById('diceVerdict');
       big.textContent = total;
-      sub.textContent = (calc.ability || calc.dc != null)
-        ? '🎲 ' + result + (calc.modifier >= 0 ? ' + ' + calc.modifier : ' - ' + Math.abs(calc.modifier)) + ' = ' + total
+      sub.innerHTML = calc.ability
+        ? '🎲 ' + result + ' <span class="dd-tag">(' + ABILITY_TAG[calc.ability] + ' ' +
+          signed(calc.modifier) + ')' + (calc.proficient ? ' ⭐' : '') + '</span> = ' + total
         : '🎲 d' + sides;
       var verdictHtml = '';
       if (calc.dc != null) {
-        verdictHtml += '<span class="' + (success ? 'ok' : 'bad') + '">DC ' + calc.dc + ' · ' +
+        verdictHtml += '<span class="' + (success ? 'ok' : 'bad') + '">' +
           (success ? '✅ ' + t('success') : '❌ ' + t('fail')) + '</span>';
       }
       if (crit) verdictHtml += (verdictHtml ? ' · ' : '') + '<span class="crit">✨ ' + t('crit') + '</span>';
@@ -396,6 +399,7 @@
         pid: uid, die: req.die, result: result, modifier: calc.modifier,
         ability: calc.ability || null, proficient: !!calc.proficient,
         dc: calc.dc != null ? calc.dc : null, total: total, success: success,
+        skillEn: req.skillEn || null, skillKo: req.skillKo || null,
         requestAt: req.at, at: Date.now()
       });
     });
@@ -497,10 +501,8 @@
   }
   function dmStatusHtml() {
     dmStatus = deriveDmStatus();
-    var detail = lang === 'ko' ? (dmStatus.detailKo || dmStatus.detailEn) : (dmStatus.detailEn || dmStatus.detailKo);
     return '<div class="dd-statuschip ' + dmStatus.state + '" role="status">' +
       '<i class="dd-statusdot"></i><span>' + esc(dmStatusLabel(dmStatus)) + '</span>' +
-      (detail ? '<span class="dd-statusdetail">' + esc(detail) + '</span>' : '') +
       '<span class="dd-statuselapsed" id="dmStatusElapsed">' + esc(dmElapsedText(dmStatus)) + '</span></div>';
   }
   // Tick only the elapsed text so typing/focus in the declare box survives.
@@ -552,11 +554,102 @@
     };
   }
 
+
+  // Chat feed: declarations + Emma narration + dice + system log, one
+  // chronological stream. Narration node dedupes against its log copy
+  // (same at); the bottom module shows the latest 5, Log tab shows all.
+  function chatItems() {
+    var items = [];
+    Object.keys(state.declarations || {}).forEach(function (id) {
+      var d = state.declarations[id];
+      if (d && d.text) items.push({ kind: 'msg', pid: d.pid, text: d.text, at: d.at || 0, id: 'd' + id });
+    });
+    Object.keys(state.dice || {}).forEach(function (id) {
+      var d = state.dice[id];
+      if (d && d.die) items.push({ kind: 'dice', pid: d.pid, dice: d, at: d.at || 0, id: 'r' + id });
+    });
+    var narrAt = {};
+    Object.keys(state.log || {}).forEach(function (id) {
+      var l = state.log[id];
+      if (!l || !(l.text || l.textKo)) return;
+      if (l.kind === 'narration') {
+        narrAt[l.at] = true;
+        items.push({ kind: 'emma', en: l.text || '', ko: l.textKo || '', at: l.at || 0, id: 'l' + id });
+      } else {
+        items.push({ kind: 'sys', text: l.text || l.textKo, at: l.at || 0, id: 'l' + id });
+      }
+    });
+    var n = state.narration;
+    if (n && (n.en || n.ko || n.text) && !narrAt[n.at]) {
+      items.push({ kind: 'emma', en: n.en || n.text || '', ko: n.ko || '', at: n.at || 0, id: 'narr' });
+    }
+    items.sort(function (a, b) { return a.at - b.at || (a.id < b.id ? -1 : 1); });
+    return items;
+  }
+  function chatTime(at) {
+    if (!at) return '';
+    var d = new Date(at);
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function diceBubbleHtml(d) {
+    var total = d.total != null ? d.total : d.result + (d.modifier || 0);
+    var skill = lang === 'ko' ? (d.skillKo || d.skillEn) : (d.skillEn || d.skillKo);
+    var line = '🎲 <b>' + total + '</b> <span class="dd-dice-eq">' + d.result +
+      (d.ability && ABILITY_TAG[d.ability]
+        ? ' <span class="dd-tag">(' + ABILITY_TAG[d.ability] + ' ' + signed(d.modifier || 0) + ')' +
+          (d.proficient ? ' ⭐' : '') + '</span>'
+        : '') + '</span>';
+    if (d.dc != null) {
+      line += ' <span class="dd-tag">🎯 DC ' + d.dc + '</span>' +
+        (d.success != null ? ' ' + (d.success ? '✅' : '❌') : '');
+    }
+    if (d.die === 20 && d.result === 20) line += ' ✨';
+    if (d.die === 20 && d.result === 1) line += ' 💀';
+    return (skill ? '<div class="dd-chat-skill">' + esc(skill) + '</div>' : '') + line;
+  }
+  function chatItemHtml(it, showDate, prevAt) {
+    var html = '';
+    if (showDate && it.at) {
+      var day = new Date(it.at).toDateString();
+      if (!prevAt || new Date(prevAt).toDateString() !== day) {
+        html += '<div class="dd-chat-date">' + esc(new Date(it.at).toLocaleDateString(
+          lang === 'ko' ? 'ko-KR' : 'en-CA', { month: 'short', day: 'numeric', weekday: 'short' })) + '</div>';
+      }
+    }
+    if (it.kind === 'sys') {
+      return html + '<div class="dd-chat-sys">' + esc(it.text) +
+        ' <span class="dd-chat-time">' + chatTime(it.at) + '</span></div>';
+    }
+    var mine = it.pid && it.pid === uid;
+    var name = it.kind === 'emma' ? '🧙 ' + t('narration') : (mine ? '' : esc(nameOf(it.pid)));
+    var body = it.kind === 'emma' ? biHtml(it.en, it.ko)
+      : it.kind === 'dice' ? diceBubbleHtml(it.dice)
+      : esc(it.text);
+    return html + '<div class="dd-chat-row' + (mine ? ' mine' : '') + '">' +
+      '<div class="dd-chat-col">' +
+      (name ? '<div class="dd-chat-name">' + name + '</div>' : '') +
+      '<div class="dd-bubble' + (it.kind === 'dice' ? ' dice' : '') + '">' + body + '</div>' +
+      '</div><span class="dd-chat-time">' + chatTime(it.at) + '</span></div>';
+  }
+  function chatFeedHtml(items, showDate) {
+    if (!items.length) return '<p class="dd-empty">' + t('chatEmpty') + '</p>';
+    return items.map(function (it, i) {
+      return chatItemHtml(it, showDate, i ? items[i - 1].at : 0);
+    }).join('');
+  }
+
   function renderGame() {
     var m = me(), ch = m.character, meta = state.meta || {};
-    var turn = meta.turn || null;
     var prev = document.getElementById('declareInput');
     var prevVal = prev ? prev.value : '';
+    var prevFocus = !!(prev && document.activeElement === prev);
+    function scrollState(id) {
+      var el = document.getElementById(id);
+      if (!el) return null;
+      return { top: el.scrollTop,
+        nearBottom: el.scrollHeight - el.scrollTop - el.clientHeight < 60 };
+    }
+    var prevMini = scrollState('miniFeed'), prevPage = scrollState('tabPage');
     var cond = (ch.conditions || []).join(', ');
     var html = '<div class="dd-game">';
     // Top: character summary + status summary (always visible)
@@ -566,24 +659,20 @@
       '<div class="dd-summary-hp"><span>' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + '</span>' + hpBar(ch.hp, ch.maxHp) +
       '<span>' + t('ac') + ' ' + ch.ac + '</span></div>' +
       (cond ? '<div class="dd-summary-cond">' + t('conditions') + ': ' + esc(cond) + '</div>' : '') +
-      '</div>' +
-      (turn ? '<div class="dd-turnchip' + (turn === uid ? ' mine' : '') + '">' +
-        (turn === uid ? t('yourTurn') : t('turnOf') + ': ' + esc(nameOf(turn))) + '</div>' : '') +
-      '</div>' + dmStatusHtml();
+      '</div></div>' + dmStatusHtml();
     // Tab content (scrolls internally; page itself does not)
-    html += '<div class="dd-tabpage">';
+    html += '<div class="dd-tabpage" id="tabPage">';
     if (tab === 'character') {
-      html += '<div class="dd-card dd-char"><div class="dd-charhead">' + avatarHtml('big') +
-        '<h3>' + esc(ch.name) + ' · ' + t(ch.race) + ' ' + t(ch.class) + ' · ' + t('level') + ' ' + ch.level + '</h3></div>' +
+      html += '<div class="dd-card dd-char">' +
         '<div class="dd-stats">' + ABILITIES.map(function (ab) {
           var v = (ch.abilities || {})[ab] || 10;
           var mod = Math.floor((v - 10) / 2);
           return '<div class="dd-stat"><b>' + v + '</b><span>' + t(ab) + ' (' +
             (mod >= 0 ? '+' : '') + mod + ')</span></div>';
-        }).join('') + '</div>' +
-        '<div class="dd-charline">' + t('hp') + ' ' + ch.hp + '/' + ch.maxHp + ' · ' + t('ac') + ' ' + ch.ac +
-        ' · ' + t('conditions') + ': ' + esc(cond || t('none')) + '</div>' +
-        '</div>';
+        }).join('') + '</div></div>';
+    } else if (tab === 'log') {
+      html += '<div class="dd-chatfeed full" id="logFeed">' +
+        chatFeedHtml(chatItems(), true) + '</div>';
     } else if (tab === 'inventory') {
       var inv = ch.inventory || [];
       html += '<div class="dd-card"><h3>' + t('inventory') + '</h3>' +
@@ -613,12 +702,18 @@
         diceMetaHtml(req, diceCalc(req)) + '</div>' +
         '<button class="dd-rollbtn" id="rollBtn">🎲 d' + req.die + ' ' + t('roll') + '</button></div>';
     }
-    // Chat input fixed above the bottom tab bar
-    html += '<div class="dd-declare"><div class="dd-row">' +
+    // Bottom chat module fixed above the tab bar: latest 5 messages
+    // plus the input. Full history lives in the Log tab.
+    html += '<div class="dd-declare">';
+    if (tab !== 'log') {
+      html += '<div class="dd-chatfeed mini" id="miniFeed">' +
+        chatFeedHtml(chatItems().slice(-5), false) + '</div>';
+    }
+    html += '<div class="dd-row">' +
       '<input class="dd-input" id="declareInput" maxlength="300" placeholder="' + t('declarePh') + '">' +
       '<button id="sendBtn">' + t('send') + '</button></div></div>';
     html += '<nav class="dd-tabbar">' +
-      [['character','🧑',t('sheet')],['inventory','🎒',t('inventory')],['settings','⚙️',t('settings')]].map(function (x) {
+      [['character','🧑',t('sheet')],['inventory','🎒',t('inventory')],['log','💬',t('logTab')],['settings','⚙️',t('settings')]].map(function (x) {
         return '<button class="dd-tab' + (tab === x[0] ? ' sel' : '') + '" data-tab="' + x[0] + '">' +
           '<span class="dd-tabicon">' + x[1] + '</span><span>' + x[2] + '</span></button>';
       }).join('') + '</nav>';
@@ -627,6 +722,17 @@
     app.innerHTML = html;
     var input = document.getElementById('declareInput');
     if (prevVal) input.value = prevVal;
+    if (prevFocus) input.focus();
+    var mini = document.getElementById('miniFeed');
+    if (mini) mini.scrollTop = (!prevMini || prevMini.nearBottom)
+      ? mini.scrollHeight : prevMini.top;
+    var page = document.getElementById('tabPage');
+    if (page && tab === 'log') {
+      page.scrollTop = (lastTab !== 'log' || !prevPage || prevPage.nearBottom)
+        ? page.scrollHeight : prevPage.top;
+    } else if (page && prevPage && tab !== 'log') {
+      page.scrollTop = prevPage.top;
+    }
     document.getElementById('sendBtn').onclick = sendDeclaration;
     input.onkeydown = function (e) { if (e.key === 'Enter') sendDeclaration(); };
     var rollBtn = document.getElementById('rollBtn');
@@ -640,6 +746,7 @@
     if (lk) lk.onclick = function () { lang = 'ko'; localStorage.setItem('dnd-lang', lang); render(); };
     if (le) le.onclick = function () { lang = 'en'; localStorage.setItem('dnd-lang', lang); render(); };
     bindPhoto();
+    lastTab = tab;
   }
 
   function nameOf(pid) {
