@@ -258,7 +258,64 @@
         : '<p class="dd-empty">' + t('noSkills') + '</p>');
   }
   // Test hook: lets a local harness render equipment/skills without a room.
-  window.DD_TEST = { equipmentHtml: equipmentHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml };
+  window.DD_TEST = { equipmentHtml: equipmentHtml, skillsHtml: skillsHtml, rulebookHtml: rulebookHtml, demoCharacter: demoCharacter };
+  // ---- High-level simulation (local only) ------------------------------
+  // Renders a level-14 character with full equipment/skills so the sheet
+  // can be reviewed at high level. Never writes to Firebase; the real
+  // character is untouched. Toggle in Settings or ?demo=high.
+  var demoHigh = localStorage.getItem('dnd-demo-high') === '1' ||
+    /[?&]demo=high\b/.test(location.search);
+  function demoItem(slot, icon, nameEn, nameKo, descEn, descKo, qty) {
+    return { slot: slot, icon: icon, name: nameEn, nameKo: nameKo,
+      desc: descEn, descKo: descKo, qty: qty || 1, equipped: !!slot, notable: true };
+  }
+  function demoCharacter(ch) {
+    var inv = [
+      demoItem('weapon','🗡️','Dragonslayer +3','용살해자 +3','Legendary blade, +3 to hit and damage, extra 2d6 vs dragons','전설의 검, 명중·피해 +3, 용에게 추가 2d6'),
+      demoItem('shield','🛡️','Aegis of Dawn','새벽의 방패','AC +2, advantage on saves vs fear','방어도 +2, 공포 내성에 유리함'),
+      demoItem('head','👑','Crown of Insight','통찰의 왕관','WIS +2 while worn, read surface thoughts 1/day','착용 중 지혜 +2, 하루 1번 표면 생각 읽기'),
+      demoItem('body','🥋','Dragonscale Armor','용비늘 갑옷','AC 18, resistance to fire','방어도 18, 화염 저항'),
+      demoItem('hands','🧤','Gauntlets of Ogre Power','오거 힘의 건틀릿','STR becomes 19','근력이 19가 됨'),
+      demoItem('feet','🥾','Boots of the Wind','바람의 장화','Speed +10 ft, levitate 1/day','이동 속도 증가, 하루 1번 공중부양'),
+      demoItem('ring','💍','Ring of Protection +2','보호의 반지 +2','AC and saves +2','방어도·내성 +2'),
+      demoItem('neck','📿','Amulet of Health','건강의 목걸이','CON becomes 19','건강이 19가 됨'),
+      demoItem('misc','🎒','Bag of Holding','휴대용 구멍 가방','Holds 500 lb inside','안에 500파운드까지 보관'),
+      demoItem(null,'🧪','Potion of Superior Healing','상급 치유 물약','Restore 8d4+8 HP','체력 8d4+8 회복',4),
+      demoItem(null,'🧪','Potion of Invisibility','투명화 물약','Invisible for 1 hour','1시간 투명화',2),
+      demoItem(null,'📜','Scroll of Fireball','화염구 스크롤','Cast fireball once (8d6)','화염구 1회 시전 (8d6)',3),
+      demoItem(null,'📜','Scroll of Teleport','순간이동 스크롤','Teleport to a known place','아는 장소로 순간이동'),
+      demoItem(null,'🗝️','Skeleton Key of the Vault','금고의 만능 열쇠','Opens any mundane lock','일반 자물쇠를 모두 엶'),
+      demoItem(null,'💎','Star Sapphire','별 사파이어','Worth 5,000 gp','5,000골드 가치',3),
+      demoItem(null,'🪙','Gold pieces','금화','Coin of the realm','왕국의 금화',12480),
+      demoItem(null,'🏹','+2 Arrows','+2 화살','Magical arrows','마법 화살',20),
+      demoItem(null,'🔮','Crystal of Scrying','점술 수정구','Scry once per day','하루 1번 점술'),
+      demoItem(null,'🧭','Compass of True North','진북 나침반','Always points to your goal','언제나 목표를 가리킴'),
+      demoItem(null,'🍖','Heroes\u2019 Feast rations','영웅의 만찬 식량','Immune to poison and fear for a day','하루 동안 독·공포 면역',2)
+    ];
+    var skills = [
+      { icon:'🔥', name:'Dragon\u2019s Breath', nameKo:'용의 숨결', desc:'Exhale fire in a 30 ft cone, 8d6, DEX save DC 17', descKo:'30피트 원뿔 화염, 8d6, 민첩 내성 DC 17', kind:'active', uses:'1/long rest' },
+      { icon:'🌀', name:'Whirlwind Attack', nameKo:'회오리 공격', desc:'Attack every enemy within reach once', descKo:'닿는 모든 적을 한 번씩 공격', kind:'active', uses:'1/short rest' },
+      { icon:'🛡️', name:'Indomitable', nameKo:'불굴', desc:'Reroll a failed saving throw', descKo:'실패한 내성 굴림 다시 굴리기', kind:'reaction', uses:'2/long rest' },
+      { icon:'👁️', name:'Truesight Glimpse', nameKo:'진실의 눈', desc:'See through illusions for 1 minute', descKo:'1분간 환영을 꿰뚫어 봄', kind:'active', uses:'1/long rest' },
+      { icon:'🌑', name:'Shadow Step', nameKo:'그림자 발걸음', desc:'Teleport between shadows up to 60 ft', descKo:'그림자 사이 최대 60피트 순간이동', kind:'active', uses:'3/long rest' },
+      { icon:'💚', name:'Second Wind', nameKo:'재기', desc:'Regain 1d10 + level HP as a bonus action', descKo:'보너스 행동으로 체력 1d10+레벨 회복', kind:'active', uses:'1/short rest' },
+      { icon:'🎯', name:'Deadeye', nameKo:'명중의 눈', desc:'First ranged attack each turn has advantage', descKo:'매 턴 첫 원거리 공격에 유리함', kind:'passive', uses:null },
+      { icon:'🧠', name:'Battlefield Memory', nameKo:'전장의 기억', desc:'Recall any place or foe you have seen', descKo:'본 적 있는 장소·적을 모두 기억', kind:'passive', uses:null },
+      { icon:'⚡', name:'Action Surge', nameKo:'행동 쇄도', desc:'Take one extra action this turn', descKo:'이번 턴 행동 1회 추가', kind:'active', uses:'1/short rest' },
+      { icon:'🕊️', name:'Blessing of the Dawn', nameKo:'새벽의 축복', desc:'Allies within 10 ft add +2 to saves', descKo:'10피트 내 아군 내성 +2', kind:'passive', uses:null }
+    ];
+    return Object.assign({}, ch, {
+      level: 14, xp: 152000, hp: 186, maxHp: 214, ac: 21,
+      abilities: { str: 20, dex: 16, con: 18, int: 12, wis: 15, cha: 14 },
+      conditions: [], inventory: inv, skills: skills,
+      feats: ['tough','alert','lucky'].map(function (id, i) {
+        var f = featById(id);
+        return { id: f.id, nameEn: f.nameEn, nameKo: f.nameKo,
+          descEn: f.descEn, descKo: f.descKo, level: [4, 8, 12][i] };
+      })
+    });
+  }
+
 
   function buildCharacter(name, race, klass) {
     var info = CLASS_INFO[klass];
@@ -920,7 +977,7 @@
     roomRef.child('log').push({ text: '⬆️ ' + ch.name + ' → ' + t('level') + ' ' + to, at: Date.now() });
   }
   function renderGame() {
-    var m = me(), ch = m.character, meta = state.meta || {};
+    var m = me(), ch = demoHigh ? demoCharacter(m.character) : m.character, meta = state.meta || {};
     var prev = document.getElementById('declareInput');
     var prevVal = prev ? prev.value : '';
     var prevFocus = !!(prev && document.activeElement === prev);
@@ -947,15 +1004,17 @@
       (canLevelUp(ch) ? ' ⬆️' : '') + '</span>' +
       '<div class="dd-xpbar"><i style="width:' + sXpPct + '%"></i></div></div>' +
       (cond ? '<div class="dd-summary-cond">' + t('conditions') + ': ' + esc(cond) + '</div>' : '') +
-      '</div></div>' + dmStatusHtml();
-    // Tab content (scrolls internally; page itself does not)
-    html += '<div class="dd-tabpage" id="tabPage">';
+      '</div></div>' + dmStatusHtml() +
+      (demoHigh ? '<div class="dd-demobar">🧪 ' + t('demoBanner') +
+        '<button id="demoOffBtn">' + t('demoOff') + '</button></div>' : '');
+    // Tab content (scrolls internally; page itself does not). On the
+    // character tab the Stats/Equipment/Skills segment stays fixed at
+    // the top and only the content below it scrolls.
     if (tab === 'character') {
-      // Character sheet: segmented Stats / Equipment / Feats
-      html += '<div class="dd-segment">' +
+      html += '<div class="dd-charpage"><div class="dd-segment">' +
         [['stats','📊',t('stats')],['equipment','🎒',t('equipment')],['feats','✨',t('skillsFeats')]].map(function (x) {
           return '<button class="dd-seg' + (charSeg === x[0] ? ' sel' : '') + '" data-seg="' + x[0] + '">' + x[1] + ' ' + x[2] + '</button>';
-        }).join('') + '</div>';
+        }).join('') + '</div><div class="dd-charscroll" id="tabPage">';
       if (charSeg === 'equipment') {
         html += equipmentHtml(ch);
       } else if (charSeg === 'feats') {
@@ -985,10 +1044,10 @@
         html += '</div>';
       }
     } else if (tab === 'log') {
-      html += '<div class="dd-chatfeed full" id="logFeed">' +
+      html += '<div class="dd-tabpage" id="tabPage"><div class="dd-chatfeed full" id="logFeed">' +
         chatFeedHtml(chatItems(), true) + '</div>';
     } else {
-      html += '<div class="dd-card"><h3>' + t('settings') + '</h3>' +
+      html += '<div class="dd-tabpage" id="tabPage"><div class="dd-card"><h3>' + t('settings') + '</h3>' +
         '<div class="dd-label">' + t('language') + '</div>' +
         '<div class="dd-choices"><button class="dd-choice' + (lang === 'ko' ? ' sel' : '') + '" id="langKo">🇰🇷 한글</button>' +
         '<button class="dd-choice' + (lang === 'en' ? ' sel' : '') + '" id="langEn">🇨🇦 English</button></div>' +
@@ -999,10 +1058,13 @@
         '<div class="dd-label">📖 ' + t('rulebook') + '</div>' +
         '<button class="dd-btn ghost dd-photo-btn" id="rulebookBtn">' + (rulebookOpen ? '▲ ' : '▼ ') + t('rulebook') + '</button>' +
         (rulebookOpen ? rulebookHtml(ch) : '') +
+        '<div class="dd-label">🧪 ' + t('demo') + '</div>' +
+        '<button class="dd-btn ghost dd-photo-btn" id="demoToggleBtn">' +
+          (demoHigh ? '⏹️ ' + t('demoOff') : '🧪 ' + t('demoOn')) + '</button>' +
         '<div class="dd-charline">' + t('account') + ': ' + esc(accountId) + '</div>' +
         '<button class="dd-btn ghost" id="leaveBtn" style="margin-top:14px">' + t('leave') + '</button></div>';
     }
-    html += '</div>';
+    html += (tab === 'character' ? '</div></div>' : '</div>');
     // Dice roll bar only when Emma requests a roll
     var req = pendingDiceRequest();
     if (req) {
@@ -1072,8 +1134,22 @@
       b.onclick = function () { tab = b.getAttribute('data-tab'); renderGame(); };
     });
     app.querySelectorAll('[data-seg]').forEach(function (b) {
-      b.onclick = function () { charSeg = b.getAttribute('data-seg'); renderGame(); };
+      b.onclick = function () {
+        charSeg = b.getAttribute('data-seg'); renderGame();
+        var sc = document.getElementById('tabPage');
+        if (sc) sc.scrollTop = 0;
+      };
     });
+    function setDemo(on) {
+      demoHigh = on;
+      try { localStorage.setItem('dnd-demo-high', on ? '1' : '0'); } catch (e) {}
+      if (on) tab = 'character';
+      renderGame();
+    }
+    var demoBtn = document.getElementById('demoToggleBtn');
+    if (demoBtn) demoBtn.onclick = function () { setDemo(!demoHigh); };
+    var demoOff = document.getElementById('demoOffBtn');
+    if (demoOff) demoOff.onclick = function () { setDemo(false); };
     var lk = document.getElementById('langKo'), le = document.getElementById('langEn');
     if (lk) lk.onclick = function () { lang = 'ko'; localStorage.setItem('dnd-lang', lang); render(); };
     if (le) le.onclick = function () { lang = 'en'; localStorage.setItem('dnd-lang', lang); render(); };
