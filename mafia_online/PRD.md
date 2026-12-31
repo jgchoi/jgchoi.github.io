@@ -222,3 +222,6 @@
 
 ## v1.3.90
 - Lover name on role card fix: secret also stores loverId; card/skill-result resolve the name from the live roster by id (fallback stored loverName). Host self-heals missing/stale loverName/loverId and mafia teammates/teammateIds from allSecret, so the card bottom line cannot silently disappear.
+
+## v1.3.91
+- Role-setup two-column layout clipped on the right on narrow phones (grid `1fr 1fr` could not shrink below the host rows' min-content: role name + ? + -/+ stepper, ~410px viewport needed in English). `.mk-role-cols` now uses `minmax(0,1fr)` columns with `min-width:0` through the column/row/name chain, and stacks the mafia/citizen sides vertically at viewport <=440px. Shared CSS, so participant lobby, rulebook and end-of-game reveal stack the same way; wider screens keep the two-column split.

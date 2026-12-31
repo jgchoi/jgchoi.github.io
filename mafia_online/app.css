@@ -172,17 +172,23 @@ button{font-family:inherit}
 
   .mk-step{width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
   .mk-step:active{background:rgba(255,255,255,.2)}
-  .mk-role-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-  .mk-role-col{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:10px 11px}
+  .mk-role-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start;width:100%}
+  .mk-role-col{min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:10px 11px}
   .mk-role-col.mafia{border-color:rgba(255,120,120,.35)}
   .mk-role-col.citizen{border-color:rgba(83,217,138,.3)}
   .mk-role-col .mk-side-head{margin:2px 0 8px;font-size:11px}
-  .mk-role-row{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 0;font-size:13px;font-weight:700}
-  .mk-role-name{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+  .mk-role-col .mk-side-head>span:first-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mk-role-row{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 0;font-size:13px;font-weight:700;min-width:0}
+  .mk-role-name{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden}
+  /* Host role setup (name + ? + -/+) needs ~410px of viewport in two
+     columns; below 440px stack mafia/citizen sides vertically instead
+     of clipping the right column. Shared by participant lobby, rulebook
+     and end-of-game reveal, which use the same .mk-role-cols. */
+  @media (max-width:440px){.mk-role-cols{grid-template-columns:minmax(0,1fr)}}
   .mk-qbtn{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#cfd6ff;font-size:11px;font-weight:900;line-height:1;cursor:pointer;padding:0}
   .mk-qbtn:active{background:rgba(255,255,255,.25)}
   .mk-role-count{min-width:18px;text-align:center}
-  .mk-stepper{display:flex;gap:4px;align-items:center}
+  .mk-stepper{display:flex;gap:4px;align-items:center;flex:none}
   .mk-stepper b{min-width:16px;text-align:center}
   .mk-role-cols .mk-step{width:26px;height:26px;border-radius:8px;font-size:15px}
   .mk-help-menu{z-index:70}
@@ -202,7 +208,7 @@ button{font-family:inherit}
   .mk-defender-name{font-family:'Noto Serif KR',serif;font-size:clamp(38px,12vw,58px);font-weight:900;line-height:1.15;color:#fff;text-shadow:0 0 22px rgba(242,193,78,.65);word-break:break-word}
   @keyframes mk-defender-glow{0%,100%{box-shadow:0 0 18px rgba(242,193,78,.22)}50%{box-shadow:0 0 34px rgba(242,193,78,.45)}}
 
-  .mk-reveal-row{display:flex;flex-direction:row;align-items:center;gap:5px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap;font-size:var(--reveal-fs,13px);line-height:1.25}
+  .mk-reveal-row{display:flex;flex-direction:row;align-items:center;gap:5px;padding:4px 0;min-width:0;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap;font-size:var(--reveal-fs,13px);line-height:1.25}
   .mk-reveal-row:last-child{border-bottom:none}
   .mk-reveal-row.dim{opacity:.55}
   .mk-reveal-nick{font-weight:800;font-size:1em;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
