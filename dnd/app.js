@@ -186,7 +186,8 @@
     if (ko && ko !== en) out += wrap(ko, 'dd-bi-ko');
     return out;
   }
-  // Dice only when Emma asks: meta.diceRequest {pid|'all', die, reasonEn, reasonKo, at}
+  // Dice only when Emma asks: meta.diceRequest {pid|'all', die, reasonEn,
+  // reasonKo, at, dc?, ability?, proficient?, skillEn?, skillKo?}
   function pendingDiceRequest() {
     var req = (state.meta || {}).diceRequest;
     if (!req || !req.die) return null;
@@ -201,15 +202,203 @@
     });
     return already ? null : req;
   }
+  function signed(n) { return (n >= 0 ? '+' : '') + n; }
+  // Modifier from the character sheet: ability modifier, plus the
+  // proficiency bonus (2 + floor((level-1)/4)) when proficient.
+  // No ability on the request means no modifier.
+  function diceCalc(req) {
+    var ch = (me() && me().character) || {};
+    var ability = ABILITIES.indexOf(req.ability) >= 0 ? req.ability : null;
+    var dc = (req.dc != null && isFinite(Number(req.dc))) ? Number(req.dc) : null;
+    var proficient = !!req.proficient;
+    var abilityMod = 0, profBonus = 0;
+    if (ability) {
+      var score = (ch.abilities || {})[ability];
+      if (!isFinite(Number(score))) score = 10;
+      abilityMod = Math.floor((Number(score) - 10) / 2);
+      if (proficient) {
+        var level = isFinite(Number(ch.level)) && Number(ch.level) >= 1 ? Number(ch.level) : 1;
+        profBonus = 2 + Math.floor((level - 1) / 4);
+      }
+    }
+    return { ability: ability, dc: dc, proficient: proficient,
+      abilityMod: abilityMod, profBonus: profBonus,
+      modifier: ability ? abilityMod + profBonus : 0 };
+  }
+  // "DC 13 · WIS +3 (ability +1 · proficiency +2)" line for the roll bar
+  // and the dice overlay; empty when Emma set neither DC nor ability.
+  function diceMetaHtml(req, calc) {
+    var parts = [];
+    var skill = lang === 'ko' ? (req.skillKo || req.skillEn) : (req.skillEn || req.skillKo);
+    if (skill) parts.push(esc(skill));
+    if (calc.dc != null) parts.push('<b>DC ' + calc.dc + '</b>');
+    if (calc.ability) {
+      var breakdown = t('abilityWord') + ' ' + signed(calc.abilityMod);
+      if (calc.proficient) breakdown += ' · ' + t('proficiency') + ' ' + signed(calc.profBonus);
+      parts.push('<b>' + t(calc.ability) + ' ' + signed(calc.modifier) + '</b> (' + breakdown + ')');
+    }
+    return parts.length ? '<div class="dd-roll-meta">' + parts.join(' · ') + '</div>' : '';
+  }
+
+  // Dice shapes from the approved mockup (dice-mockup.html).
+  var DICE_SHAPES = {
+    4:   { pts: '100,18 182,168 18,168', inner: '100,58 148,150 52,150', y: 138, fs: 56 },
+    6:   { pts: '', inner: '', y: 122, fs: 64, round: 26 },
+    8:   { pts: '100,10 182,100 100,190 18,100', inner: '100,44 150,100 100,156 50,100', y: 120, fs: 60 },
+    10:  { pts: '100,8 176,72 146,186 54,186 24,72', inner: '100,48 142,86 126,158 74,158 58,86', y: 126, fs: 56 },
+    12:  { pts: '100,12 184,74 152,176 48,176 16,74', inner: '100,46 156,86 136,152 64,152 44,86', y: 126, fs: 56 },
+    20:  { pts: '100,8 180,54 180,146 100,192 20,146 20,54', inner: '100,42 158,120 42,120', y: 112, fs: 58 },
+    100: { pts: '100,8 176,72 146,186 54,186 24,72', inner: '100,48 142,86 126,158 74,158 58,86', y: 124, fs: 44 }
+  };
+  function drawDie(el, die, val) {
+    var s = DICE_SHAPES[die] || DICE_SHAPES[20];
+    var shape = s.round
+      ? '<rect x="30" y="30" width="140" height="140" rx="' + s.round + '" fill="url(#ddDiceGrad)" stroke="#f4c95d" stroke-width="4"/>' +
+        '<rect x="50" y="50" width="100" height="100" rx="18" fill="none" stroke="rgba(255,240,200,.55)" stroke-width="2.5"/>'
+      : '<polygon points="' + s.pts + '" fill="url(#ddDiceGrad)" stroke="#f4c95d" stroke-width="4" stroke-linejoin="round"/>' +
+        '<polygon points="' + s.inner + '" fill="rgba(255,255,255,.10)" stroke="rgba(255,240,200,.55)" stroke-width="2.5" stroke-linejoin="round"/>';
+    el.innerHTML = '<svg viewBox="0 0 200 200"><defs>' +
+      '<linearGradient id="ddDiceGrad" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#7a4a1e"/><stop offset=".45" stop-color="#4a2c10"/><stop offset="1" stop-color="#241608"/>' +
+      '</linearGradient></defs>' + shape +
+      '<text class="dd-dice-num" x="100" y="' + s.y + '" text-anchor="middle" font-size="' + s.fs + '">' + val + '</text></svg>';
+  }
+
+  // Full-screen dice overlay on document.body: realtime re-renders of the
+  // game screen cannot wipe it, and it blocks taps while rolling. The dice
+  // entry is pushed only after the animation finishes, so the dashboard
+  // cannot spoil the result before the player sees it land.
+  function showDiceOverlay(req, calc, result, total, success, pushEntry) {
+    var old = document.getElementById('diceOverlay');
+    if (old) old.remove();
+    var back = document.createElement('div');
+    back.className = 'dd-dice-back';
+    back.id = 'diceOverlay';
+    back.innerHTML = '<div class="dd-dice-stage" id="diceStage">' +
+      '<div class="dd-dice-reason">' + biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') +
+      diceMetaHtml(req, calc) + '</div>' +
+      '<div class="dd-dice-floor"></div><div class="dd-dice-ring" id="diceRing"></div>' +
+      '<div class="dd-dice-wrap" id="diceWrap"><div class="dd-dice-die" id="diceDie"></div></div>' +
+      '<div class="dd-dice-result" id="diceResult"><div class="dd-dice-big" id="diceBig">…</div>' +
+      '<div class="dd-dice-sub" id="diceSub">' + t('rolling') + '</div>' +
+      '<div class="dd-dice-verdict" id="diceVerdict"></div>' +
+      '<div class="dd-dice-hint" id="diceHint"></div></div></div>';
+    document.body.appendChild(back);
+    var stage = document.getElementById('diceStage');
+    var wrap = document.getElementById('diceWrap');
+    var dieEl = document.getElementById('diceDie');
+    var sides = req.die;
+    var finished = false, dismissTimer = null;
+    function dismiss() {
+      if (!finished) return;
+      if (dismissTimer) clearTimeout(dismissTimer);
+      back.remove();
+    }
+    back.onclick = dismiss;
+    function burst(color, n) {
+      var cx = stage.clientWidth / 2, cy = stage.clientHeight * 0.46;
+      for (var i = 0; i < n; i++) {
+        var p = document.createElement('div');
+        p.className = 'dd-dice-particle';
+        p.style.background = color;
+        p.style.left = cx + 'px';
+        p.style.top = cy + 'px';
+        p.style.boxShadow = '0 0 10px ' + color;
+        stage.appendChild(p);
+        var a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 150;
+        (function (el) {
+          el.animate([
+            { transform: 'translate(0,0) scale(1)', opacity: 1 },
+            { transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d + 70) + 'px) scale(.2)', opacity: 0 }
+          ], { duration: 750 + Math.random() * 550, easing: 'cubic-bezier(.15,.8,.3,1)' })
+            .onfinish = function () { el.remove(); };
+        })(p);
+      }
+    }
+    function finish() {
+      finished = true;
+      wrap.style.transform = '';
+      dieEl.style.transform = '';
+      dieEl.style.filter = '';
+      drawDie(dieEl, sides, result);
+      pushEntry();
+      var crit = sides === 20 && result === 20;
+      var fumble = sides === 20 && result === 1;
+      var big = document.getElementById('diceBig');
+      var sub = document.getElementById('diceSub');
+      var verdict = document.getElementById('diceVerdict');
+      big.textContent = total;
+      sub.textContent = (calc.ability || calc.dc != null)
+        ? '🎲 ' + result + (calc.modifier >= 0 ? ' + ' + calc.modifier : ' - ' + Math.abs(calc.modifier)) + ' = ' + total
+        : '🎲 d' + sides;
+      var verdictHtml = '';
+      if (calc.dc != null) {
+        verdictHtml += '<span class="' + (success ? 'ok' : 'bad') + '">DC ' + calc.dc + ' · ' +
+          (success ? '✅ ' + t('success') : '❌ ' + t('fail')) + '</span>';
+      }
+      if (crit) verdictHtml += (verdictHtml ? ' · ' : '') + '<span class="crit">✨ ' + t('crit') + '</span>';
+      if (fumble) verdictHtml += (verdictHtml ? ' · ' : '') + '<span class="bad">💀 ' + t('fumble') + '</span>';
+      verdict.innerHTML = verdictHtml;
+      document.getElementById('diceHint').textContent = t('tapDismiss');
+      var res = document.getElementById('diceResult');
+      res.classList.remove('pop'); void res.offsetWidth; res.classList.add('pop');
+      var ring = document.getElementById('diceRing');
+      ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+      if (crit) {
+        burst('#ffd75e', 46);
+        stage.classList.add('shake');
+        setTimeout(function () { stage.classList.remove('shake'); }, 500);
+      } else if (fumble) {
+        burst('#e74c3c', 26);
+      } else {
+        burst(success === false ? '#e74c3c' : '#e8b64c', 22);
+      }
+      dismissTimer = setTimeout(dismiss, 4000);
+    }
+    var t0 = performance.now(), DUR = 1500;
+    drawDie(dieEl, sides, sides === 100 ? '%' : sides);
+    (function frame(now) {
+      var p = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - p, 3);
+      // Toss arc up, then bounce-settle; spin decays; scale pulses.
+      var arc = -Math.sin(Math.min(1, p * 1.15) * Math.PI) * 150;
+      var bounce = p > 0.72 ? Math.abs(Math.sin((p - 0.72) / 0.28 * Math.PI * 2)) * -26 * (1 - p) : 0;
+      var x = Math.sin(p * Math.PI * 2.2) * 46 * (1 - p);
+      wrap.style.transform = 'translate(' + x + 'px,' + (arc + bounce) + 'px)';
+      var spin = (1 - e) * 720, tilt = Math.sin(p * 22) * (1 - p) * 16;
+      dieEl.style.transform = 'rotate(' + (spin + tilt) + 'deg) scale(' + (1 + Math.sin(p * Math.PI) * 0.22) + ')';
+      dieEl.style.filter = 'drop-shadow(0 18px 22px rgba(0,0,0,.55)) blur(' + ((1 - p) * 1.6) + 'px) brightness(' + (1 + (1 - p) * 0.5) + ')';
+      if (p < 1) {
+        if (Math.random() < 0.75) drawDie(dieEl, sides, 1 + Math.floor(Math.random() * sides));
+        requestAnimationFrame(frame);
+      } else {
+        finish();
+      }
+    })(t0);
+  }
+
   function rollRequested(req) {
-    var result = 1 + Math.floor(Math.random() * req.die);
-    roomRef.child('dice').push({ pid: uid, die: req.die, result: result,
-      requestAt: req.at, at: Date.now() });
+    if (document.getElementById('diceOverlay')) return;
+    // Mark rolled immediately at tap so a double-tap (or a realtime
+    // re-render mid-animation) cannot roll twice.
     var key = 'dnd-rolled-' + roomCode, done = [];
     try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+    if (done.indexOf(req.at) >= 0) return;
     done.push(req.at);
     localStorage.setItem(key, JSON.stringify(done.slice(-20)));
+    var calc = diceCalc(req);
+    var result = 1 + Math.floor(Math.random() * req.die);
+    var total = result + calc.modifier;
+    // Nat 20/1 only add a crit/fumble label; success is total vs DC.
+    var success = calc.dc != null ? total >= calc.dc : null;
     render();
+    showDiceOverlay(req, calc, result, total, success, function () {
+      roomRef.child('dice').push({
+        pid: uid, die: req.die, result: result, modifier: calc.modifier,
+        ability: calc.ability || null, proficient: !!calc.proficient,
+        dc: calc.dc != null ? calc.dc : null, total: total, success: success,
+        requestAt: req.at, at: Date.now()
+      });
+    });
   }
 
   // Confirmation overlay lives on document.body so realtime re-renders
@@ -412,7 +601,8 @@
     var req = pendingDiceRequest();
     if (req) {
       html += '<div class="dd-rollbar"><div class="dd-roll-reason">' +
-        biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') + '</div>' +
+        biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') +
+        diceMetaHtml(req, diceCalc(req)) + '</div>' +
         '<button class="dd-rollbtn" id="rollBtn">🎲 d' + req.die + ' ' + t('roll') + '</button></div>';
     }
     // Chat input fixed above the bottom tab bar
