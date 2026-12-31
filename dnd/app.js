@@ -907,20 +907,21 @@
 
 
   // Long DM lines are stored as several log entries: Firebase rules cap
-  // log text at 300 chars, so the server chunks the English at ~290
-  // chars (sentence/word boundary), puts the full Korean translation on
-  // the first chunk only, and stamps chunk i at base - i ms (so a
-  // newest-first feed reads in order). In this chronological feed that
-  // left the English tail as its own message, sorted BEFORE the Korean
-  // head. Merge a chunk chain back into one entry: same kind (and same
+  // log text at 300 chars, so the server chunks English and Korean at
+  // ~290 chars (sentence/word boundary). Current chunks share a grp id,
+  // order by seq, and step timestamps forward from the head (the head
+  // shares the narration node's at). Legacy chunks written before grp
+  // existed put the full Korean on the first chunk only and stamped
+  // chunk i at base - i ms, which left the English tail as its own
+  // message sorted BEFORE the Korean head. Merge both shapes back into
+  // one entry: grp groups by seq; legacy chains are same kind (and same
   // pid/itemId/skillId for grant lines), timestamps stepping back
   // exactly 1ms per chunk, continuation chunks carrying no textKo, and
   // every chunk but the last a full chunk (the server only splits text
   // longer than 145 chars, so a short line never absorbs a neighbour).
-  // The merged entry keeps the head's at/id and Korean; the English
-  // chunks join back with a space (no space after a 290-char hard cut,
-  // which split mid-token). Already-stored chunked entries merge the
-  // same way; a tail whose head is missing still shows on its own.
+  // The merged entry keeps the head's at/id; chunks join back with a
+  // space (no space after a 290-char hard cut, which split mid-token).
+  // A tail whose head is missing still shows on its own.
   function mergedLogEntries(log) {
     var entries = [];
     Object.keys(log || {}).forEach(function (id) {
@@ -929,23 +930,52 @@
       entries.push({
         id: id, kind: l.kind || '', text: l.text || '',
         textKo: l.textKo || '', at: l.at || 0,
-        pid: l.pid || '', itemId: l.itemId || '', skillId: l.skillId || ''
+        pid: l.pid || '', itemId: l.itemId || '', skillId: l.skillId || '',
+        grp: l.grp || '', seq: l.seq || 0
       });
     });
-    var byAt = {};
+    function joinChunks(group) {
+      var text = '', textKo = '';
+      group.forEach(function (e, i) {
+        if (e.text) {
+          text += (text && group[i - 1].text.length < 290 ? ' ' : '') + e.text;
+        }
+        if (e.textKo) {
+          textKo += (textKo && group[i - 1].textKo.length < 290 ? ' ' : '') + e.textKo;
+        }
+      });
+      var head = group[0];
+      return {
+        id: head.id, kind: head.kind, text: text, textKo: textKo,
+        at: head.at, ats: group.map(function (e) { return e.at; }),
+        pid: head.pid, itemId: head.itemId, skillId: head.skillId
+      };
+    }
+    var merged = [], byGrp = {}, legacy = [];
     entries.forEach(function (e) {
+      if (e.grp) (byGrp[e.grp] = byGrp[e.grp] || []).push(e);
+      else legacy.push(e);
+    });
+    Object.keys(byGrp).forEach(function (grp) {
+      var group = byGrp[grp].sort(function (a, b) {
+        return a.seq - b.seq || a.at - b.at;
+      });
+      merged.push(joinChunks(group));
+    });
+    var byAt = {};
+    legacy.forEach(function (e) {
       (byAt[e.at] = byAt[e.at] || []).push(e);
     });
-    var used = {}, merged = [];
+    var used = {};
     // Heads first (highest at): a head claims its tail chunks before a
     // tail can be rendered as a message of its own.
-    entries.sort(function (a, b) {
+    legacy.sort(function (a, b) {
       return b.at - a.at || (a.id < b.id ? 1 : -1);
     });
-    entries.forEach(function (head) {
+    legacy.forEach(function (head) {
       if (used[head.id]) return;
       used[head.id] = true;
-      var text = head.text, prev = head, chunks = 1, ats = [head.at];
+      var group = [head], prev = head, chunks = 1;
       while (prev.text.length >= 140) {
         var cands = byAt[head.at - chunks] || [], next = null;
         for (var i = 0; i < cands.length; i++) {
@@ -956,16 +986,11 @@
         }
         if (!next) break;
         used[next.id] = true;
-        text += (prev.text.length >= 290 ? '' : ' ') + next.text;
-        ats.push(next.at);
+        group.push(next);
         prev = next;
         chunks++;
       }
-      merged.push({
-        id: head.id, kind: head.kind, text: text, textKo: head.textKo,
-        at: head.at, ats: ats, pid: head.pid,
-        itemId: head.itemId, skillId: head.skillId
-      });
+      merged.push(joinChunks(group));
     });
     return merged;
   }
