@@ -644,111 +644,305 @@
       diceTagsHtml(req.die, calc.dc, calc.ability, calc.modifier, calc.proficient) + '</div>';
   }
 
-  // Dice shapes from the approved mockup (dice-mockup.html).
-  var DICE_SHAPES = {
-    4:   { pts: '100,18 182,168 18,168', inner: '100,58 148,150 52,150', y: 138, fs: 56 },
-    6:   { pts: '', inner: '', y: 122, fs: 64, round: 26 },
-    8:   { pts: '100,10 182,100 100,190 18,100', inner: '100,44 150,100 100,156 50,100', y: 120, fs: 60 },
-    10:  { pts: '100,8 176,72 146,186 54,186 24,72', inner: '100,48 142,86 126,158 74,158 58,86', y: 126, fs: 56 },
-    12:  { pts: '100,12 184,74 152,176 48,176 16,74', inner: '100,46 156,86 136,152 64,152 44,86', y: 126, fs: 56 },
-    20:  { pts: '100,8 180,54 180,146 100,192 20,146 20,54', inner: '100,42 158,120 42,120', y: 112, fs: 58 },
-    100: { pts: '100,8 176,72 146,186 54,186 24,72', inner: '100,48 142,86 126,158 74,158 58,86', y: 124, fs: 44 }
+  // ---- 3D dice: grab, drag and flick-throw (approved mockup
+  // dice-3d-mockup.html), for every die type. d4/d6/d8/d10/d12/d20 are
+  // real polyhedra; d100 is a percentile pair (tens + ones d10s) thrown
+  // together. The result is decided the moment the throw starts and the
+  // die settles with that face front; the dice entry is pushed only
+  // after it lands, so the dashboard cannot spoil the result early.
+  // Full-screen overlay on document.body: realtime re-renders of the
+  // game screen cannot wipe it while it is open.
+  var DV = {
+    add: function (a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
+    sub: function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; },
+    mul: function (a, s) { return [a[0] * s, a[1] * s, a[2] * s]; },
+    dot: function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; },
+    cross: function (a, b) {
+      return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    },
+    norm: function (a) {
+      var l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    }
   };
-  function drawDie(el, die, val) {
-    var s = DICE_SHAPES[die] || DICE_SHAPES[20];
-    var shape = s.round
-      ? '<rect x="30" y="30" width="140" height="140" rx="' + s.round + '" fill="url(#ddDiceGrad)" stroke="#f4c95d" stroke-width="4"/>' +
-        '<rect x="50" y="50" width="100" height="100" rx="18" fill="none" stroke="rgba(255,240,200,.55)" stroke-width="2.5"/>'
-      : '<polygon points="' + s.pts + '" fill="url(#ddDiceGrad)" stroke="#f4c95d" stroke-width="4" stroke-linejoin="round"/>' +
-        '<polygon points="' + s.inner + '" fill="rgba(255,255,255,.10)" stroke="rgba(255,240,200,.55)" stroke-width="2.5" stroke-linejoin="round"/>';
-    el.innerHTML = '<svg viewBox="0 0 200 200"><defs>' +
-      '<linearGradient id="ddDiceGrad" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="#7a4a1e"/><stop offset=".45" stop-color="#4a2c10"/><stop offset="1" stop-color="#241608"/>' +
-      '</linearGradient></defs>' + shape +
-      '<text class="dd-dice-num" x="100" y="' + s.y + '" text-anchor="middle" font-size="' + s.fs + '">' + val + '</text></svg>';
+  function dqMul(a, b) {
+    return [
+      a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  }
+  function dqNorm(q) {
+    var l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return q.map(function (x) { return x / l; });
+  }
+  function dqAxis(axis, ang) {
+    var s = Math.sin(ang / 2);
+    return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(ang / 2)];
+  }
+  function dqRot(q, v) {
+    var u = [q[0], q[1], q[2]], t = DV.mul(DV.cross(u, v), 2);
+    return DV.add(v, DV.add(DV.mul(t, q[3]), DV.cross(u, t)));
+  }
+  function dqSlerp(a, b, t) {
+    var d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], i;
+    if (d < 0) { b = b.map(function (x) { return -x; }); d = -d; }
+    if (d > 0.9995) return dqNorm(a.map(function (x, j) { return x + (b[j] - x) * t; }));
+    var th = Math.acos(Math.min(1, d)), s = Math.sin(th), out = [];
+    for (i = 0; i < 4; i++) out.push((Math.sin((1 - t) * th) * a[i] + Math.sin(t * th) * b[i]) / s);
+    return out;
+  }
+  // Quaternion rotating the face basis (right, up, normal) to identity,
+  // so that face ends up front with its number upright.
+  function dqFromBasis(right, up, normal) {
+    var m00 = right[0], m01 = right[1], m02 = right[2],
+        m10 = up[0], m11 = up[1], m12 = up[2],
+        m20 = normal[0], m21 = normal[1], m22 = normal[2],
+        tr = m00 + m11 + m22, q, s;
+    if (tr > 0) { s = Math.sqrt(tr + 1) * 2; q = [(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, s / 4]; }
+    else if (m00 > m11 && m00 > m22) { s = Math.sqrt(1 + m00 - m11 - m22) * 2; q = [s / 4, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s]; }
+    else if (m11 > m22) { s = Math.sqrt(1 + m11 - m00 - m22) * 2; q = [(m01 + m10) / s, s / 4, (m12 + m21) / s, (m02 - m20) / s]; }
+    else { s = Math.sqrt(1 + m22 - m00 - m11) * 2; q = [(m02 + m20) / s, (m12 + m21) / s, s / 4, (m10 - m01) / s]; }
+    return dqNorm(q);
   }
 
-  // Full-screen dice overlay on document.body: realtime re-renders of the
-  // game screen cannot wipe it, and it blocks taps while rolling. The dice
-  // entry is pushed only after the animation finishes, so the dashboard
-  // cannot spoil the result before the player sees it land.
-  function showDiceOverlay(req, calc, result, total, success, pushEntry) {
+  // Polyhedron for a die type. values/labels are the face values in
+  // pairing order: opposite faces get values[i] and values[last-i], so
+  // a normal die's opposite faces sum to sides+1 like a real one.
+  function diceGeometry(sides, values, labels) {
+    var PHI = (1 + Math.sqrt(5)) / 2, verts = [], faceIdx = [], i, k;
+    if (sides === 4) {
+      verts = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+      faceIdx = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]];
+    } else if (sides === 6) {
+      verts = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+               [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
+      faceIdx = [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6],
+                 [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]];
+    } else if (sides === 8) {
+      verts = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+      [1, -1].forEach(function (sx) { [1, -1].forEach(function (sy) { [1, -1].forEach(function (sz) {
+        faceIdx.push([sx > 0 ? 0 : 1, sy > 0 ? 2 : 3, sz > 0 ? 4 : 5]);
+      }); }); });
+    } else if (sides === 10) {
+      // Pentagonal trapezohedron: two apexes + two offset pentagons.
+      verts = [[0, 1.18, 0], [0, -1.18, 0]];
+      for (k = 0; k < 5; k++) {
+        var a = k * Math.PI * 2 / 5, b = a + Math.PI / 5;
+        verts.push([Math.sin(a) * 0.8, 0.27, Math.cos(a) * 0.8]);
+        verts.push([Math.sin(b) * 0.8, -0.27, Math.cos(b) * 0.8]);
+      }
+      // verts: 0 top, 1 bottom, 2,4,6,8,10 upper ring, 3,5,7,9,11 lower
+      for (k = 0; k < 5; k++) {
+        var u0 = 2 + k * 2, u1 = 2 + ((k + 1) % 5) * 2,
+            l0 = 3 + k * 2, l1 = 3 + ((k + 1) % 5) * 2;
+        faceIdx.push([0, u0, l0, u1]);
+        faceIdx.push([1, l1, u1, l0]);
+      }
+    } else if (sides === 12) {
+      var s1 = 1 / PHI;
+      verts = [[1, 1, 1], [1, 1, -1], [1, -1, 1], [1, -1, -1],
+               [-1, 1, 1], [-1, 1, -1], [-1, -1, 1], [-1, -1, -1],
+               [0, PHI, s1], [0, PHI, -s1], [0, -PHI, s1], [0, -PHI, -s1],
+               [s1, 0, PHI], [s1, 0, -PHI], [-s1, 0, PHI], [-s1, 0, -PHI],
+               [PHI, s1, 0], [PHI, -s1, 0], [-PHI, s1, 0], [-PHI, -s1, 0]];
+      // Each face is the 5 vertices nearest an icosahedron vertex.
+      var ico = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0],
+                 [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
+                 [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]];
+      var unit = verts.map(DV.norm);
+      ico.forEach(function (n0) {
+        var n = DV.norm(n0);
+        var order = unit.map(function (v, j) { return { j: j, d: DV.dot(v, n) }; })
+          .sort(function (x, y) { return y.d - x.d; }).slice(0, 5)
+          .map(function (o) { return o.j; });
+        var ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1];
+        var right = DV.norm(DV.cross(ref, n)), up = DV.cross(n, right);
+        order.sort(function (x, y) {
+          return Math.atan2(DV.dot(unit[x], up), DV.dot(unit[x], right)) -
+                 Math.atan2(DV.dot(unit[y], up), DV.dot(unit[y], right));
+        });
+        faceIdx.push(order);
+      });
+    } else { // 20
+      verts = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0],
+               [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
+               [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]];
+      faceIdx = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+                 [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+                 [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+                 [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    }
+    verts = verts.map(DV.norm);
+    var faces = faceIdx.map(function (idx) {
+      var cen = [0, 0, 0];
+      idx.forEach(function (j) { cen = DV.add(cen, verts[j]); });
+      cen = DV.mul(cen, 1 / idx.length);
+      var n = DV.norm(DV.cross(DV.sub(verts[idx[1]], verts[idx[0]]),
+                               DV.sub(verts[idx[2]], verts[idx[0]])));
+      if (DV.dot(n, cen) < 0) n = DV.mul(n, -1);
+      var ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1];
+      var up = DV.norm(DV.sub(ref, DV.mul(n, DV.dot(ref, n))));
+      return { idx: idx, cen: DV.norm(cen), normal: n, up: up, value: 0, label: '' };
+    });
+    var used = {}, pair = 0;
+    faces.forEach(function (f, fi) {
+      if (used[fi]) return;
+      var opp = -1, best = 2;
+      faces.forEach(function (g, gi) {
+        if (gi !== fi && !used[gi]) {
+          var d = DV.dot(f.normal, g.normal);
+          if (d < best) { best = d; opp = gi; }
+        }
+      });
+      f.value = values[pair]; f.label = labels[pair];
+      if (opp >= 0) {
+        faces[opp].value = values[values.length - 1 - pair];
+        faces[opp].label = labels[values.length - 1 - pair];
+        used[opp] = true;
+      }
+      used[fi] = true; pair++;
+    });
+    return { verts: verts, faces: faces };
+  }
+  function diceTargetQuat(geom, value) {
+    var f = geom.faces.filter(function (x) { return x.value === value; })[0] || geom.faces[0];
+    var right = DV.norm(DV.cross(f.up, f.normal));
+    var up = DV.norm(DV.cross(f.normal, right));
+    return dqFromBasis(right, up, f.normal);
+  }
+
+  // hooks.onThrow() -> result (marks the request rolled; called once,
+  // when the throw actually starts). hooks.onFinish(result,total,success)
+  // pushes the dice entry after the die lands.
+  function showDiceOverlay(req, calc, hooks) {
     var old = document.getElementById('diceOverlay');
     if (old) old.remove();
+    var sides = req.die;
     var back = document.createElement('div');
     back.className = 'dd-dice-back';
     back.id = 'diceOverlay';
     back.innerHTML = '<div class="dd-dice-stage" id="diceStage">' +
       '<div class="dd-dice-reason">' + biHtml(req.reasonEn || t('rollNow'), req.reasonKo || '') +
       diceMetaHtml(req, calc) + '</div>' +
-      '<div class="dd-dice-floor"></div><div class="dd-dice-ring" id="diceRing"></div>' +
-      '<div class="dd-dice-wrap" id="diceWrap"><div class="dd-dice-die" id="diceDie"></div></div>' +
-      '<div class="dd-dice-result" id="diceResult"><div class="dd-dice-big" id="diceBig">…</div>' +
-      '<div class="dd-dice-sub" id="diceSub">' + t('rolling') + '</div>' +
+      '<button class="dd-dice-close" id="diceClose" aria-label="Close">✕</button>' +
+      '<div class="dd-dice-table"></div>' +
+      '<canvas class="dd-dice-canvas" id="diceCanvas"></canvas>' +
+      '<div class="dd-dice-hint3d" id="diceHint3d">👆 ' + t('throwHint') + '</div>' +
+      '<button class="dd-dice-throw" id="diceThrow">' + t('throwBtn') + '</button>' +
+      '<div class="dd-dice-result" id="diceResult"><div class="dd-dice-big" id="diceBig"></div>' +
+      '<div class="dd-dice-sub" id="diceSub"></div>' +
       '<div class="dd-dice-verdict" id="diceVerdict"></div>' +
       '<div class="dd-dice-hint" id="diceHint"></div></div></div>';
     document.body.appendChild(back);
     var stage = document.getElementById('diceStage');
-    var wrap = document.getElementById('diceWrap');
-    var dieEl = document.getElementById('diceDie');
-    var sides = req.die;
-    var finished = false, dismissTimer = null;
+    var cv = document.getElementById('diceCanvas');
+    var ctx = cv.getContext('2d');
+    var hintEl = document.getElementById('diceHint3d');
+    var throwBtn = document.getElementById('diceThrow');
+    var closeBtn = document.getElementById('diceClose');
+
+    // One die, or the percentile pair for d100.
+    var specs;
+    if (sides === 100) {
+      specs = [
+        { geom: diceGeometry(10, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90],
+                             ['00', '10', '20', '30', '40', '50', '60', '70', '80', '90']),
+          idle: 0, off: -1 },
+        { geom: diceGeometry(10, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+                             ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']),
+          idle: 0, off: 1 }
+      ];
+    } else {
+      var vals = [], labs = [], vi;
+      for (vi = 1; vi <= sides; vi++) { vals.push(vi); labs.push(String(vi)); }
+      specs = [{ geom: diceGeometry(sides, vals, labs), idle: sides, off: 0 }];
+    }
+    var VISUAL = { 4: 1.12, 6: 1.16, 8: 1.04, 10: 1.04, 12: 1, 20: 1, 100: 0.74 };
+    var W = 0, H = 0, DPR = 1;
+    var mode = 'idle'; // idle | drag | fly | settle | done
+    var result = null, faceValues = [], flyT = 0, settleT = 0;
+    var finished = false, dismissTimer = null, particles = [];
+    var dice = specs.map(function (sp) {
+      return { geom: sp.geom, idle: sp.idle, off: sp.off, value: sp.idle,
+               x: 0, y: 0, vx: 0, vy: 0, scale: 1, targetScale: 1,
+               q: diceTargetQuat(sp.geom, sp.idle), axis: [1, 0.35, 0.2],
+               angVel: 0, bounces: 0, fromX: 0, fromY: 0, fromQ: null, toQ: null };
+    });
+    function baseRadius() { return Math.min(W, H) * 0.225; }
+    function dieRadius(d) { return baseRadius() * (VISUAL[sides] || 1) * d.scale; }
+    function home(d) {
+      return { x: W / 2 + d.off * baseRadius() * 0.82, y: H - 232 };
+    }
+    function resize() {
+      var r = stage.getBoundingClientRect();
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = r.width; H = r.height;
+      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      if (mode === 'idle' || mode === 'done') {
+        dice.forEach(function (d) { var h = home(d); d.x = h.x; d.y = h.y; });
+      }
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    dice.forEach(function (d) { var h = home(d); d.x = h.x; d.y = h.y; });
+
     function dismiss() {
       if (!finished) return;
       if (dismissTimer) clearTimeout(dismissTimer);
+      window.removeEventListener('resize', resize);
       back.remove();
     }
     back.onclick = dismiss;
+    closeBtn.onclick = function (e) {
+      e.stopPropagation();
+      if (mode === 'fly' || mode === 'settle' || finished) return;
+      window.removeEventListener('resize', resize);
+      back.remove(); // not thrown yet: the request stays unrolled
+    };
+    function setResult(big, sub) {
+      document.getElementById('diceBig').textContent = big;
+      document.getElementById('diceSub').innerHTML = sub;
+      var r = document.getElementById('diceResult');
+      r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
+    }
     function burst(color, n) {
-      var cx = stage.clientWidth / 2, cy = stage.clientHeight * 0.46;
-      for (var i = 0; i < n; i++) {
-        var p = document.createElement('div');
-        p.className = 'dd-dice-particle';
-        p.style.background = color;
-        p.style.left = cx + 'px';
-        p.style.top = cy + 'px';
-        p.style.boxShadow = '0 0 10px ' + color;
-        stage.appendChild(p);
-        var a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 150;
-        (function (el) {
-          el.animate([
-            { transform: 'translate(0,0) scale(1)', opacity: 1 },
-            { transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d + 70) + 'px) scale(.2)', opacity: 0 }
-          ], { duration: 750 + Math.random() * 550, easing: 'cubic-bezier(.15,.8,.3,1)' })
-            .onfinish = function () { el.remove(); };
-        })(p);
-      }
+      dice.forEach(function (d) {
+        for (var i = 0; i < n; i++) {
+          var a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 260;
+          particles.push({ x: d.x, y: d.y, vx: Math.cos(a) * sp,
+                           vy: Math.sin(a) * sp - 120, life: 0,
+                           max: 0.7 + Math.random() * 0.6, color: color,
+                           r: 2 + Math.random() * 3.5 });
+        }
+      });
     }
     function finish() {
-      finished = true;
-      wrap.style.transform = '';
-      dieEl.style.transform = '';
-      dieEl.style.filter = '';
-      drawDie(dieEl, sides, result);
-      pushEntry();
+      finished = true; mode = 'done';
+      var total = result + calc.modifier;
+      var success = calc.dc != null ? total >= calc.dc : null;
+      hooks.onFinish(result, total, success);
       var crit = sides === 20 && result === 20;
       var fumble = sides === 20 && result === 1;
-      var big = document.getElementById('diceBig');
-      var sub = document.getElementById('diceSub');
-      var verdict = document.getElementById('diceVerdict');
-      big.textContent = total;
-      sub.innerHTML = calc.ability
-        ? '🎲 ' + result + ' <span class="dd-tag">(' + ABILITY_TAG[calc.ability] + ' ' +
-          signed(calc.modifier) + ')' + (calc.proficient ? ' ⭐' : '') + '</span> = ' + total
-        : '🎲 d' + sides;
+      var sub;
+      if (calc.ability) {
+        sub = '🎲 ' + result + ' <span class="dd-tag">(' + ABILITY_TAG[calc.ability] + ' ' +
+          signed(calc.modifier) + ')' + (calc.proficient ? ' ⭐' : '') + '</span> = ' + total;
+      } else if (sides === 100) {
+        sub = '🎲 ' + faceValues[0] + ' + ' + faceValues[1] + ' = ' + result;
+      } else {
+        sub = '🎲 d' + sides + ' = ' + result;
+      }
+      setResult(total, sub);
       var verdictHtml = '';
       if (calc.dc != null) {
-        verdictHtml += '<span class="' + (success ? 'ok' : 'bad') + '">' +
-          (success ? '✅ ' + t('success') : '❌ ' + t('fail')) + '</span>';
+        verdictHtml += '<span class="' + (success ? 'ok' : 'bad') + '">🎯 DC ' + calc.dc +
+          ' · ' + (success ? '✅ ' + t('success') : '❌ ' + t('fail')) + '</span>';
       }
       if (crit) verdictHtml += (verdictHtml ? ' · ' : '') + '<span class="crit">✨ ' + t('crit') + '</span>';
       if (fumble) verdictHtml += (verdictHtml ? ' · ' : '') + '<span class="bad">💀 ' + t('fumble') + '</span>';
-      verdict.innerHTML = verdictHtml;
+      document.getElementById('diceVerdict').innerHTML = verdictHtml;
       document.getElementById('diceHint').textContent = t('tapDismiss');
-      var res = document.getElementById('diceResult');
-      res.classList.remove('pop'); void res.offsetWidth; res.classList.add('pop');
-      var ring = document.getElementById('diceRing');
-      ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
       if (crit) {
         burst('#ffd75e', 46);
         stage.classList.add('shake');
@@ -758,52 +952,296 @@
       } else {
         burst(success === false ? '#e74c3c' : '#e8b64c', 22);
       }
-      dismissTimer = setTimeout(dismiss, 4000);
+      dismissTimer = setTimeout(dismiss, 4500);
     }
-    var t0 = performance.now(), DUR = 1500;
-    drawDie(dieEl, sides, sides === 100 ? '%' : sides);
-    (function frame(now) {
-      var p = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - p, 3);
-      // Toss arc up, then bounce-settle; spin decays; scale pulses.
-      var arc = -Math.sin(Math.min(1, p * 1.15) * Math.PI) * 150;
-      var bounce = p > 0.72 ? Math.abs(Math.sin((p - 0.72) / 0.28 * Math.PI * 2)) * -26 * (1 - p) : 0;
-      var x = Math.sin(p * Math.PI * 2.2) * 46 * (1 - p);
-      wrap.style.transform = 'translate(' + x + 'px,' + (arc + bounce) + 'px)';
-      var spin = (1 - e) * 720, tilt = Math.sin(p * 22) * (1 - p) * 16;
-      dieEl.style.transform = 'rotate(' + (spin + tilt) + 'deg) scale(' + (1 + Math.sin(p * Math.PI) * 0.22) + ')';
-      dieEl.style.filter = 'drop-shadow(0 18px 22px rgba(0,0,0,.55)) blur(' + ((1 - p) * 1.6) + 'px) brightness(' + (1 + (1 - p) * 0.5) + ')';
-      if (p < 1) {
-        if (Math.random() < 0.75) drawDie(dieEl, sides, 1 + Math.floor(Math.random() * sides));
-        requestAnimationFrame(frame);
+    function startThrow(vx, vy) {
+      if (mode === 'fly' || mode === 'settle' || finished) return;
+      result = hooks.onThrow();
+      if (result == null) return;
+      if (sides === 100) {
+        faceValues = [Math.floor(result / 10) * 10 % 100, result % 10];
+        if (result === 100) faceValues = [0, 0];
       } else {
-        finish();
+        faceValues = [result];
       }
-    })(t0);
+      mode = 'fly'; flyT = 0;
+      dice.forEach(function (d, i) {
+        d.value = faceValues[i];
+        d.bounces = 0;
+        d.vx = Math.max(-950, Math.min(950, vx + (Math.random() - 0.5) * 130));
+        d.vy = Math.max(-1750, Math.min(500, vy + (Math.random() - 0.5) * 90));
+        var tilt = (Math.random() - 0.5) * 1.1;
+        d.axis = DV.norm([Math.cos(tilt), Math.sin(tilt) * 0.6, (Math.random() - 0.5) * 0.9]);
+        d.angVel = 9 + Math.min(16, Math.hypot(d.vx, d.vy) / 90);
+        d.targetScale = 0.74; // flies away from the camera
+      });
+      hintEl.style.opacity = 0;
+      throwBtn.style.display = 'none';
+      closeBtn.style.display = 'none';
+      setResult('…', t('rolling'));
+      document.getElementById('diceVerdict').innerHTML = '';
+    }
+    function beginSettle() {
+      mode = 'settle'; settleT = 0;
+      dice.forEach(function (d) {
+        d.fromX = d.x; d.fromY = d.y; d.fromQ = d.q.slice();
+        d.toQ = diceTargetQuat(d.geom, d.value);
+        d.targetScale = 1.04;
+      });
+    }
+    var drag = { on: false, id: null, tx: 0, ty: 0, vx: 0, vy: 0, samples: [] };
+    function step(dt, tNow) {
+      var floorY = H - 216, ceilY = 118;
+      if (mode === 'idle' || mode === 'done') {
+        dice.forEach(function (d) {
+          var h = home(d), k = Math.min(1, dt * 7);
+          d.x += (h.x - d.x) * k;
+          d.y += (h.y + Math.sin(tNow / 620 + d.off) * 5 - d.y) * k;
+          var sway = dqMul(dqAxis([0, 1, 0], Math.sin(tNow / 1400 + d.off) * 0.16),
+                           diceTargetQuat(d.geom, mode === 'done' ? d.value : d.idle));
+          d.q = dqSlerp(d.q, sway, 0.08);
+          d.scale += (1 - d.scale) * Math.min(1, dt * 8);
+        });
+      } else if (mode === 'drag') {
+        dice.forEach(function (d) {
+          var k = 1 - Math.exp(-dt * 22); // trails the finger, springy
+          d.x += (drag.tx + d.off * baseRadius() * 0.82 - d.x) * k;
+          d.y += (drag.ty - d.y) * k;
+          d.scale += (1.13 - d.scale) * Math.min(1, dt * 10);
+          var spin = Math.min(2.6, Math.hypot(drag.vx, drag.vy) / 420);
+          if (spin > 0.02) {
+            d.q = dqNorm(dqMul(dqAxis(DV.norm([-drag.vy, drag.vx, 140]), spin * dt * 3.2), d.q));
+          }
+        });
+      } else if (mode === 'fly') {
+        flyT += dt;
+        dice.forEach(function (d) {
+          var R = dieRadius(d);
+          d.vy += 2050 * dt; // gravity
+          d.vx *= Math.exp(-dt * 0.35);
+          d.x += d.vx * dt; d.y += d.vy * dt;
+          d.scale += (d.targetScale - d.scale) * Math.min(1, dt * 3.2);
+          d.q = dqNorm(dqMul(dqAxis(d.axis, d.angVel * dt), d.q));
+          d.angVel *= Math.exp(-dt * 0.55);
+          if (d.x < R * 0.82) { d.x = R * 0.82; d.vx = Math.abs(d.vx) * 0.62; d.angVel *= 0.8; }
+          if (d.x > W - R * 0.82) { d.x = W - R * 0.82; d.vx = -Math.abs(d.vx) * 0.62; d.angVel *= 0.8; }
+          if (d.y < ceilY) { d.y = ceilY; d.vy = Math.abs(d.vy) * 0.45; }
+          if (d.y > floorY && d.vy > 0) {
+            d.y = floorY; d.bounces++;
+            d.vy = -d.vy * 0.52; d.vx *= 0.72; d.angVel *= 0.62;
+            d.axis = DV.norm([d.axis[0] + (Math.random() - 0.5) * 0.7,
+                              d.axis[1] + (Math.random() - 0.5) * 0.5,
+                              d.axis[2] + (Math.random() - 0.5) * 0.7]);
+            d.targetScale = Math.min(1, d.targetScale + 0.13); // back toward camera
+            if (Math.abs(d.vy) < 240) d.vy = -240 - Math.random() * 120;
+          }
+        });
+        var settled = flyT > 2.6 || dice.every(function (d) {
+          return d.bounces >= 2 && Math.abs(d.vy) < 430 && d.y > floorY - 90;
+        });
+        if (settled) beginSettle();
+      } else if (mode === 'settle') {
+        settleT += dt;
+        var p = Math.min(1, settleT / 0.68), e = 1 - Math.pow(1 - p, 3);
+        dice.forEach(function (d) {
+          var h = home(d);
+          d.x = d.fromX + (h.x - d.fromX) * e;
+          d.y = d.fromY + (h.y - d.fromY) * e - Math.sin(p * Math.PI) * 26;
+          d.q = dqSlerp(d.fromQ, d.toQ, e);
+          d.scale += (1.04 - d.scale) * Math.min(1, dt * 7);
+        });
+        if (p >= 1) {
+          dice.forEach(function (d) { d.q = d.toQ; });
+          finish();
+        }
+      }
+      particles = particles.filter(function (pt) {
+        pt.life += dt; pt.vy += 620 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        return pt.life < pt.max;
+      });
+    }
+    var LIGHT = DV.norm([-0.45, 0.75, 0.85]);
+    function drawDie3d(d) {
+      var R = dieRadius(d), floorY = H - 216;
+      var heightK = Math.max(0, Math.min(1, (floorY - d.y) / 340));
+      ctx.save();
+      ctx.translate(d.x, floorY + R * 0.62);
+      ctx.scale(1, 0.30);
+      var sh = ctx.createRadialGradient(0, 0, 0, 0, 0, R * (1.02 - heightK * 0.35));
+      sh.addColorStop(0, 'rgba(0,0,0,' + (0.58 - heightK * 0.34) + ')');
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sh;
+      ctx.beginPath(); ctx.arc(0, 0, R * (1.02 - heightK * 0.35), 0, 7); ctx.fill();
+      ctx.restore();
+      var rv = d.geom.verts.map(function (v) { return dqRot(d.q, v); });
+      var pv = rv.map(function (v) {
+        var persp = 1 / (1 - v[2] * 0.16);
+        return [d.x + v[0] * R * persp, d.y - v[1] * R * persp, v[2]];
+      });
+      var drawn = d.geom.faces.map(function (f) {
+        var n = dqRot(d.q, f.normal), cen = dqRot(d.q, f.cen);
+        return { f: f, n: n, depth: cen[2] };
+      }).filter(function (x) { return x.n[2] > 0.02; })
+        .sort(function (a, b) { return a.depth - b.depth; });
+      drawn.forEach(function (x) {
+        var pts = x.f.idx.map(function (j) { return pv[j]; });
+        var diff = Math.max(0, DV.dot(x.n, LIGHT));
+        var rim = Math.pow(1 - Math.abs(x.n[2]), 2);
+        var base = [74, 42, 16], hi = [196, 128, 52], mix = 0.18 + diff * 0.82;
+        var col = base.map(function (c, i) { return Math.round(c + (hi[i] - c) * mix); });
+        var cx = 0, cy = 0;
+        pts.forEach(function (pt) { cx += pt[0]; cy += pt[1]; });
+        cx /= pts.length; cy /= pts.length;
+        var g = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.05, cx, cy, R * 1.15);
+        g.addColorStop(0, 'rgb(' + Math.min(255, col[0] + 52) + ',' +
+          Math.min(255, col[1] + 34) + ',' + (col[2] + 12) + ')');
+        g.addColorStop(1, 'rgb(' + Math.max(0, col[0] - 26) + ',' +
+          Math.max(0, col[1] - 16) + ',' + Math.max(0, col[2] - 6) + ')');
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = 'rgba(244,201,93,' + (0.45 + rim * 0.5) + ')';
+        ctx.lineWidth = Math.max(1, R * 0.022); ctx.lineJoin = 'round'; ctx.stroke();
+        var up = dqRot(d.q, x.f.up);
+        var ang = Math.atan2(-up[1], up[0]) + Math.PI / 2;
+        var faceK = Math.max(0, x.n[2]);
+        var label = x.f.label;
+        var fs = R * (label.length >= 2 ? 0.30 : 0.38) * (0.45 + 0.55 * faceK);
+        if (sides === 4 || sides === 6) fs *= 1.05;
+        ctx.save();
+        ctx.translate(cx, cy); ctx.rotate(ang);
+        ctx.font = '900 ' + fs + 'px Georgia,serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.globalAlpha = 0.25 + 0.75 * faceK;
+        ctx.lineWidth = fs * 0.14; ctx.strokeStyle = 'rgba(43,24,4,.85)';
+        ctx.strokeText(label, 0, fs * 0.04);
+        ctx.fillStyle = (sides === 20 && x.f.value === 20) ? '#ffd75e' : '#fff3d0';
+        ctx.fillText(label, 0, fs * 0.04);
+        if (label === '6' || label === '9') { // underline tells 6 from 9
+          ctx.fillRect(-fs * 0.26, fs * 0.42, fs * 0.52, Math.max(2, fs * 0.07));
+        }
+        ctx.restore();
+      });
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      var sg = ctx.createRadialGradient(d.x - R * 0.38, d.y - R * 0.48, 0,
+                                        d.x - R * 0.38, d.y - R * 0.48, R * 0.75);
+      sg.addColorStop(0, 'rgba(255,240,200,.30)');
+      sg.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(d.x, d.y, R, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    function draw() {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      dice.forEach(drawDie3d);
+      particles.forEach(function (pt) {
+        ctx.save();
+        ctx.globalAlpha = 1 - pt.life / pt.max;
+        ctx.fillStyle = pt.color;
+        ctx.shadowColor = pt.color; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 7); ctx.fill();
+        ctx.restore();
+      });
+    }
+    var last = performance.now();
+    (function frame(now) {
+      if (!back.isConnected) return;
+      var dt = Math.min(0.033, (now - last) / 1000); last = now;
+      step(dt, now); draw();
+      requestAnimationFrame(frame);
+    })(last);
+    function stagePos(e) {
+      var r = stage.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    stage.addEventListener('pointerdown', function (e) {
+      if (mode === 'fly' || mode === 'settle' || finished) return;
+      if (e.target === throwBtn || e.target === closeBtn) return;
+      var p = stagePos(e);
+      var grabbed = dice.some(function (d) {
+        return Math.hypot(p.x - d.x, p.y - d.y) <= dieRadius(d) * 1.5;
+      });
+      if (!grabbed) return;
+      drag.on = true; drag.id = e.pointerId;
+      drag.tx = p.x; drag.ty = p.y; drag.vx = drag.vy = 0;
+      drag.samples = [{ x: p.x, y: p.y, t: performance.now() }];
+      mode = 'drag';
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+      hintEl.style.opacity = 0;
+      e.preventDefault();
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!drag.on || e.pointerId !== drag.id) return;
+      var p = stagePos(e), now = performance.now();
+      drag.tx = Math.max(40, Math.min(W - 40, p.x));
+      drag.ty = Math.max(105, Math.min(H - 70, p.y));
+      drag.samples.push({ x: p.x, y: p.y, t: now });
+      drag.samples = drag.samples.filter(function (s) { return now - s.t < 110; });
+      var a = drag.samples[0], b = drag.samples[drag.samples.length - 1];
+      if (b.t > a.t) {
+        drag.vx = (b.x - a.x) / (b.t - a.t) * 1000;
+        drag.vy = (b.y - a.y) / (b.t - a.t) * 1000;
+      }
+      e.preventDefault();
+    });
+    function release(e) {
+      if (!drag.on || e.pointerId !== drag.id) return;
+      drag.on = false;
+      // Recompute velocity at release: holding still before letting go
+      // must not throw with the stale speed of an earlier movement.
+      var p = stagePos(e), now = performance.now();
+      drag.samples.push({ x: p.x, y: p.y, t: now });
+      drag.samples = drag.samples.filter(function (sm) { return now - sm.t < 110; });
+      var a = drag.samples[0], b = drag.samples[drag.samples.length - 1];
+      if (b.t - a.t >= 30) {
+        drag.vx = (b.x - a.x) / (b.t - a.t) * 1000;
+        drag.vy = (b.y - a.y) / (b.t - a.t) * 1000;
+      } else { drag.vx = 0; drag.vy = 0; }
+      var speed = Math.hypot(drag.vx, drag.vy);
+      if (speed > 260 || drag.vy < -180) {
+        startThrow(drag.vx * 0.92, drag.vy * 1.02 - 160); // flick: keep finger velocity
+      } else {
+        mode = 'idle'; // weak release: settles back home, not consumed
+        hintEl.style.opacity = 1;
+      }
+    }
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+    throwBtn.addEventListener('click', function () {
+      startThrow((Math.random() - 0.5) * 520, -1180 - Math.random() * 320);
+    });
   }
 
   function rollRequested(req) {
     if (document.getElementById('diceOverlay')) return;
-    // Mark rolled immediately at tap so a double-tap (or a realtime
-    // re-render mid-animation) cannot roll twice.
-    var key = 'dnd-rolled-' + roomCode, done = [];
-    try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
-    if (done.indexOf(req.at) >= 0) return;
-    done.push(req.at);
-    localStorage.setItem(key, JSON.stringify(done.slice(-20)));
     var calc = diceCalc(req);
-    var result = 1 + Math.floor(Math.random() * req.die);
-    var total = result + calc.modifier;
-    // Nat 20/1 only add a crit/fumble label; success is total vs DC.
-    var success = calc.dc != null ? total >= calc.dc : null;
+    var result = null;
     render();
-    showDiceOverlay(req, calc, result, total, success, function () {
-      roomRef.child('dice').push({
-        pid: uid, die: req.die, result: result, modifier: calc.modifier,
-        ability: calc.ability || null, proficient: !!calc.proficient,
-        dc: calc.dc != null ? calc.dc : null, total: total, success: success,
-        skillEn: req.skillEn || null, skillKo: req.skillKo || null,
-        requestAt: req.at, at: Date.now()
-      });
+    showDiceOverlay(req, calc, {
+      onThrow: function () {
+        // Mark rolled when the throw starts, so a double-throw (or a
+        // realtime re-render mid-flight) cannot roll twice; closing
+        // the overlay before throwing leaves the request unrolled.
+        var key = 'dnd-rolled-' + roomCode, done = [];
+        try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+        if (done.indexOf(req.at) >= 0) return null;
+        done.push(req.at);
+        localStorage.setItem(key, JSON.stringify(done.slice(-20)));
+        result = 1 + Math.floor(Math.random() * req.die);
+        return result;
+      },
+      onFinish: function (res, total, success) {
+        roomRef.child('dice').push({
+          pid: uid, die: req.die, result: res, modifier: calc.modifier,
+          ability: calc.ability || null, proficient: !!calc.proficient,
+          dc: calc.dc != null ? calc.dc : null, total: total, success: success,
+          skillEn: req.skillEn || null, skillKo: req.skillKo || null,
+          requestAt: req.at, at: Date.now()
+        });
+      }
     });
   }
 
