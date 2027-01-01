@@ -48,9 +48,9 @@ html,body{height:100%;overflow:hidden}
 .dd-turnchip.mine{background:rgba(232,182,76,.2);color:#e8b64c}
 .dd-game .dd-lang{position:static;margin-left:0}
 .dd-declare{flex-shrink:0}
-.dd-rollbar{display:flex;align-items:center;gap:10px;background:rgba(232,182,76,.16);border:1px solid #e8b64c;border-radius:16px;padding:12px}
-.dd-roll-reason{flex:1}
-.dd-rollbtn{padding:14px 20px;border:none;border-radius:12px;background:#e8b64c;color:#241a10;font-weight:900;font-size:16px;cursor:pointer;animation:dd-pulse 1.2s ease-in-out infinite}
+.dd-rollbar{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(232,182,76,.16);border:1px solid #e8b64c;border-radius:16px;padding:12px}
+.dd-roll-reason{text-align:center}
+.dd-rollbtn{width:100%;padding:14px 20px;border:none;border-radius:12px;background:#e8b64c;color:#241a10;font-weight:900;font-size:16px;cursor:pointer;animation:dd-pulse 1.2s ease-in-out infinite}
 @keyframes dd-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 .dd-game{gap:8px}
 .dd-game .dd-card{margin-bottom:0;padding:12px 14px;flex-shrink:1;min-height:0;overflow:hidden}
@@ -116,9 +116,19 @@ html,body{height:100%;overflow:hidden}
 .dd-tab.sel{background:rgba(232,182,76,.18);color:#e8b64c}
 .dd-tabicon{font-size:20px;line-height:1}
 
-/* Dice check meta (DC / bonus breakdown) in the roll bar */
-.dd-roll-meta{margin-top:4px;font-size:13px;color:#e9dcc0}
-.dd-roll-meta b{color:#e8b64c}
+/* Dice card sections: Dice | Bonus | Target (DC + needed face) */
+.dd-dice-sections{display:grid;grid-template-columns:1fr 1fr 1.3fr;margin-top:8px;border:1px solid rgba(232,182,76,.45);border-radius:14px;background:rgba(0,0,0,.30);overflow:hidden;text-align:center}
+.dd-dice-sec{padding:7px 6px 8px;min-width:0}
+.dd-dice-sec+.dd-dice-sec{border-left:1px solid rgba(232,182,76,.28)}
+.dd-dice-sec-label{font-size:11px;font-weight:800;letter-spacing:.05em;color:#cbbd9d;white-space:nowrap}
+.dd-dice-sec-value{font-size:21px;font-weight:900;line-height:1.2;color:#fff7e0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dd-dice-sec-target .dd-dice-sec-value{color:#ffd75e}
+.dd-dice-sec-sub{font-size:11.5px;line-height:1.35;color:#cbbd9d;overflow-wrap:break-word}
+.dd-dice-sec-sub.need{color:#ffe2a0;font-weight:800}
+.dd-dice-total-line{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.dd-dice-total-line b{font-size:22px;color:#e8b64c}
+.dd-dice-total-line .ok{color:#3ddc84}
+.dd-dice-total-line .bad{color:#ff7a66}
 /* Dice roll overlay (approved mockup animation): body-level, blocks taps */
 .dd-dice-back{position:fixed;inset:0;z-index:80;background:rgba(10,7,4,.82);display:flex;align-items:center;justify-content:center;padding:16px}
 .dd-dice-stage{position:relative;width:min(520px,100%);height:min(560px,86dvh);border-radius:22px;overflow:hidden;border:1px solid rgba(232,182,76,.35);background:radial-gradient(90% 70% at 50% 38%,rgba(232,182,76,.20),transparent 60%),radial-gradient(120% 100% at 50% 110%,#4a2f14,#1d1309 70%)}
@@ -147,11 +157,9 @@ html,body{height:100%;overflow:hidden}
 .dd-dice-stage.shake{animation:dd-dice-shake .45s}
 @keyframes dd-dice-shake{0%,100%{transform:translate(0)}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}
 
-/* Dice emoji tags: [🎲 d20] [🎯 DC 13] [(Dex +3) ⭐] */
+/* Small pill tags (skill/feat lists) */
 .dd-tags{display:inline-flex;flex-wrap:wrap;gap:5px;vertical-align:middle}
 .dd-tag{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(232,182,76,.16);border:1px solid rgba(232,182,76,.45);color:#f4d98c;font-size:12.5px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-.dd-roll-meta{margin-top:5px}
-.dd-dice-sub .dd-tag{font-size:13px}
 
 /* Chat: bottom module shows latest 5, Log tab shows all (iMessage style) */
 .dd-declare{display:flex;flex-direction:column;gap:8px}
@@ -171,7 +179,7 @@ html,body{height:100%;overflow:hidden}
 .dd-chat-name{font-size:12.5px;color:#cbbd9d;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dd-bubblewrap{display:flex;align-items:flex-end;gap:6px;max-width:100%;margin-left:40px}
 .dd-chat-row.mine .dd-bubblewrap{flex-direction:row-reverse;margin-left:0;margin-right:40px}
-.dd-chat-dice{align-self:center;text-align:center;max-width:92%;padding:8px 16px;border-radius:14px;background:rgba(232,182,76,.10);border:1.5px solid rgba(232,182,76,.45);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
+.dd-chat-dice{align-self:center;text-align:center;width:min(430px,96%);padding:10px 12px;border-radius:16px;background:rgba(232,182,76,.10);border:1.5px solid rgba(232,182,76,.45);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
 .dd-chat-dice.ok{border-color:rgba(94,201,122,.75)}
 .dd-chat-dice.fail{border-color:rgba(224,92,92,.75)}
 .dd-dice-who{font-size:12px;color:#cbbd9d;font-weight:700;margin-bottom:2px}
@@ -260,7 +268,7 @@ html,body{height:100%;overflow:hidden}
 .dd-dice-stage:active{cursor:grabbing}
 .dd-dice-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2}
 .dd-dice-table{position:absolute;left:-12%;right:-12%;bottom:-58px;height:190px;border-radius:50%;background:radial-gradient(50% 55% at 50% 42%,rgba(255,196,96,.20),rgba(0,0,0,.18) 55%,rgba(0,0,0,.58) 78%);border-top:1px solid rgba(244,201,93,.30);pointer-events:none}
-.dd-dice-hint3d{position:absolute;left:0;right:0;top:112px;text-align:center;z-index:3;pointer-events:none;font-size:14px;font-weight:800;color:#ffe2a0;text-shadow:0 2px 12px #000;transition:opacity .25s}
+.dd-dice-hint3d{position:absolute;left:0;right:0;top:148px;text-align:center;z-index:3;pointer-events:none;font-size:14px;font-weight:800;color:#ffe2a0;text-shadow:0 2px 12px #000;transition:opacity .25s}
 .dd-dice-throw{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);z-index:4;padding:12px 26px;border:none;border-radius:999px;background:linear-gradient(180deg,#f4c95d,#e8b64c);color:#241a10;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(232,182,76,.32)}
 .dd-dice-throw:active{transform:translateX(-50%) scale(.97)}
 .dd-dice-close{position:absolute;top:10px;right:10px;z-index:5;width:34px;height:34px;border-radius:50%;border:1px solid rgba(232,182,76,.4);background:rgba(0,0,0,.35);color:#e9dcc0;font-size:15px;cursor:pointer}

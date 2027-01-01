@@ -627,21 +627,51 @@
       abilityMod: abilityMod, profBonus: profBonus,
       modifier: ability ? abilityMod + profBonus : 0 };
   }
-  // Dice info as short emoji tags, same set as the dashboard:
-  // [🎲 d20] [🎯 DC 13] [(Dex +3) ⭐] — ⭐ = proficiency included.
+  // Dice card in three clear sections — Dice | Bonus | Target — so the
+  // die type, the total bonus and the DC (with the minimum die face
+  // needed) read at a glance. Same section layout as the dashboard.
   var ABILITY_TAG = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
-  function diceTagsHtml(die, dc, ability, modifier, proficient) {
-    var tags = ['<span class="dd-tag">🎲 d' + die + '</span>'];
-    if (dc != null) tags.push('<span class="dd-tag">🎯 DC ' + dc + '</span>');
-    if (ability && ABILITY_TAG[ability]) {
-      tags.push('<span class="dd-tag">(' + ABILITY_TAG[ability] + ' ' + signed(modifier) + ')' +
-        (proficient ? ' ⭐' : '') + '</span>');
+  function diceNeedText(die, dc, modifier) {
+    if (dc == null) return t('totalOnly');
+    var need = dc - modifier;
+    if (need <= 1) return t('anyRoll');
+    if (need > die) return t('maxNotEnough');
+    return t('needRoll').replace('{n}', need);
+  }
+  // o: {die, dc, ability, modifier, proficient, abilityMod?, profBonus?,
+  //     result?} — result set once rolled (value becomes the face shown).
+  function diceSectionsHtml(o) {
+    var modifier = o.modifier || 0;
+    var bonusSub;
+    if (o.ability && ABILITY_TAG[o.ability]) {
+      bonusSub = esc(t(o.ability) + (o.abilityMod != null ? ' ' + signed(o.abilityMod) : ''));
+      if (o.proficient) {
+        bonusSub += '<br>' + esc(t('proficiency') + ' ⭐' +
+          (o.profBonus != null ? ' ' + signed(o.profBonus) : ''));
+      }
+    } else {
+      bonusSub = esc(t('noBonus'));
     }
-    return '<span class="dd-tags">' + tags.join('') + '</span>';
+    var dieValue = o.result != null ? o.result : 'd' + o.die;
+    var dieSub = o.result != null ? 'd' + o.die : '1–' + o.die;
+    var targetValue = o.dc != null ? 'DC ' + o.dc : t('noDc');
+    return '<div class="dd-dice-sections">' +
+      '<div class="dd-dice-sec dd-dice-sec-die"><div class="dd-dice-sec-label">🎲 ' + t('diceType') + '</div>' +
+      '<div class="dd-dice-sec-value">' + dieValue + '</div>' +
+      '<div class="dd-dice-sec-sub">' + dieSub + '</div></div>' +
+      '<div class="dd-dice-sec dd-dice-sec-bonus"><div class="dd-dice-sec-label">✨ ' + t('bonus') + '</div>' +
+      '<div class="dd-dice-sec-value">' + signed(modifier) + '</div>' +
+      '<div class="dd-dice-sec-sub">' + bonusSub + '</div></div>' +
+      '<div class="dd-dice-sec dd-dice-sec-target"><div class="dd-dice-sec-label">🎯 ' + t('target') + '</div>' +
+      '<div class="dd-dice-sec-value">' + targetValue + '</div>' +
+      '<div class="dd-dice-sec-sub need">' + esc(diceNeedText(o.die, o.dc, modifier)) + '</div></div>' +
+      '</div>';
   }
   function diceMetaHtml(req, calc) {
-    return '<div class="dd-roll-meta">' +
-      diceTagsHtml(req.die, calc.dc, calc.ability, calc.modifier, calc.proficient) + '</div>';
+    return diceSectionsHtml({ die: req.die, dc: calc.dc, ability: calc.ability,
+      modifier: calc.modifier, proficient: calc.proficient,
+      abilityMod: calc.ability ? calc.abilityMod : null,
+      profBonus: calc.proficient ? calc.profBonus : null });
   }
 
   // ---- 3D dice: grab, drag and flick-throw (approved mockup
@@ -924,14 +954,18 @@
       hooks.onFinish(result, total, success);
       var crit = sides === 20 && result === 20;
       var fumble = sides === 20 && result === 1;
+      // The Dice section now shows the face that came up.
+      var dieSec = stage.querySelector('.dd-dice-sec-die');
+      if (dieSec) {
+        dieSec.querySelector('.dd-dice-sec-value').textContent = result;
+        dieSec.querySelector('.dd-dice-sec-sub').textContent = 'd' + sides;
+      }
       var sub;
-      if (calc.ability) {
-        sub = '🎲 ' + result + ' <span class="dd-tag">(' + ABILITY_TAG[calc.ability] + ' ' +
-          signed(calc.modifier) + ')' + (calc.proficient ? ' ⭐' : '') + '</span> = ' + total;
-      } else if (sides === 100) {
-        sub = '🎲 ' + faceValues[0] + ' + ' + faceValues[1] + ' = ' + result;
+      if (sides === 100) {
+        sub = '🎲 ' + faceValues[0] + ' + ' + faceValues[1] +
+          (calc.modifier ? ' ' + signed(calc.modifier) : '') + ' = ' + total;
       } else {
-        sub = '🎲 d' + sides + ' = ' + result;
+        sub = '🎲 ' + result + ' ' + signed(calc.modifier) + ' = ' + total;
       }
       setResult(total, sub);
       var verdictHtml = '';
@@ -1237,6 +1271,8 @@
         roomRef.child('dice').push({
           pid: uid, die: req.die, result: res, modifier: calc.modifier,
           ability: calc.ability || null, proficient: !!calc.proficient,
+          abilityMod: calc.ability ? calc.abilityMod : null,
+          profBonus: calc.proficient ? calc.profBonus : null,
           dc: calc.dc != null ? calc.dc : null, total: total, success: success,
           skillEn: req.skillEn || null, skillKo: req.skillKo || null,
           requestAt: req.at, at: Date.now()
@@ -1524,18 +1560,20 @@
   function diceBubbleHtml(d) {
     var total = d.total != null ? d.total : d.result + (d.modifier || 0);
     var skill = lang === 'ko' ? (d.skillKo || d.skillEn) : (d.skillEn || d.skillKo);
-    var line = '🎲 <b>' + total + '</b> <span class="dd-dice-eq">' + d.result +
-      (d.ability && ABILITY_TAG[d.ability]
-        ? ' <span class="dd-tag">(' + ABILITY_TAG[d.ability] + ' ' + signed(d.modifier || 0) + ')' +
-          (d.proficient ? ' ⭐' : '') + '</span>'
-        : '') + '</span>';
-    if (d.dc != null) {
-      line += ' <span class="dd-tag">🎯 DC ' + d.dc + '</span>' +
-        (d.success != null ? ' ' + (d.success ? '✅' : '❌') : '');
+    var line = '<div class="dd-dice-total-line">' + t('total') + ' <b>' + total + '</b>';
+    if (d.dc != null && d.success != null) {
+      line += ' <span class="' + (d.success ? 'ok' : 'bad') + '">' +
+        (d.success ? '✅ ' + t('success') : '❌ ' + t('fail')) + '</span>';
     }
-    if (d.die === 20 && d.result === 20) line += ' ✨';
-    if (d.die === 20 && d.result === 1) line += ' 💀';
-    return (skill ? '<div class="dd-chat-skill">' + esc(skill) + '</div>' : '') + line;
+    if (d.die === 20 && d.result === 20) line += ' ✨ ' + t('crit');
+    if (d.die === 20 && d.result === 1) line += ' 💀 ' + t('fumble');
+    line += '</div>';
+    return (skill ? '<div class="dd-chat-skill">' + esc(skill) + '</div>' : '') + line +
+      diceSectionsHtml({ die: d.die, dc: d.dc != null ? d.dc : null,
+        ability: d.ability, modifier: d.modifier || 0, proficient: d.proficient,
+        abilityMod: d.abilityMod != null ? d.abilityMod : null,
+        profBonus: d.profBonus != null ? d.profBonus : null,
+        result: d.result });
   }
   function chatAvatarHtml(it) {
     if (it.kind === 'emma') return '<span class="dd-chat-ava dm">🧙</span>';
